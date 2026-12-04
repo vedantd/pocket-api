@@ -47,7 +47,15 @@ test("opaque sessions expire, revoke and reject cross-origin mutations; login is
   const secondHash = createHash("sha256").update(second.split("=")[1]).digest();
   await db.query("UPDATE app.sessions SET created_at = now() - interval '2 hours', expires_at = now() - interval '1 hour' WHERE token_hash = $1", [secondHash]);
   assert.equal((await fetch(endpoint + "me", { headers: { cookie: second } })).status, 401);
-  // Three prior login attempts; another 17 consume the fixed-window allowance.
-  for (let i = 0; i < 17; i++) assert.equal((await post("login", { email, password: "short" })).status, 400);
-  assert.equal((await post("login", { email, password: "short" })).status, 429);
+  // Pin the counter window ahead of the test clock to exercise the
+  // concurrency boundary without a real-time minute rollover.
+  await db.query(
+    "UPDATE app.auth_rate_limits SET attempts = 19, window_start = now() + interval '2 minutes' WHERE scope = $1",
+    ["login"],
+  );
+  const attempts = await Promise.all([
+    post("login", { email, password: "short" }),
+    post("login", { email, password: "short" }),
+  ]);
+  assert.deepEqual(attempts.map((response) => response.status).sort(), [400, 429]);
 });
