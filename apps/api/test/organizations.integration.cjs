@@ -7,9 +7,6 @@ const { Database } = require("../dist/database/database");
 const { migrate } = require("../dist/database/migrate");
 const { createApplication } = require("../dist/application");
 const { readEnvironment } = require("../dist/config/environment");
-const {
-  OrganizationsService,
-} = require("../dist/organizations/organizations.service");
 
 const url = process.env.TEST_DATABASE_URL;
 if (!url) throw new Error("TEST_DATABASE_URL is required");
