@@ -24,3 +24,7 @@ Run `npm test -w @clearcheck/api` and `TEST_DATABASE_URL=... npm run test:integr
 Run the migration command before starting the API. Migrations use a dedicated connection, an advisory lock, immutable SHA-256 checksum history and a transaction per SQL file. Do not include explicit transaction control or nontransactional DDL. Repair mistakes with new forward migrations, not edits to applied files. Use separate `MIGRATION_DATABASE_URL` credentials in deployments. Readiness currently checks connectivity only; a deployment must run migrations before admitting traffic.
 
 Local verification email is captured at http://127.0.0.1:8025. Only synthetic .invalid addresses are accepted by the local adapter. Real email delivery is not required for CI.
+
+## Verified enrollment
+
+`POST /v1/auth/register` accepts a normalized email and returns a generic 202. Redeem the 15-minute code at `POST /v1/auth/register/complete` with a new password (12–128 characters). Redemption consumes a hashed, single-use token and creates the verified account atomically; existing credentials are never overwritten. The browser must send the exact configured Origin. Bounded expired-challenge cleanup runs on accepted starts; a scheduled idle-time retention sweep and global abuse protection remain deployment requirements. Login follows separately.
