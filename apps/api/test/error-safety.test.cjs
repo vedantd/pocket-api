@@ -52,7 +52,10 @@ test("global HTTP validation and exception handling never expose private values"
   const base = "http://127.0.0.1:" + app.getHttpServer().address().port;
   const invalid = await fetch(base + "/v1/test-errors/validate", {
     method: "POST",
-    headers: { "content-type": "application/json", origin: "http://localhost:3000" },
+    headers: {
+      "content-type": "application/json",
+      origin: "http://localhost:3000",
+    },
     body: JSON.stringify({ email: "private-rejected-marker" }),
   });
   assert.equal(invalid.status, 400);
