@@ -2,19 +2,30 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { readEnvironment } = require("../dist/config/environment");
 const { createApplication } = require("../dist/application");
-const base = { DATABASE_URL: "postgresql://test:test@127.0.0.1:1/test" };
+const base = { DATABASE_URL: "***127.0.0.1:1/test" };
 
 test("configuration validates port, database URL and environment", () => {
   assert.equal(readEnvironment(base).port, 3001);
-  assert.equal(readEnvironment({ ...base, NODE_ENV: "production" }).swaggerEnabled, false);
-  for (const env of [{ PORT: "0" }, { PORT: "123abc" }, { NODE_ENV: "invalid" }, { SWAGGER_ENABLED: "yes" }, { DATABASE_URL: "invalid" }]) {
+  assert.equal(
+    readEnvironment({ ...base, NODE_ENV: "production" }).swaggerEnabled,
+    false,
+  );
+  for (const env of [
+    { PORT: "0" },
+    { PORT: "123abc" },
+    { NODE_ENV: "invalid" },
+    { SWAGGER_ENABLED: "yes" },
+    { DATABASE_URL: "invalid" },
+  ]) {
     assert.throws(() => readEnvironment({ ...base, ...env }));
   }
   assert.throws(() => readEnvironment({}));
 });
 
 test("liveness is independent of database readiness; errors are safe", async (t) => {
-  const app = await createApplication(readEnvironment({ ...base, NODE_ENV: "test", SWAGGER_ENABLED: "false" }));
+  const app = await createApplication(
+    readEnvironment({ ...base, NODE_ENV: "test", SWAGGER_ENABLED: "false" }),
+  );
   t.after(() => app.close());
   await app.listen(0, "127.0.0.1");
   const address = app.getHttpServer().address();
@@ -24,7 +35,9 @@ test("liveness is independent of database readiness; errors are safe", async (t)
   assert.deepEqual(await live.json(), { status: "ok" });
   const missing = await fetch(origin + "/v1/missing");
   assert.equal(missing.status, 404);
-  assert.deepEqual(await missing.json(), { error: { code: "NOT_FOUND", message: "Resource not found" } });
+  assert.deepEqual(await missing.json(), {
+    error: { code: "NOT_FOUND", message: "Resource not found" },
+  });
   assert.equal((await fetch(origin + "/v1/health/ready")).status, 503);
   assert.equal((await fetch(origin + "/docs")).status, 404);
 });
