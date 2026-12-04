@@ -7,6 +7,7 @@ npm ci
 docker compose up -d postgres
 export DATABASE_URL=postgresql://clearcheck_local:local_only_not_a_secret@localhost:5432/clearcheck
 npm run build -w @clearcheck/api
+npm run migrate -w @clearcheck/api
 npm run start -w @clearcheck/api
 ```
 
@@ -16,4 +17,8 @@ npm run start -w @clearcheck/api
 
 The API uses a bounded pool and a separate coalesced readiness connection. Transactions use one checked-out client and roll back on error. A failed rollback discards the connection; ambiguous commit outcomes are never automatically retried. Production URLs require certificate and hostname verification. Local Compose is disposable synthetic development only.
 
-Run `npm test -w @clearcheck/api` and `TEST_DATABASE_URL=... npm run test:integration -w @clearcheck/api` against an isolated disposable PostgreSQL instance. The schema migration runner follows separately. Do not use real clinical data.
+Run `npm test -w @clearcheck/api` and `TEST_DATABASE_URL=... npm run test:integration -w @clearcheck/api` against an isolated disposable PostgreSQL instance. Do not use real clinical data.
+
+## Schema migrations
+
+Run the migration command before starting the API. Migrations use a dedicated connection, an advisory lock, immutable SHA-256 checksum history and a transaction per SQL file. Do not include explicit transaction control or nontransactional DDL. Repair mistakes with new forward migrations, not edits to applied files. Use separate `MIGRATION_DATABASE_URL` credentials in deployments. Readiness currently checks connectivity only; a deployment must run migrations before admitting traffic.

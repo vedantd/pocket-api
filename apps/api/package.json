@@ -7,7 +7,8 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
     "test": "npm run build && node --test test/*.test.cjs",
-    "test:integration": "npm run build && node --test --test-concurrency=1 test/*.integration.cjs"
+    "test:integration": "npm run build && node --test --test-concurrency=1 test/*.integration.cjs",
+    "migrate": "node dist/database/migrate.js"
   },
   "dependencies": {
     "@nestjs/common": "11.1.6",
