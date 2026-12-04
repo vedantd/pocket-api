@@ -1,0 +1,3 @@
+# Phased review workflow
+
+Develop in scoped draft pull requests. CI runs on every change. Stabilize the entire dependency stack at a phase boundary, then request code/security reviews and human approval. The Greptile repository configuration requests manual review triggers, not automatic draft or push reviews. Security review may have separate dashboard settings. Never skip CI, review of security findings, or human approval. Preserve scoped commits and PR history; do not deploy intermediate incomplete authentication increments. If prerequisite PRs have already been merged into stacked branches, integrate the completed phase into main through a single checkpoint PR instead of reopening merged branches.

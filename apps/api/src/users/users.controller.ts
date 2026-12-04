@@ -6,7 +6,7 @@ import {
   Post,
   UseGuards,
 } from "@nestjs/common";
-import { ApiTags } from "@nestjs/swagger";
+import { ApiAcceptedResponse, ApiNoContentResponse, ApiTags } from "@nestjs/swagger";
 import { AuthRateLimit, AuthRateLimitGuard } from "../auth/rate-limit.guard";
 import {
   CompleteRegistrationDto,
@@ -21,6 +21,10 @@ export class UsersController {
 
   @Post("register")
   @HttpCode(202)
+  @ApiAcceptedResponse({
+    description: "Registration request accepted; no account status is disclosed.",
+    schema: { type: "object", properties: { accepted: { type: "boolean", enum: [true] } }, required: ["accepted"] },
+  })
   @AuthRateLimit("register")
   @UseGuards(AuthRateLimitGuard)
   start(@Body() input: StartRegistrationDto): Promise<{ accepted: true }> {
@@ -29,6 +33,7 @@ export class UsersController {
 
   @Post("register/complete")
   @HttpCode(204)
+  @ApiNoContentResponse({ description: "Valid email challenge consumed." })
   @AuthRateLimit("register_complete")
   @UseGuards(AuthRateLimitGuard)
   complete(@Body() input: CompleteRegistrationDto): Promise<void> {
