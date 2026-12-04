@@ -1,0 +1,27 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { readEnvironment } = require("../dist/config/environment");
+const { createApplication } = require("../dist/application");
+
+test("configuration validates port and environment", () => {
+  assert.equal(readEnvironment({}).port, 3001);
+  assert.equal(readEnvironment({ NODE_ENV: "production" }).swaggerEnabled, false);
+  for (const env of [{ PORT: "0" }, { PORT: "123abc" }, { NODE_ENV: "invalid" }, { SWAGGER_ENABLED: "yes" }]) {
+    assert.throws(() => readEnvironment(env));
+  }
+});
+
+test("HTTP foundation exposes versioned health and safe errors", async (t) => {
+  const app = await createApplication(readEnvironment({ NODE_ENV: "test", SWAGGER_ENABLED: "false" }));
+  t.after(() => app.close());
+  await app.listen(0, "127.0.0.1");
+  const address = app.getHttpServer().address();
+  const origin = "http://127.0.0.1:" + address.port;
+  const live = await fetch(origin + "/v1/health/live");
+  assert.equal(live.status, 200);
+  assert.deepEqual(await live.json(), { status: "ok" });
+  const missing = await fetch(origin + "/v1/missing");
+  assert.equal(missing.status, 404);
+  assert.deepEqual(await missing.json(), { error: { code: "NOT_FOUND", message: "Resource not found" } });
+  assert.equal((await fetch(origin + "/docs")).status, 404);
+});
