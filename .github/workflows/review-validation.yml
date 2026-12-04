@@ -1,0 +1,68 @@
+name: Review validation snapshots
+on:
+  push:
+    branches: ['ci/review-validation']
+permissions:
+  contents: read
+concurrency:
+  group: review-validation
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: api
+            ref: '83006eedcbf1ff5f033c185260b065e2a478026e'
+          - name: database
+            ref: '0e678768fccce81a5230ce566f36c4fc0149b8f2'
+          - name: auth
+            ref: '0dfa11f1ab0268082cbca8f15efbd907cea0148e'
+    name: validate-${{ matrix.name }}
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: clearcheck_test
+          POSTGRES_USER: clearcheck_test
+          POSTGRES_PASSWORD: synthetic_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U clearcheck_test -d clearcheck_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      NODE_ENV: test
+      TEST_DATABASE_URL: postgresql://clearcheck_test:synthetic_test_only@127.0.0.1:5432/clearcheck_test
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npm run format
+      - name: Emit public source formatter output
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const cp = require('node:child_process');
+          const paths = cp.execFileSync('git', ['diff', '--name-only', '-z'], { encoding: 'utf8' }).split('\0').filter(Boolean);
+          if (paths.some(p => !p.startsWith('apps/api/') && p !== 'biome.json')) throw new Error('Unexpected formatter path');
+          const files = Object.fromEntries(paths.map(path => [path, fs.readFileSync(path).toString('base64')]));
+          const payload = JSON.stringify(files);
+          for (let i = 0; i < payload.length; i += 2000) console.log('REVIEW_DATA ' + (i / 2000) + ' ' + payload.slice(i, i + 2000));
+          console.log('REVIEW_END ' + Math.ceil(payload.length / 2000));
+          NODE
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test -w @clearcheck/api
+      - if: matrix.name != 'api'
+        run: npm run test:integration -w @clearcheck/api
