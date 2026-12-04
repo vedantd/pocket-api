@@ -17,13 +17,15 @@ export async function createApplication(
   });
   app.use(enforceOrigin(config));
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: "1" });
-  app.useGlobalPipes(new ValidationPipe({
-    whitelist: true,
-    forbidNonWhitelisted: true,
-    transform: true,
-    transformOptions: { enableImplicitConversion: false },
-    validationError: { target: false, value: false },
-  }));
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+      transformOptions: { enableImplicitConversion: false },
+      validationError: { target: false, value: false },
+    }),
+  );
   app.useGlobalFilters(new HttpExceptionFilter());
   app.enableShutdownHooks();
   if (config.swaggerEnabled) {
@@ -32,7 +34,11 @@ export async function createApplication(
       .setDescription("Synthetic-data clinic eligibility operations")
       .setVersion("1")
       .build();
-    SwaggerModule.setup("docs", app, SwaggerModule.createDocument(app, options));
+    SwaggerModule.setup(
+      "docs",
+      app,
+      SwaggerModule.createDocument(app, options),
+    );
   }
   return app;
 }
