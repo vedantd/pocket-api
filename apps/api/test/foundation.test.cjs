@@ -7,7 +7,11 @@ const base = { DATABASE_URL: "postgresql://127.0.0.1:1/test" };
 test("configuration validates port, database URL and environment", () => {
   assert.equal(readEnvironment(base).port, 3001);
   assert.equal(
-    readEnvironment({ ...base, DATABASE_URL: base.DATABASE_URL + "?sslmode=verify-full", NODE_ENV: "production" }).swaggerEnabled,
+    readEnvironment({
+      ...base,
+      DATABASE_URL: base.DATABASE_URL + "?sslmode=verify-full",
+      NODE_ENV: "production",
+    }).swaggerEnabled,
     false,
   );
   for (const env of [

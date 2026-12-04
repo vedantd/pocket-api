@@ -21,21 +21,36 @@ test("migration runner rejects changed, missing, out-of-order and failed files a
   await rm(initial);
   const future = join(fixture, "9999_test_failure.sql");
   await writeFile(future, "SELECT 1;");
-  await assert.rejects(migrate(url, fixture), { message: "MISSING_APPLIED_FILE" });
+  await assert.rejects(migrate(url, fixture), {
+    message: "MISSING_APPLIED_FILE",
+  });
   await cp(join(directory, "0001_create_app_schema.sql"), initial);
   const earlier = join(fixture, "0000_out_of_order.sql");
   await writeFile(earlier, "SELECT 1;");
   await assert.rejects(migrate(url, fixture), { message: "OUT_OF_ORDER" });
   await rm(earlier);
-  await writeFile(future, "CREATE TABLE app.migration_rollback_probe (id integer); SELECT 1 / 0;");
+  await writeFile(
+    future,
+    "CREATE TABLE app.migration_rollback_probe (id integer); SELECT 1 / 0;",
+  );
   await assert.rejects(migrate(url, fixture), { message: "SQL_FAILED" });
   const pool = new Pool({ connectionString: url });
   t.after(() => pool.end());
   const client = await pool.connect();
   try {
-    const result = await client.query("SELECT to_regclass('app.migration_rollback_probe') AS relation");
+    const result = await client.query(
+      "SELECT to_regclass('app.migration_rollback_probe') AS relation",
+    );
     assert.equal(result.rows[0].relation, null);
-    assert.equal((await client.query("SELECT name FROM public.clearcheck_schema_migrations WHERE name = $1", ["9999_test_failure.sql"])).rowCount, 0);
+    assert.equal(
+      (
+        await client.query(
+          "SELECT name FROM public.clearcheck_schema_migrations WHERE name = $1",
+          ["9999_test_failure.sql"],
+        )
+      ).rowCount,
+      0,
+    );
     await client.query("SELECT pg_advisory_lock($1::bigint)", [1484053947]);
     await assert.rejects(migrate(url, directory), { message: "LOCK_BUSY" });
   } finally {
