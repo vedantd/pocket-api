@@ -11,6 +11,7 @@ test("configuration validates port, database URL and environment", () => {
       ...base,
       DATABASE_URL: base.DATABASE_URL + "?sslmode=verify-full",
       NODE_ENV: "production",
+      APP_ORIGIN: "https://demo.example.invalid",
     }).swaggerEnabled,
     false,
   );
@@ -20,6 +21,7 @@ test("configuration validates port, database URL and environment", () => {
     { NODE_ENV: "invalid" },
     { SWAGGER_ENABLED: "yes" },
     { DATABASE_URL: "invalid" },
+    { APP_ORIGIN: "http://localhost:3000/path" },
   ]) {
     assert.throws(() => readEnvironment({ ...base, ...env }));
   }
