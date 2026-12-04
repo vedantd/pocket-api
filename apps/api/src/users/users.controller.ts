@@ -6,7 +6,11 @@ import {
   Post,
   UseGuards,
 } from "@nestjs/common";
-import { ApiAcceptedResponse, ApiNoContentResponse, ApiTags } from "@nestjs/swagger";
+import {
+  ApiAcceptedResponse,
+  ApiNoContentResponse,
+  ApiTags,
+} from "@nestjs/swagger";
 import { AuthRateLimit, AuthRateLimitGuard } from "../auth/rate-limit.guard";
 import {
   CompleteRegistrationDto,
@@ -22,8 +26,13 @@ export class UsersController {
   @Post("register")
   @HttpCode(202)
   @ApiAcceptedResponse({
-    description: "Registration request accepted; no account status is disclosed.",
-    schema: { type: "object", properties: { accepted: { type: "boolean", enum: [true] } }, required: ["accepted"] },
+    description:
+      "Registration request accepted; no account status is disclosed.",
+    schema: {
+      type: "object",
+      properties: { accepted: { type: "boolean", enum: [true] } },
+      required: ["accepted"],
+    },
   })
   @AuthRateLimit("register")
   @UseGuards(AuthRateLimitGuard)
