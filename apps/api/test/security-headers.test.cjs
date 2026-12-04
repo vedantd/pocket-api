@@ -7,6 +7,7 @@ test("API, error and Swagger responses include security and cache headers", asyn
   const app = await createApplication(
     readEnvironment({
       NODE_ENV: "test",
+      DATABASE_URL: "postgresql://127.0.0.1:1/test",
       SWAGGER_ENABLED: "true",
     }),
   );

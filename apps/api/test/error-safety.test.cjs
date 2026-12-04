@@ -42,6 +42,7 @@ test("global HTTP validation and exception handling never expose private values"
   const app = await createApplication(
     readEnvironment({
       NODE_ENV: "test",
+      DATABASE_URL: "postgresql://127.0.0.1:1/test",
       SWAGGER_ENABLED: "false",
     }),
     TestModule,
