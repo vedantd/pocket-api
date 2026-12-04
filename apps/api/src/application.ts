@@ -7,7 +7,7 @@ import { HttpExceptionFilter } from "./common/http-exception.filter";
 import type { Environment } from "./config/environment";
 
 export async function createApplication(config: Environment) {
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create(AppModule.register(config), {
     logger: config.nodeEnv === "test" ? false : ["error", "warn", "log"],
   });
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: "1" });
