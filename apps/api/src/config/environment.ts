@@ -4,6 +4,7 @@ export interface Environment {
   nodeEnv: "development" | "test" | "production";
   swaggerEnabled: boolean;
   databaseUrl: string;
+  appOrigin: string;
 }
 
 export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
@@ -32,5 +33,11 @@ export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
   if (!["postgresql:", "postgres:"].includes(parsed.protocol) || !parsed.hostname || parsed.pathname.length < 2) {
     throw new Error("DATABASE_URL must identify a PostgreSQL database");
   }
-  return { port, host: env.HOST ?? "0.0.0.0", nodeEnv, swaggerEnabled: swagger === "true", databaseUrl };
+  const appOrigin = env.APP_ORIGIN ?? (nodeEnv === "production" ? "" : "http://localhost:3000");
+  let origin: URL;
+  try { origin = new URL(appOrigin); } catch { throw new Error("APP_ORIGIN must be an exact web origin"); }
+  if (origin.origin !== appOrigin || !["http:", "https:"].includes(origin.protocol) || (nodeEnv === "production" && origin.protocol !== "https:")) {
+    throw new Error("APP_ORIGIN must be an exact origin and use HTTPS in production");
+  }
+  return { port, host: env.HOST ?? "0.0.0.0", nodeEnv, swaggerEnabled: swagger === "true", databaseUrl, appOrigin };
 }

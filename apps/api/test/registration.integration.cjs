@@ -23,7 +23,7 @@ test("concurrent normalized registrations create exactly one user", async (t) =>
   const password = "synthetic-test-password";
   const register = (body) => fetch(endpoint, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", origin: "http://localhost:3000" },
     body: JSON.stringify(body),
   });
   const responses = await Promise.all([
