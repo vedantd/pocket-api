@@ -15,14 +15,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: api
-            ref: '6b4558951741294deab5d64ba8e926985d4d6ef8'
-          - name: database
-            ref: '8314f324fceb9c2d9eb5eab70289e472a1a15196'
-          - name: auth
-            ref: 'be6d1c1b2535467128c5a97ad8336c92adc2dec6'
-          - name: organizations
-            ref: '463e46d5b8caaa5f1b73b226f8172fb426ceb53f'
+          - name: membership
+            ref: 'c02c7044e0716ec43549f1b3707ca6ce99374019'
+          - name: tenant
+            ref: '2798a6e6ff006b2406d29bf7a89ba2f02feb8590'
+          - name: registration
+            ref: '936d4dfd05778a6a0e93a3bcf31c155022059a26'
+          - name: invitations
+            ref: 'c2a51d30bdb5aae70fb264fbfee776990ac715e1'
+          - name: team
+            ref: 'fab750fce7b351d8794186a1be21615fb2e1dfa2'
     name: validate-${{ matrix.name }}
     services:
       postgres:

@@ -7,6 +7,8 @@ import { AppModule } from "./app.module";
 import { enforceOrigin } from "./auth/session-http";
 import { applySecurityHeaders } from "./common/security-headers";
 import { HttpExceptionFilter } from "./common/http-exception.filter";
+import { Database } from "./database/database";
+import { assertRestrictedApiRole } from "./database/runtime-role";
 import type { Environment } from "./config/environment";
 
 export async function createApplication(
@@ -44,6 +46,14 @@ export async function createApplication(
       app,
       SwaggerModule.createDocument(app, options),
     );
+  }
+  if (config.nodeEnv === "production") {
+    try {
+      await assertRestrictedApiRole(app.get(Database));
+    } catch (error) {
+      await app.close();
+      throw error;
+    }
   }
   return app;
 }

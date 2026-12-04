@@ -1,0 +1,5 @@
+# ADR 008: Serialized team membership changes
+
+Team administrators and owners can list members. Owners can assign any membership role; administrators can only manage staff and viewers and cannot grant administrator or owner. All mutation paths acquire the organization row lock first, then re-read and lock memberships. Owner-count checks run under the organization lock, so concurrent demotions or removals cannot eliminate the final owner through the application. Pending invitations are revoked whenever a member changes role or is removed. Existing sessions must recheck organization membership on each tenant request.
+
+The invariant is enforced by serialized application transactions, not an independent database trigger; arbitrary privileged SQL could violate it. Future team mutation paths must use the same lock order. Membership deletion does not delete the global account or other workspace memberships. Team changes will be audited when the audit work package lands.

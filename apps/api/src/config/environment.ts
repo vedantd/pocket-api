@@ -9,6 +9,9 @@ export interface Environment {
   databaseUrl: string;
   appOrigin: string;
   trustedProxyIps: string[];
+  mailpitUrl: string;
+  resendApiKey: string;
+  emailFrom: string;
 }
 
 export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
@@ -55,6 +58,15 @@ export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
   if (trustedProxyIps.some((ip) => isIP(ip) === 0 || ip === "0.0.0.0" || ip === "::")) {
     throw new Error("TRUSTED_PROXY_IPS must contain exact trusted gateway IP addresses");
   }
+  const mailpitUrl = env.MAILPIT_URL ?? "http://127.0.0.1:8025";
+  if (!["http://127.0.0.1:8025", "http://localhost:8025", "http://mailpit:8025"].includes(mailpitUrl)) {
+    throw new Error("MAILPIT_URL must identify the local synthetic mailbox");
+  }
+  const resendApiKey = env.RESEND_API_KEY ?? "";
+  const emailFrom = env.EMAIL_FROM ?? "";
+  if (nodeEnv === "production" && (!resendApiKey || !emailFrom)) {
+    throw new Error("Production requires a configured email delivery provider");
+  }
   return {
     port,
     host: env.HOST ?? "0.0.0.0",
@@ -63,5 +75,8 @@ export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
     databaseUrl,
     appOrigin,
     trustedProxyIps,
+    mailpitUrl,
+    resendApiKey,
+    emailFrom,
   };
 }

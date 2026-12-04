@@ -1,8 +1,9 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { ForbiddenException, Inject, Injectable } from "@nestjs/common";
 import { Database } from "../database/database";
 import type { CreateOrganizationDto } from "./create-organization.dto";
 
-export type MembershipRole = "owner" | "administrator" | "staff" | "viewer";
+import type { MembershipRole } from "./membership-policy";
+import { lockOrganization } from "./organization-lock";
 
 interface OrganizationRow {
   id: string;
@@ -63,5 +64,38 @@ export class OrganizationsService {
       [userId],
     );
     return result.rows.map(summary);
+  }
+  async detail(userId: string, organizationId: string): Promise<OrganizationSummary> {
+    const result = await this.db.query<OrganizationRow>(
+      `SELECT o.id, o.name, o.npi, o.created_at, m.role
+       FROM app.organizations o JOIN app.organization_memberships m ON m.organization_id = o.id
+       WHERE o.id = $1 AND m.user_id = $2`,
+      [organizationId, userId],
+    );
+    const row = result.rows[0];
+    if (!row) throw new ForbiddenException();
+    return summary(row);
+  }
+
+  async rename(userId: string, organizationId: string, name: string): Promise<OrganizationSummary> {
+    // Revalidate the owner membership inside the mutation rather than trusting
+    // only the guard's earlier read. Membership updates must lock this same row.
+    return this.db.transaction(async (client) => {
+      await lockOrganization(client, organizationId);
+      const membership = await client.query<{ role: MembershipRole }>(
+        `SELECT role FROM app.organization_memberships
+         WHERE organization_id = $1 AND user_id = $2 FOR SHARE`,
+        [organizationId, userId],
+      );
+      if (membership.rows[0]?.role !== "owner") throw new ForbiddenException();
+      const result = await client.query<Omit<OrganizationRow, "role">>(
+        `UPDATE app.organizations SET name = $1 WHERE id = $2
+         RETURNING id, name, npi, created_at`,
+        [name, organizationId],
+      );
+      const row = result.rows[0];
+      if (!row) throw new ForbiddenException();
+      return summary({ ...row, role: "owner" });
+    });
   }
 }

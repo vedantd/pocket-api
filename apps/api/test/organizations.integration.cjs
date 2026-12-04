@@ -1,4 +1,5 @@
 const { test } = require("node:test");
+const { registerAccount } = require("./helpers/register.cjs");
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
 const { resolve } = require("node:path");
@@ -27,7 +28,7 @@ test("organization onboarding creates owner atomically and lists only membership
   });
   async function account() {
     const credentials = { email: randomUUID() + "@example.invalid", password: "synthetic-test-password" };
-    assert.equal((await post("/auth/register", credentials)).status, 201);
+    await registerAccount(app, (path, body) => post("/auth/" + path, body), credentials);
     const login = await post("/auth/login", credentials);
     assert.equal(login.status, 200);
     return login.headers.get("set-cookie").split(";")[0];
