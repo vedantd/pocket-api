@@ -42,6 +42,9 @@ export async function migrate(
     connectionString,
     max: 1,
     connectionTimeoutMillis: 5000,
+    query_timeout: 65000,
+    statement_timeout: 60000,
+    lock_timeout: 5000,
   });
   try {
     const client = await pool.connect();
@@ -115,6 +118,11 @@ export async function migrate(
           throw new MigrationFailure("SQL_FAILED", name);
         }
       }
+    } catch (error) {
+      // A client-side timeout may leave an active query or advisory lock.
+      // Destroy the dedicated connection instead of trying to reuse it.
+      discard = true;
+      throw error;
     } finally {
       if (locked && !discard) {
         try {
