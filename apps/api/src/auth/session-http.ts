@@ -73,13 +73,11 @@ export function enforceOrigin(config: Environment) {
       next();
       return;
     }
-    res
-      .status(403)
-      .json({
-        error: {
-          code: "CSRF_REJECTED",
-          message: "Request origin is not allowed",
-        },
-      });
+    res.status(403).json({
+      error: {
+        code: "CSRF_REJECTED",
+        message: "Request origin is not allowed",
+      },
+    });
   };
 }

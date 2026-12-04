@@ -54,12 +54,27 @@ export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
       "APP_ORIGIN must be an exact origin and use HTTPS in production",
     );
   }
-  const trustedProxyIps = (env.TRUSTED_PROXY_IPS ?? "").split(",").map((ip) => ip.trim()).filter(Boolean);
-  if (trustedProxyIps.some((ip) => isIP(ip) === 0 || ip === "0.0.0.0" || ip === "::")) {
-    throw new Error("TRUSTED_PROXY_IPS must contain exact trusted gateway IP addresses");
+  const trustedProxyIps = (env.TRUSTED_PROXY_IPS ?? "")
+    .split(",")
+    .map((ip) => ip.trim())
+    .filter(Boolean);
+  if (
+    trustedProxyIps.some(
+      (ip) => isIP(ip) === 0 || ip === "0.0.0.0" || ip === "::",
+    )
+  ) {
+    throw new Error(
+      "TRUSTED_PROXY_IPS must contain exact trusted gateway IP addresses",
+    );
   }
   const mailpitUrl = env.MAILPIT_URL ?? "http://127.0.0.1:8025";
-  if (!["http://127.0.0.1:8025", "http://localhost:8025", "http://mailpit:8025"].includes(mailpitUrl)) {
+  if (
+    ![
+      "http://127.0.0.1:8025",
+      "http://localhost:8025",
+      "http://mailpit:8025",
+    ].includes(mailpitUrl)
+  ) {
     throw new Error("MAILPIT_URL must identify the local synthetic mailbox");
   }
   const resendApiKey = env.RESEND_API_KEY ?? "";

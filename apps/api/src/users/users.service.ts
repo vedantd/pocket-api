@@ -4,7 +4,8 @@ import { Database } from "../database/database";
 import { EmailDelivery } from "./email-delivery";
 import { hashPassword } from "./password";
 
-const digest = (value: string): Buffer => createHash("sha256").update(value).digest();
+const digest = (value: string): Buffer =>
+  createHash("sha256").update(value).digest();
 
 @Injectable()
 export class UsersService {

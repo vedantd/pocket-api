@@ -12,7 +12,12 @@ import { Database } from "../database/database";
 import type { AuthRequest } from "./session-http";
 
 type Scope = "register" | "register_complete" | "login" | "invitation_accept";
-const limits: Record<Scope, number> = { register: 10, register_complete: 10, login: 20, invitation_accept: 30 };
+const limits: Record<Scope, number> = {
+  register: 10,
+  register_complete: 10,
+  login: 20,
+  invitation_accept: 30,
+};
 const RATE_LIMIT_SCOPE = Symbol("RATE_LIMIT_SCOPE");
 export const AuthRateLimit = (scope: Scope) =>
   SetMetadata(RATE_LIMIT_SCOPE, scope);

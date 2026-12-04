@@ -9,7 +9,12 @@ import { OrganizationsService } from "./organizations.service";
 
 @Module({
   controllers: [OrganizationsController, InvitationsController, TeamController],
-  providers: [OrganizationsService, TenantAccessGuard, InvitationsService, TeamService],
+  providers: [
+    OrganizationsService,
+    TenantAccessGuard,
+    InvitationsService,
+    TeamService,
+  ],
   exports: [OrganizationsService, TenantAccessGuard],
 })
 export class OrganizationsModule {}

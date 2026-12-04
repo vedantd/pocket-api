@@ -13,7 +13,10 @@ export class DatabaseModule {
       providers: [
         TenantDatabase,
         { provide: Database, useFactory: () => new Database(connectionString) },
-        { provide: ReadinessProbe, useFactory: () => new ReadinessProbe(connectionString) },
+        {
+          provide: ReadinessProbe,
+          useFactory: () => new ReadinessProbe(connectionString),
+        },
       ],
       exports: [Database, ReadinessProbe, TenantDatabase],
     };

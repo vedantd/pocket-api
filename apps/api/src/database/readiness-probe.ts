@@ -25,15 +25,19 @@ export class ReadinessProbe implements OnApplicationShutdown {
       return Promise.resolve(this.cached.value);
     }
     if (this.inFlight) return this.inFlight;
-    this.inFlight = this.pool.query("SELECT 1").then(
-      () => true,
-      () => false,
-    ).then((value) => {
-      this.cached = { value, expiresAt: Date.now() + 1000 };
-      return value;
-    }).finally(() => {
-      this.inFlight = undefined;
-    });
+    this.inFlight = this.pool
+      .query("SELECT 1")
+      .then(
+        () => true,
+        () => false,
+      )
+      .then((value) => {
+        this.cached = { value, expiresAt: Date.now() + 1000 };
+        return value;
+      })
+      .finally(() => {
+        this.inFlight = undefined;
+      });
     return this.inFlight;
   }
 

@@ -1,7 +1,17 @@
-import { Body, Controller, HttpCode, Inject, Post, UseGuards } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  HttpCode,
+  Inject,
+  Post,
+  UseGuards,
+} from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { AuthRateLimit, AuthRateLimitGuard } from "../auth/rate-limit.guard";
-import { CompleteRegistrationDto, StartRegistrationDto } from "./registration.dto";
+import {
+  CompleteRegistrationDto,
+  StartRegistrationDto,
+} from "./registration.dto";
 import { UsersService } from "./users.service";
 
 @ApiTags("auth")

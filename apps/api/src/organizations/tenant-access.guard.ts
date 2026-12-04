@@ -15,7 +15,8 @@ import { hasPermission } from "./membership-policy";
 import type { MembershipRole, Permission } from "./membership-policy";
 
 const PERMISSION = Symbol("TENANT_PERMISSION");
-export const RequirePermission = (permission: Permission) => SetMetadata(PERMISSION, permission);
+export const RequirePermission = (permission: Permission) =>
+  SetMetadata(PERMISSION, permission);
 
 export interface TenantRequest extends AuthRequest {
   params: Record<string, string | undefined>;
@@ -33,8 +34,12 @@ export class TenantAccessGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<TenantRequest>();
     if (!request.actor) throw new UnauthorizedException();
     const organizationId = request.params.organizationId;
-    if (!organizationId || !isUUID(organizationId, "4")) throw new BadRequestException();
-    const permission = this.reflector.get<Permission>(PERMISSION, context.getHandler());
+    if (!organizationId || !isUUID(organizationId, "4"))
+      throw new BadRequestException();
+    const permission = this.reflector.get<Permission>(
+      PERMISSION,
+      context.getHandler(),
+    );
     if (!permission) throw new ForbiddenException();
     const membership = await this.db.query<{ role: MembershipRole }>(
       `SELECT role FROM app.organization_memberships
@@ -42,7 +47,8 @@ export class TenantAccessGuard implements CanActivate {
       [organizationId, request.actor.userId],
     );
     const role = membership.rows[0]?.role;
-    if (!role || !hasPermission(role, permission)) throw new ForbiddenException();
+    if (!role || !hasPermission(role, permission))
+      throw new ForbiddenException();
     request.tenant = { organizationId, role };
     return true;
   }

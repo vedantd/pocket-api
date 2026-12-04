@@ -1,5 +1,12 @@
 import { createHash, randomBytes } from "node:crypto";
-import { BadRequestException, ForbiddenException, HttpException, HttpStatus, Inject, Injectable } from "@nestjs/common";
+import {
+  BadRequestException,
+  ForbiddenException,
+  HttpException,
+  HttpStatus,
+  Inject,
+  Injectable,
+} from "@nestjs/common";
 import { Database } from "../database/database";
 import { EmailDelivery } from "../users/email-delivery";
 import type { CreateInvitationDto, InvitableRole } from "./invitations.dto";
@@ -14,7 +21,8 @@ interface InvitationRow {
   expires_at: Date;
 }
 
-const digest = (token: string): Buffer => createHash("sha256").update(token).digest();
+const digest = (token: string): Buffer =>
+  createHash("sha256").update(token).digest();
 
 @Injectable()
 export class InvitationsService {
@@ -23,12 +31,19 @@ export class InvitationsService {
     @Inject(EmailDelivery) private readonly mail: EmailDelivery,
   ) {}
 
-  async create(actorId: string, organizationId: string, input: CreateInvitationDto) {
+  async create(
+    actorId: string,
+    organizationId: string,
+    input: CreateInvitationDto,
+  ) {
     const token = randomBytes(32).toString("base64url");
     const invitation = await this.db.transaction(async (client) => {
       await lockOrganization(client, organizationId);
       const actorRole = await lockActorRole(client, organizationId, actorId);
-      if (actorRole !== "owner" && !(actorRole === "administrator" && input.role !== "administrator")) {
+      if (
+        actorRole !== "owner" &&
+        !(actorRole === "administrator" && input.role !== "administrator")
+      ) {
         throw new ForbiddenException();
       }
       const counts = await client.query<{ total: number; recipient: number }>(
@@ -39,7 +54,10 @@ export class InvitationsService {
       );
       const count = counts.rows[0];
       if (!count || count.total >= 50 || count.recipient >= 3) {
-        throw new HttpException("Invitation rate exceeded", HttpStatus.TOO_MANY_REQUESTS);
+        throw new HttpException(
+          "Invitation rate exceeded",
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
       }
       await client.query(
         `UPDATE app.invitations SET revoked_at = now()
@@ -56,11 +74,24 @@ export class InvitationsService {
       if (!row) throw new Error("Invitation insert returned no row");
       return row;
     });
-    const delivered = await this.mail.sendToken(invitation.email, "invitation", token);
-    return { id: invitation.id, email: invitation.email, role: invitation.role, expiresAt: invitation.expires_at.toISOString(), delivered };
+    const delivered = await this.mail.sendToken(
+      invitation.email,
+      "invitation",
+      token,
+    );
+    return {
+      id: invitation.id,
+      email: invitation.email,
+      role: invitation.role,
+      expiresAt: invitation.expires_at.toISOString(),
+      delivered,
+    };
   }
 
-  async accept(actorId: string, token: string): Promise<{ organizationId: string; role: MembershipRole }> {
+  async accept(
+    actorId: string,
+    token: string,
+  ): Promise<{ organizationId: string; role: MembershipRole }> {
     const tokenHash = digest(token);
     return this.db.transaction(async (client) => {
       // Initial lookup is non-locking; acquire the organization lock before

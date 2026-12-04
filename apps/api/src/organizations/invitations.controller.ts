@@ -1,4 +1,13 @@
-import { Body, Controller, HttpCode, Inject, Post, Req, UnauthorizedException, UseGuards } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  HttpCode,
+  Inject,
+  Post,
+  Req,
+  UnauthorizedException,
+  UseGuards,
+} from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { AuthRateLimit, AuthRateLimitGuard } from "../auth/rate-limit.guard";
 import { SessionGuard } from "../auth/session.guard";
@@ -12,14 +21,21 @@ import type { TenantRequest } from "./tenant-access.guard";
 @Controller({ version: "1" })
 @UseGuards(SessionGuard)
 export class InvitationsController {
-  constructor(@Inject(InvitationsService) private readonly invitations: InvitationsService) {}
+  constructor(
+    @Inject(InvitationsService)
+    private readonly invitations: InvitationsService,
+  ) {}
 
   @Post("organizations/:organizationId/invitations")
   @RequirePermission("team:manage")
   @UseGuards(TenantAccessGuard)
   create(@Req() req: TenantRequest, @Body() input: CreateInvitationDto) {
     if (!req.actor || !req.tenant) throw new UnauthorizedException();
-    return this.invitations.create(req.actor.userId, req.tenant.organizationId, input);
+    return this.invitations.create(
+      req.actor.userId,
+      req.tenant.organizationId,
+      input,
+    );
   }
 
   @Post("invitations/accept")
