@@ -1,4 +1,10 @@
-import { ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  ConflictException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import type { PoolClient } from "pg";
 import { Database } from "../database/database";
 import { TenantDatabase } from "../database/tenant-database";
@@ -29,22 +35,44 @@ export class TeamService {
   ) {}
 
   async list(actorId: string, organizationId: string, after?: string) {
-    return this.tenant.run(actorId, organizationId, "team:manage", async (client) => {
-      const result = await client.query<MemberRow>(
-        `SELECT m.user_id,u.email,m.role,m.created_at
+    return this.tenant.run(
+      actorId,
+      organizationId,
+      "team:manage",
+      async (client) => {
+        const result = await client.query<MemberRow>(
+          `SELECT m.user_id,u.email,m.role,m.created_at
          FROM app.organization_memberships m JOIN app.users u ON u.id = m.user_id
          WHERE m.organization_id = $1 AND ($2::uuid IS NULL OR m.user_id > $2::uuid)
          ORDER BY m.user_id LIMIT $3`,
-        [organizationId, after ?? null, pageSize + 1],
-      );
-      const rows = result.rows.slice(0, pageSize);
-      return { members: rows.map(member), nextCursor: result.rows.length > pageSize ? rows.at(-1)?.user_id ?? null : null };
-    });
+          [organizationId, after ?? null, pageSize + 1],
+        );
+        const rows = result.rows.slice(0, pageSize);
+        return {
+          members: rows.map(member),
+          nextCursor:
+            result.rows.length > pageSize
+              ? (rows.at(-1)?.user_id ?? null)
+              : null,
+        };
+      },
+    );
   }
 
-  async update(actorId: string, organizationId: string, targetId: string, role: MembershipRole) {
+  async update(
+    actorId: string,
+    organizationId: string,
+    targetId: string,
+    role: MembershipRole,
+  ) {
     return this.db.transaction(async (client) => {
-      const target = await this.authorizeMutation(client, actorId, organizationId, targetId, role);
+      const target = await this.authorizeMutation(
+        client,
+        actorId,
+        organizationId,
+        targetId,
+        role,
+      );
       await this.ensureOwnerRemains(client, organizationId, target.role, role);
       await client.query(
         "UPDATE app.organization_memberships SET role = $1 WHERE organization_id = $2 AND user_id = $3",
@@ -56,9 +84,19 @@ export class TeamService {
     });
   }
 
-  async remove(actorId: string, organizationId: string, targetId: string): Promise<void> {
+  async remove(
+    actorId: string,
+    organizationId: string,
+    targetId: string,
+  ): Promise<void> {
     await this.db.transaction(async (client) => {
-      const target = await this.authorizeMutation(client, actorId, organizationId, targetId, null);
+      const target = await this.authorizeMutation(
+        client,
+        actorId,
+        organizationId,
+        targetId,
+        null,
+      );
       await this.ensureOwnerRemains(client, organizationId, target.role, null);
       await this.revokeInvitations(client, organizationId, target.email);
       await client.query(
@@ -77,7 +115,8 @@ export class TeamService {
   ): Promise<MemberRow> {
     await lockOrganization(client, organizationId);
     const actor = await lockActorRole(client, organizationId, actorId);
-    if (actor !== "owner" && actor !== "administrator") throw new ForbiddenException();
+    if (actor !== "owner" && actor !== "administrator")
+      throw new ForbiddenException();
     const result = await client.query<MemberRow>(
       `SELECT m.user_id,u.email,m.role,m.created_at
        FROM app.organization_memberships m JOIN app.users u ON u.id = m.user_id
@@ -86,7 +125,8 @@ export class TeamService {
     );
     const target = result.rows[0];
     if (!target) throw new NotFoundException();
-    if (!canManageMember(actor, target.role, role)) throw new ForbiddenException();
+    if (!canManageMember(actor, target.role, role))
+      throw new ForbiddenException();
     return target;
   }
 
@@ -104,7 +144,11 @@ export class TeamService {
     if ((result.rows[0]?.count ?? 0) <= 1) throw new ConflictException();
   }
 
-  private async revokeInvitations(client: PoolClient, organizationId: string, email: string): Promise<void> {
+  private async revokeInvitations(
+    client: PoolClient,
+    organizationId: string,
+    email: string,
+  ): Promise<void> {
     await client.query(
       `UPDATE app.invitations SET revoked_at = now()
        WHERE organization_id = $1 AND email = $2 AND accepted_at IS NULL AND revoked_at IS NULL`,

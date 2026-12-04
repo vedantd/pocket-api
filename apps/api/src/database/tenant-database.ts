@@ -1,6 +1,9 @@
 import { ForbiddenException, Inject, Injectable } from "@nestjs/common";
 import type { PoolClient } from "pg";
-import type { MembershipRole, Permission } from "../organizations/membership-policy";
+import type {
+  MembershipRole,
+  Permission,
+} from "../organizations/membership-policy";
 import { hasPermission } from "../organizations/membership-policy";
 import { Database } from "./database";
 
@@ -19,10 +22,9 @@ export async function establishTenant(
   );
   const role = result.rows[0]?.role;
   if (!role || !hasPermission(role, permission)) throw new ForbiddenException();
-  await client.query(
-    "SELECT set_config('app.organization_id', $1, true)",
-    [organizationId],
-  );
+  await client.query("SELECT set_config('app.organization_id', $1, true)", [
+    organizationId,
+  ]);
 }
 
 @Injectable()

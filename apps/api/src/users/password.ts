@@ -1,16 +1,28 @@
 import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { ServiceUnavailableException } from "@nestjs/common";
 
 // OWASP's scrypt N=2^15, r=8, p=3 profile. Version the format for future upgrades.
 const options = { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
 const keyLength = 64;
+const maxConcurrentDerivations = 3;
+let activeDerivations = 0;
 
-function derive(password: string, salt: Buffer): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    scrypt(password, salt, keyLength, options, (error, key) => {
-      if (error) reject(error);
-      else resolve(key);
+async function derive(password: string, salt: Buffer): Promise<Buffer> {
+  // Bound work admitted to libuv per API process; do not queue a flood.
+  if (activeDerivations >= maxConcurrentDerivations) {
+    throw new ServiceUnavailableException();
+  }
+  activeDerivations++;
+  try {
+    return await new Promise<Buffer>((resolve, reject) => {
+      scrypt(password, salt, keyLength, options, (error, key) => {
+        if (error) reject(error);
+        else resolve(key);
+      });
     });
-  });
+  } finally {
+    activeDerivations--;
+  }
 }
 
 export async function hashPassword(password: string): Promise<string> {

@@ -1,4 +1,18 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, ParseUUIDPipe, Patch, Query, Req, UnauthorizedException, UseGuards } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Query,
+  Req,
+  UnauthorizedException,
+  UseGuards,
+} from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { SessionGuard } from "../auth/session.guard";
 import { ListMembersDto, UpdateMembershipDto } from "./team.dto";
@@ -16,7 +30,11 @@ export class TeamController {
   @RequirePermission("team:manage")
   list(@Req() req: TenantRequest, @Query() query: ListMembersDto) {
     if (!req.actor || !req.tenant) throw new UnauthorizedException();
-    return this.team.list(req.actor.userId, req.tenant.organizationId, query.after);
+    return this.team.list(
+      req.actor.userId,
+      req.tenant.organizationId,
+      query.after,
+    );
   }
 
   @Patch(":userId")
@@ -27,7 +45,12 @@ export class TeamController {
     @Body() input: UpdateMembershipDto,
   ) {
     if (!req.actor || !req.tenant) throw new UnauthorizedException();
-    return this.team.update(req.actor.userId, req.tenant.organizationId, targetId, input.role);
+    return this.team.update(
+      req.actor.userId,
+      req.tenant.organizationId,
+      targetId,
+      input.role,
+    );
   }
 
   @Delete(":userId")
@@ -38,6 +61,10 @@ export class TeamController {
     @Param("userId", new ParseUUIDPipe({ version: "4" })) targetId: string,
   ): Promise<void> {
     if (!req.actor || !req.tenant) throw new UnauthorizedException();
-    return this.team.remove(req.actor.userId, req.tenant.organizationId, targetId);
+    return this.team.remove(
+      req.actor.userId,
+      req.tenant.organizationId,
+      targetId,
+    );
   }
 }

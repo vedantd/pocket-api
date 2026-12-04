@@ -33,8 +33,12 @@ test("migration runner bounds queries and destroys a failed advisory-lock connec
     assert.equal(this.options.statement_timeout, 60000);
     assert.equal(this.options.lock_timeout, 5000);
     return {
-      query: async () => { throw new Error("network read timeout"); },
-      release: (destroy) => { discarded = destroy; },
+      query: async () => {
+        throw new Error("network read timeout");
+      },
+      release: (destroy) => {
+        discarded = destroy;
+      },
     };
   });
   await assert.rejects(migrate(url, "unused"), /network read timeout/);

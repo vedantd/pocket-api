@@ -17,7 +17,7 @@ export class AppModule {
         HealthModule,
         AuthModule.register(config),
         UsersModule.register(config),
-      OrganizationsModule,
+        OrganizationsModule,
       ],
     };
   }

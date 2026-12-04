@@ -20,7 +20,10 @@ export async function createApplication(
   });
   const express = app.getHttpAdapter().getInstance();
   express.disable("x-powered-by");
-  express.set("trust proxy", config.trustedProxyIps.length ? config.trustedProxyIps : false);
+  express.set(
+    "trust proxy",
+    config.trustedProxyIps.length ? config.trustedProxyIps : false,
+  );
   app.use(applySecurityHeaders);
   app.use(enforceOrigin(config));
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: "1" });

@@ -35,7 +35,10 @@ function summary(row: OrganizationRow): OrganizationSummary {
 export class OrganizationsService {
   constructor(@Inject(Database) private readonly db: Database) {}
 
-  async create(userId: string, input: CreateOrganizationDto): Promise<OrganizationSummary> {
+  async create(
+    userId: string,
+    input: CreateOrganizationDto,
+  ): Promise<OrganizationSummary> {
     return this.db.transaction(async (client) => {
       const created = await client.query<Omit<OrganizationRow, "role">>(
         `INSERT INTO app.organizations (name, npi)
@@ -65,7 +68,10 @@ export class OrganizationsService {
     );
     return result.rows.map(summary);
   }
-  async detail(userId: string, organizationId: string): Promise<OrganizationSummary> {
+  async detail(
+    userId: string,
+    organizationId: string,
+  ): Promise<OrganizationSummary> {
     const result = await this.db.query<OrganizationRow>(
       `SELECT o.id, o.name, o.npi, o.created_at, m.role
        FROM app.organizations o JOIN app.organization_memberships m ON m.organization_id = o.id
@@ -77,7 +83,11 @@ export class OrganizationsService {
     return summary(row);
   }
 
-  async rename(userId: string, organizationId: string, name: string): Promise<OrganizationSummary> {
+  async rename(
+    userId: string,
+    organizationId: string,
+    name: string,
+  ): Promise<OrganizationSummary> {
     // Revalidate the owner membership inside the mutation rather than trusting
     // only the guard's earlier read. Membership updates must lock this same row.
     return this.db.transaction(async (client) => {

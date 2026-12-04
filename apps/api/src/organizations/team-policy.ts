@@ -7,6 +7,8 @@ export function canManageMember(
 ): boolean {
   if (actor === "owner") return true;
   if (actor !== "administrator") return false;
-  return (current === "staff" || current === "viewer") &&
-    (next === null || next === "staff" || next === "viewer");
+  return (
+    (current === "staff" || current === "viewer") &&
+    (next === null || next === "staff" || next === "viewer")
+  );
 }

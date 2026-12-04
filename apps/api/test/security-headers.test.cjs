@@ -26,7 +26,10 @@ test("API, error and Swagger responses include security and cache headers", asyn
     assert.equal(response.headers.get("x-content-type-options"), "nosniff");
     assert.equal(response.headers.get("x-frame-options"), "DENY");
     assert.equal(response.headers.get("x-powered-by"), null);
-    assert.match(response.headers.get("content-security-policy"), /script-src 'self'/);
+    assert.match(
+      response.headers.get("content-security-policy"),
+      /script-src 'self'/,
+    );
     await response.arrayBuffer();
   }
 });

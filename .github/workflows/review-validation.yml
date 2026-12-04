@@ -15,20 +15,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: membership
-            ref: 'c02c7044e0716ec43549f1b3707ca6ce99374019'
-          - name: tenant
-            ref: '2798a6e6ff006b2406d29bf7a89ba2f02feb8590'
-          - name: registration
-            ref: '936d4dfd05778a6a0e93a3bcf31c155022059a26'
-          - name: invitations
-            ref: 'c2a51d30bdb5aae70fb264fbfee776990ac715e1'
-          - name: team
-            ref: 'fab750fce7b351d8794186a1be21615fb2e1dfa2'
+          - name: checkpoint
+            ref: '305e6aeb40e756163586fe2d8022650784db6071'
     name: validate-${{ matrix.name }}
     services:
       postgres:
-        image: postgres:16
+        image: postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
         env:
           POSTGRES_DB: clearcheck_test
           POSTGRES_USER: clearcheck_test
