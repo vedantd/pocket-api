@@ -1,4 +1,9 @@
-import { Controller, Get, Inject, ServiceUnavailableException } from "@nestjs/common";
+import {
+  Controller,
+  Get,
+  Inject,
+  ServiceUnavailableException,
+} from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { Database } from "../database/database";
 

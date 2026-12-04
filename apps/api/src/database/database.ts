@@ -19,11 +19,16 @@ export class Database implements OnApplicationShutdown {
     });
   }
 
-  query<T extends QueryResultRow = QueryResultRow>(sql: string, values: unknown[] = []): Promise<QueryResult<T>> {
+  query<T extends QueryResultRow = QueryResultRow>(
+    sql: string,
+    values: unknown[] = [],
+  ): Promise<QueryResult<T>> {
     return this.pool.query<T>(sql, values);
   }
 
-  async transaction<T>(operation: (client: PoolClient) => Promise<T>): Promise<T> {
+  async transaction<T>(
+    operation: (client: PoolClient) => Promise<T>,
+  ): Promise<T> {
     const client = await this.pool.connect();
     let discard = false;
     try {
