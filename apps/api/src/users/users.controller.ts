@@ -1,9 +1,8 @@
-import { Body, Controller, Inject, Post, UseGuards } from "@nestjs/common";
+import { Body, Controller, HttpCode, Inject, Post, UseGuards } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { AuthRateLimit, AuthRateLimitGuard } from "../auth/rate-limit.guard";
-import { RegisterDto } from "./register.dto";
+import { CompleteRegistrationDto, StartRegistrationDto } from "./registration.dto";
 import { UsersService } from "./users.service";
-import type { RegisteredUser } from "./users.service";
 
 @ApiTags("auth")
 @Controller({ path: "auth", version: "1" })
@@ -11,9 +10,18 @@ export class UsersController {
   constructor(@Inject(UsersService) private readonly users: UsersService) {}
 
   @Post("register")
+  @HttpCode(202)
   @AuthRateLimit("register")
   @UseGuards(AuthRateLimitGuard)
-  register(@Body() input: RegisterDto): Promise<RegisteredUser> {
-    return this.users.register(input);
+  start(@Body() input: StartRegistrationDto): Promise<{ accepted: true }> {
+    return this.users.start(input.email);
+  }
+
+  @Post("register/complete")
+  @HttpCode(204)
+  @AuthRateLimit("register_complete")
+  @UseGuards(AuthRateLimitGuard)
+  complete(@Body() input: CompleteRegistrationDto): Promise<void> {
+    return this.users.complete(input.token, input.password);
   }
 }

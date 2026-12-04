@@ -32,7 +32,7 @@ export class SessionService {
 
   async login(email: string, password: string): Promise<{ token: string }> {
     const result = await this.db.query<CredentialRow>(
-      "SELECT id, email, password_hash FROM app.users WHERE email = $1",
+      "SELECT id, email, password_hash FROM app.users WHERE email = $1 AND email_verified_at IS NOT NULL",
       [email.trim().toLowerCase()],
     );
     const user = result.rows[0];
@@ -55,7 +55,7 @@ export class SessionService {
     const result = await this.db.query<SessionRow>(
       `SELECT s.id, s.user_id, u.email
        FROM app.sessions s JOIN app.users u ON u.id = s.user_id
-       WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > now()`,
+       WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > now() AND u.email_verified_at IS NOT NULL`,
       [digest(token)],
     );
     const session = result.rows[0];

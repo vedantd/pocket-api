@@ -1,4 +1,5 @@
 const { test } = require("node:test");
+const { registerAccount } = require("./helpers/register.cjs");
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
 const { resolve } = require("node:path");
@@ -26,7 +27,7 @@ test("authorization is organization-scoped and membership changes affect existin
   });
   async function account() {
     const credentials = { email: randomUUID() + "@example.invalid", password: "synthetic-test-password" };
-    assert.equal((await request("POST", "/auth/register", null, credentials)).status, 201);
+    await registerAccount(app, (path, body) => request("POST", "/auth/" + path, null, body), credentials);
     const login = await request("POST", "/auth/login", null, credentials);
     assert.equal(login.status, 200);
     const cookie = login.headers.get("set-cookie").split(";")[0];

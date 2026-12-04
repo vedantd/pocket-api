@@ -1,4 +1,5 @@
 const { test } = require("node:test");
+const { registerAccount } = require("./helpers/register.cjs");
 const assert = require("node:assert/strict");
 const { randomUUID, createHash } = require("node:crypto");
 const { resolve } = require("node:path");
@@ -14,9 +15,7 @@ test("opaque sessions expire, revoke and reject cross-origin mutations; login is
   await migrate(url, resolve(__dirname, "../migrations"));
   const db = new Database(url);
   t.after(() => db.onApplicationShutdown());
-  await db.query("DELETE FROM app.auth_rate_limits WHERE scope = $1", [
-    "login",
-  ]);
+  await db.query("DELETE FROM app.auth_rate_limits");
   const app = await createApplication(
     readEnvironment({
       DATABASE_URL: url,
@@ -40,7 +39,7 @@ test("opaque sessions expire, revoke and reject cross-origin mutations; login is
       },
       body: JSON.stringify(body),
     });
-  assert.equal((await post("register", { email, password })).status, 201);
+  await registerAccount(app, post, { email, password });
   assert.equal(
     (await post("login", { email, password: "wrong-password" })).status,
     401,

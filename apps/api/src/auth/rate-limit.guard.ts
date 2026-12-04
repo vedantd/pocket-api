@@ -11,8 +11,8 @@ import { Reflector } from "@nestjs/core";
 import { Database } from "../database/database";
 import type { AuthRequest } from "./session-http";
 
-type Scope = "register" | "login";
-const limits: Record<Scope, number> = { register: 10, login: 20 };
+type Scope = "register" | "register_complete" | "login";
+const limits: Record<Scope, number> = { register: 10, register_complete: 10, login: 20 };
 const RATE_LIMIT_SCOPE = Symbol("RATE_LIMIT_SCOPE");
 export const AuthRateLimit = (scope: Scope) =>
   SetMetadata(RATE_LIMIT_SCOPE, scope);
@@ -31,7 +31,7 @@ export class AuthRateLimitGuard implements CanActivate {
     );
     if (!scope) throw new Error("Authentication rate limit scope missing");
     const req = context.switchToHttp().getRequest<AuthRequest>();
-    // Express trust proxy remains disabled. Do not use arbitrary X-Forwarded-For.
+    // Only use the IP computed by Express with explicitly configured proxy trust.
     const ip = req.ip ?? req.socket.remoteAddress ?? "unknown";
     const hash = createHash("sha256").update(ip).digest();
     const limit = limits[scope];

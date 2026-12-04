@@ -12,6 +12,8 @@ test("configuration validates port, database URL, origin and environment", () =>
       NODE_ENV: "production",
       DATABASE_URL: base.DATABASE_URL + "?sslmode=verify-full",
       APP_ORIGIN: "https://demo.example.invalid",
+      RESEND_API_KEY: "test-only-not-used",
+      EMAIL_FROM: "clearcheck@example.invalid",
     }).swaggerEnabled,
     false,
   );
