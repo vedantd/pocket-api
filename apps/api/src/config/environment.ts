@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import { validateDatabaseUrl } from "./database-url";
 
 export interface Environment {
@@ -7,11 +8,16 @@ export interface Environment {
   swaggerEnabled: boolean;
   databaseUrl: string;
   appOrigin: string;
+  trustedProxyIps: string[];
 }
 
 export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
   const nodeEnv = env.NODE_ENV ?? "development";
-  if (nodeEnv !== "development" && nodeEnv !== "test" && nodeEnv !== "production") {
+  if (
+    nodeEnv !== "development" &&
+    nodeEnv !== "test" &&
+    nodeEnv !== "production"
+  ) {
     throw new Error("NODE_ENV must be development, test or production");
   }
   const portText = env.PORT ?? "3001";
@@ -20,18 +26,42 @@ export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
   if (!Number.isSafeInteger(port) || port < 1 || port > 65535) {
     throw new Error("PORT must be between 1 and 65535");
   }
-  const swagger = env.SWAGGER_ENABLED ?? (nodeEnv === "production" ? "false" : "true");
+  const swagger =
+    env.SWAGGER_ENABLED ?? (nodeEnv === "production" ? "false" : "true");
   if (swagger !== "true" && swagger !== "false") {
     throw new Error("SWAGGER_ENABLED must be true or false");
   }
   const databaseUrl = env.DATABASE_URL;
   if (!databaseUrl) throw new Error("DATABASE_URL is required");
   validateDatabaseUrl(databaseUrl, nodeEnv === "production");
-  const appOrigin = env.APP_ORIGIN ?? (nodeEnv === "production" ? "" : "http://localhost:3000");
+  const appOrigin =
+    env.APP_ORIGIN ?? (nodeEnv === "production" ? "" : "http://localhost:3000");
   let origin: URL;
-  try { origin = new URL(appOrigin); } catch { throw new Error("APP_ORIGIN must be an exact web origin"); }
-  if (origin.origin !== appOrigin || !["http:", "https:"].includes(origin.protocol) || (nodeEnv === "production" && origin.protocol !== "https:")) {
-    throw new Error("APP_ORIGIN must be an exact origin and use HTTPS in production");
+  try {
+    origin = new URL(appOrigin);
+  } catch {
+    throw new Error("APP_ORIGIN must be an exact web origin");
   }
-  return { port, host: env.HOST ?? "0.0.0.0", nodeEnv, swaggerEnabled: swagger === "true", databaseUrl, appOrigin };
+  if (
+    origin.origin !== appOrigin ||
+    !["http:", "https:"].includes(origin.protocol) ||
+    (nodeEnv === "production" && origin.protocol !== "https:")
+  ) {
+    throw new Error(
+      "APP_ORIGIN must be an exact origin and use HTTPS in production",
+    );
+  }
+  const trustedProxyIps = (env.TRUSTED_PROXY_IPS ?? "").split(",").map((ip) => ip.trim()).filter(Boolean);
+  if (trustedProxyIps.some((ip) => isIP(ip) === 0 || ip === "0.0.0.0" || ip === "::")) {
+    throw new Error("TRUSTED_PROXY_IPS must contain exact trusted gateway IP addresses");
+  }
+  return {
+    port,
+    host: env.HOST ?? "0.0.0.0",
+    nodeEnv,
+    swaggerEnabled: swagger === "true",
+    databaseUrl,
+    appOrigin,
+    trustedProxyIps,
+  };
 }

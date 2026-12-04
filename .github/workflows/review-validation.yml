@@ -16,11 +16,13 @@ jobs:
       matrix:
         include:
           - name: api
-            ref: '83006eedcbf1ff5f033c185260b065e2a478026e'
+            ref: '6b4558951741294deab5d64ba8e926985d4d6ef8'
           - name: database
-            ref: '0e678768fccce81a5230ce566f36c4fc0149b8f2'
+            ref: '8314f324fceb9c2d9eb5eab70289e472a1a15196'
           - name: auth
-            ref: '0dfa11f1ab0268082cbca8f15efbd907cea0148e'
+            ref: 'be6d1c1b2535467128c5a97ad8336c92adc2dec6'
+          - name: organizations
+            ref: '463e46d5b8caaa5f1b73b226f8172fb426ceb53f'
     name: validate-${{ matrix.name }}
     services:
       postgres:

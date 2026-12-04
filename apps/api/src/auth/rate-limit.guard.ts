@@ -1,5 +1,11 @@
 import { createHash } from "node:crypto";
-import { HttpException, HttpStatus, Inject, Injectable, SetMetadata } from "@nestjs/common";
+import {
+  HttpException,
+  HttpStatus,
+  Inject,
+  Injectable,
+  SetMetadata,
+} from "@nestjs/common";
 import type { CanActivate, ExecutionContext } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { Database } from "../database/database";
@@ -8,7 +14,8 @@ import type { AuthRequest } from "./session-http";
 type Scope = "register" | "login";
 const limits: Record<Scope, number> = { register: 10, login: 20 };
 const RATE_LIMIT_SCOPE = Symbol("RATE_LIMIT_SCOPE");
-export const AuthRateLimit = (scope: Scope) => SetMetadata(RATE_LIMIT_SCOPE, scope);
+export const AuthRateLimit = (scope: Scope) =>
+  SetMetadata(RATE_LIMIT_SCOPE, scope);
 
 @Injectable()
 export class AuthRateLimitGuard implements CanActivate {
@@ -18,7 +25,10 @@ export class AuthRateLimitGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const scope = this.reflector.get<Scope>(RATE_LIMIT_SCOPE, context.getHandler());
+    const scope = this.reflector.get<Scope>(
+      RATE_LIMIT_SCOPE,
+      context.getHandler(),
+    );
     if (!scope) throw new Error("Authentication rate limit scope missing");
     const req = context.switchToHttp().getRequest<AuthRequest>();
     // Express trust proxy remains disabled. Do not use arbitrary X-Forwarded-For.
@@ -36,7 +46,10 @@ export class AuthRateLimitGuard implements CanActivate {
       [scope, hash, limit],
     );
     if ((result.rows[0]?.attempts ?? limit + 1) > limit) {
-      throw new HttpException("Too many requests", HttpStatus.TOO_MANY_REQUESTS);
+      throw new HttpException(
+        "Too many requests",
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
     }
     return true;
   }

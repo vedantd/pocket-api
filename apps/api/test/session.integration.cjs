@@ -14,20 +14,37 @@ test("opaque sessions expire, revoke and reject cross-origin mutations; login is
   await migrate(url, resolve(__dirname, "../migrations"));
   const db = new Database(url);
   t.after(() => db.onApplicationShutdown());
-  await db.query("DELETE FROM app.auth_rate_limits WHERE scope = $1", ["login"]);
-  const app = await createApplication(readEnvironment({ DATABASE_URL: url, NODE_ENV: "test", SWAGGER_ENABLED: "false" }));
+  await db.query("DELETE FROM app.auth_rate_limits WHERE scope = $1", [
+    "login",
+  ]);
+  const app = await createApplication(
+    readEnvironment({
+      DATABASE_URL: url,
+      NODE_ENV: "test",
+      SWAGGER_ENABLED: "false",
+    }),
+  );
   t.after(() => app.close());
   await app.listen(0, "127.0.0.1");
-  const endpoint = "http://127.0.0.1:" + app.getHttpServer().address().port + "/v1/auth/";
+  const endpoint =
+    "http://127.0.0.1:" + app.getHttpServer().address().port + "/v1/auth/";
   const email = randomUUID() + "@example.invalid";
   const password = "synthetic-test-password";
-  const post = (path, body, cookie, origin = "http://localhost:3000") => fetch(endpoint + path, {
-    method: "POST",
-    headers: { "content-type": "application/json", origin, ...(cookie ? { cookie } : {}) },
-    body: JSON.stringify(body),
-  });
+  const post = (path, body, cookie, origin = "http://localhost:3000") =>
+    fetch(endpoint + path, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin,
+        ...(cookie ? { cookie } : {}),
+      },
+      body: JSON.stringify(body),
+    });
   assert.equal((await post("register", { email, password })).status, 201);
-  assert.equal((await post("login", { email, password: "wrong-password" })).status, 401);
+  assert.equal(
+    (await post("login", { email, password: "wrong-password" })).status,
+    401,
+  );
   const login = await post("login", { email, password });
   assert.equal(login.status, 200);
   const header = login.headers.get("set-cookie");
@@ -36,17 +53,35 @@ test("opaque sessions expire, revoke and reject cross-origin mutations; login is
   const cookie = header.split(";")[0];
   const token = cookie.split("=")[1];
   const hash = createHash("sha256").update(token).digest();
-  assert.equal((await db.query("SELECT id FROM app.sessions WHERE token_hash = $1", [hash])).rowCount, 1);
+  assert.equal(
+    (
+      await db.query("SELECT id FROM app.sessions WHERE token_hash = $1", [
+        hash,
+      ])
+    ).rowCount,
+    1,
+  );
   const me = () => fetch(endpoint + "me", { headers: { cookie } });
   assert.equal((await me()).status, 200);
-  assert.equal((await post("logout", {}, cookie, "https://evil.example.invalid")).status, 403);
+  assert.equal(
+    (await post("logout", {}, cookie, "https://evil.example.invalid")).status,
+    403,
+  );
   assert.equal((await me()).status, 200);
   assert.equal((await post("logout", {}, cookie)).status, 204);
   assert.equal((await me()).status, 401);
-  const second = (await post("login", { email, password })).headers.get("set-cookie").split(";")[0];
+  const second = (await post("login", { email, password })).headers
+    .get("set-cookie")
+    .split(";")[0];
   const secondHash = createHash("sha256").update(second.split("=")[1]).digest();
-  await db.query("UPDATE app.sessions SET created_at = now() - interval '2 hours', expires_at = now() - interval '1 hour' WHERE token_hash = $1", [secondHash]);
-  assert.equal((await fetch(endpoint + "me", { headers: { cookie: second } })).status, 401);
+  await db.query(
+    "UPDATE app.sessions SET created_at = now() - interval '2 hours', expires_at = now() - interval '1 hour' WHERE token_hash = $1",
+    [secondHash],
+  );
+  assert.equal(
+    (await fetch(endpoint + "me", { headers: { cookie: second } })).status,
+    401,
+  );
   // Pin the counter window ahead of the test clock to exercise the
   // concurrency boundary without a real-time minute rollover.
   await db.query(
@@ -57,5 +92,8 @@ test("opaque sessions expire, revoke and reject cross-origin mutations; login is
     post("login", { email, password: "short" }),
     post("login", { email, password: "short" }),
   ]);
-  assert.deepEqual(attempts.map((response) => response.status).sort(), [400, 429]);
+  assert.deepEqual(
+    attempts.map((response) => response.status).sort(),
+    [400, 429],
+  );
 });

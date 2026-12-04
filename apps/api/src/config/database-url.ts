@@ -21,7 +21,9 @@ export function validateDatabaseUrl(url: string, production: boolean): void {
       modes[0] !== "verify-full" ||
       [...parsed.searchParams.keys()].some((key) => key !== "sslmode")
     ) {
-      throw new Error("Production DATABASE_URL requires sslmode=verify-full with no other query parameters");
+      throw new Error(
+        "Production DATABASE_URL requires sslmode=verify-full with no other query parameters",
+      );
     }
   }
 }

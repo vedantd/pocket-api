@@ -7,15 +7,22 @@ import { validateDatabaseUrl } from "../config/database-url";
 const LOCK_ID = 1484053947;
 
 export class MigrationFailure extends Error {
-  constructor(readonly category: string, readonly filename?: string) {
+  constructor(
+    readonly category: string,
+    readonly filename?: string,
+  ) {
     super(category);
   }
 }
 
 export function safeMigrationFailure(error: unknown): string {
-  if (!(error instanceof MigrationFailure)) return "Migration failed: DATABASE_OR_FILESYSTEM_ERROR";
+  if (!(error instanceof MigrationFailure))
+    return "Migration failed: DATABASE_OR_FILESYSTEM_ERROR";
   const filename = error.filename;
-  const suffix = filename && /^\d{4}_[a-z0-9_]+\.sql$/.test(filename) ? ` (${filename})` : "";
+  const suffix =
+    filename && /^\d{4}_[a-z0-9_]+\.sql$/.test(filename)
+      ? ` (${filename})`
+      : "";
   return `Migration failed: ${error.category}${suffix}`;
 }
 
@@ -24,7 +31,10 @@ export async function migrate(
   directory: string,
 ): Promise<void> {
   try {
-    validateDatabaseUrl(connectionString, process.env.NODE_ENV === "production");
+    validateDatabaseUrl(
+      connectionString,
+      process.env.NODE_ENV === "production",
+    );
   } catch {
     throw new MigrationFailure("INVALID_DATABASE_URL");
   }
@@ -32,6 +42,9 @@ export async function migrate(
     connectionString,
     max: 1,
     connectionTimeoutMillis: 5000,
+    query_timeout: 65000,
+    statement_timeout: 60000,
+    lock_timeout: 5000,
   });
   try {
     const client = await pool.connect();
@@ -42,8 +55,7 @@ export async function migrate(
         "SELECT pg_try_advisory_lock($1::bigint) AS acquired",
         [LOCK_ID],
       );
-      if (!lock.rows[0]?.acquired)
-        throw new MigrationFailure("LOCK_BUSY");
+      if (!lock.rows[0]?.acquired) throw new MigrationFailure("LOCK_BUSY");
       locked = true;
       await client.query(`CREATE TABLE IF NOT EXISTS public.clearcheck_schema_migrations (
         name text PRIMARY KEY,
@@ -106,6 +118,11 @@ export async function migrate(
           throw new MigrationFailure("SQL_FAILED", name);
         }
       }
+    } catch (error) {
+      // A client-side timeout may leave an active query or advisory lock.
+      // Destroy the dedicated connection instead of trying to reuse it.
+      discard = true;
+      throw error;
     } finally {
       if (locked && !discard) {
         try {
@@ -129,9 +146,11 @@ if (require.main === module) {
     console.error("Migration database URL is required");
     process.exitCode = 1;
   } else {
-    void migrate(url, resolve(__dirname, "../../migrations")).catch((error: unknown) => {
-      console.error(safeMigrationFailure(error));
-      process.exitCode = 1;
-    });
+    void migrate(url, resolve(__dirname, "../../migrations")).catch(
+      (error: unknown) => {
+        console.error(safeMigrationFailure(error));
+        process.exitCode = 1;
+      },
+    );
   }
 }
