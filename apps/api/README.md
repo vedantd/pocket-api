@@ -4,7 +4,7 @@ Run from the repository root:
 
 ```sh
 npm ci
-docker compose up -d postgres
+docker compose up -d postgres mailpit
 export DATABASE_URL=postgresql://clearcheck_local:local_only_not_a_secret@localhost:5432/clearcheck
 npm run build -w @clearcheck/api
 npm run migrate -w @clearcheck/api
@@ -22,3 +22,5 @@ Run `npm test -w @clearcheck/api` and `TEST_DATABASE_URL=... npm run test:integr
 ## Schema migrations
 
 Run the migration command before starting the API. Migrations use a dedicated connection, an advisory lock, immutable SHA-256 checksum history and a transaction per SQL file. Do not include explicit transaction control or nontransactional DDL. Repair mistakes with new forward migrations, not edits to applied files. Use separate `MIGRATION_DATABASE_URL` credentials in deployments. Readiness currently checks connectivity only; a deployment must run migrations before admitting traffic.
+
+Local verification email is captured at http://127.0.0.1:8025. Only synthetic .invalid addresses are accepted by the local adapter. Real email delivery is not required for CI.

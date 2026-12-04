@@ -2,6 +2,7 @@ import { Module } from "@nestjs/common";
 import type { DynamicModule } from "@nestjs/common";
 import { RequestSecurityModule } from "./auth/request-security.module";
 import { DatabaseModule } from "./database/database.module";
+import { EmailModule } from "./users/email.module";
 import { HealthModule } from "./health/health.module";
 import type { Environment } from "./config/environment";
 
@@ -14,6 +15,7 @@ export class AppModule {
         DatabaseModule.register(config.databaseUrl),
         HealthModule,
         RequestSecurityModule,
+        EmailModule.register(config),
       ],
     };
   }
