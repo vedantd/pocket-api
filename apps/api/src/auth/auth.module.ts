@@ -14,7 +14,12 @@ export class AuthModule {
       module: AuthModule,
       global: true,
       controllers: [AuthController],
-      providers: [{ provide: AUTH_CONFIG, useValue: config }, SessionService, SessionGuard, AuthRateLimitGuard],
+      providers: [
+        { provide: AUTH_CONFIG, useValue: config },
+        SessionService,
+        SessionGuard,
+        AuthRateLimitGuard,
+      ],
       exports: [AUTH_CONFIG, SessionGuard, AuthRateLimitGuard, SessionService],
     };
   }

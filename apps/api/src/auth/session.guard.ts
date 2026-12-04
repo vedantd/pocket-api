@@ -15,7 +15,9 @@ export class SessionGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest<AuthRequest>();
-    req.actor = await this.sessions.authenticate(readSessionToken(req, this.config));
+    req.actor = await this.sessions.authenticate(
+      readSessionToken(req, this.config),
+    );
     return true;
   }
 }

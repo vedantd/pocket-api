@@ -17,8 +17,14 @@ interface SessionRow {
   email: string;
 }
 
-const dummyHash = ["scrypt", "v1", Buffer.alloc(16).toString("base64url"), Buffer.alloc(64).toString("base64url")].join("$");
-const digest = (token: string): Buffer => createHash("sha256").update(token).digest();
+const dummyHash = [
+  "scrypt",
+  "v1",
+  Buffer.alloc(16).toString("base64url"),
+  Buffer.alloc(64).toString("base64url"),
+].join("$");
+const digest = (token: string): Buffer =>
+  createHash("sha256").update(token).digest();
 
 @Injectable()
 export class SessionService {
@@ -30,7 +36,10 @@ export class SessionService {
       [email.trim().toLowerCase()],
     );
     const user = result.rows[0];
-    const valid = await verifyPassword(password, user?.password_hash ?? dummyHash);
+    const valid = await verifyPassword(
+      password,
+      user?.password_hash ?? dummyHash,
+    );
     if (!user || !valid) throw new UnauthorizedException();
     const token = randomBytes(32).toString("base64url");
     await this.db.query(
@@ -51,11 +60,18 @@ export class SessionService {
     );
     const session = result.rows[0];
     if (!session) throw new UnauthorizedException();
-    return { userId: session.user_id, email: session.email, sessionId: session.id };
+    return {
+      userId: session.user_id,
+      email: session.email,
+      sessionId: session.id,
+    };
   }
 
   async revoke(token: string | undefined): Promise<void> {
     if (!token) return;
-    await this.db.query("UPDATE app.sessions SET revoked_at = now() WHERE token_hash = $1 AND revoked_at IS NULL", [digest(token)]);
+    await this.db.query(
+      "UPDATE app.sessions SET revoked_at = now() WHERE token_hash = $1 AND revoked_at IS NULL",
+      [digest(token)],
+    );
   }
 }
