@@ -9,6 +9,8 @@ async function bootstrap(): Promise<void> {
 
 void bootstrap().catch(() => {
   // Do not dump potentially sensitive environment values.
-  console.error("ClearCheck API failed to start; verify application configuration.");
+  console.error(
+    "ClearCheck API failed to start; verify application configuration.",
+  );
   process.exitCode = 1;
 });
