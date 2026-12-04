@@ -1,3 +1,5 @@
+import { validateDatabaseUrl } from "./database-url";
+
 export interface Environment {
   port: number;
   host: string;
@@ -24,15 +26,7 @@ export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
   }
   const databaseUrl = env.DATABASE_URL;
   if (!databaseUrl) throw new Error("DATABASE_URL is required");
-  let parsed: URL;
-  try {
-    parsed = new URL(databaseUrl);
-  } catch {
-    throw new Error("DATABASE_URL must be a PostgreSQL URL");
-  }
-  if (!["postgresql:", "postgres:"].includes(parsed.protocol) || !parsed.hostname || parsed.pathname.length < 2) {
-    throw new Error("DATABASE_URL must identify a PostgreSQL database");
-  }
+  validateDatabaseUrl(databaseUrl, nodeEnv === "production");
   const appOrigin = env.APP_ORIGIN ?? (nodeEnv === "production" ? "" : "http://localhost:3000");
   let origin: URL;
   try { origin = new URL(appOrigin); } catch { throw new Error("APP_ORIGIN must be an exact web origin"); }

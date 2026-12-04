@@ -2,11 +2,11 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { readEnvironment } = require("../dist/config/environment");
 const { createApplication } = require("../dist/application");
-const base = { DATABASE_URL: "postgresql://test:test@127.0.0.1:1/test" };
+const base = { DATABASE_URL: "postgresql://127.0.0.1:1/test" };
 
 test("configuration validates port, database URL, origin and environment", () => {
   assert.equal(readEnvironment(base).port, 3001);
-  assert.equal(readEnvironment({ ...base, NODE_ENV: "production", APP_ORIGIN: "https://demo.example.invalid" }).swaggerEnabled, false);
+  assert.equal(readEnvironment({ ...base, NODE_ENV: "production", DATABASE_URL: base.DATABASE_URL + "?sslmode=verify-full", APP_ORIGIN: "https://demo.example.invalid" }).swaggerEnabled, false);
   for (const env of [{ PORT: "0" }, { PORT: "123abc" }, { NODE_ENV: "invalid" }, { SWAGGER_ENABLED: "yes" }, { DATABASE_URL: "invalid" }, { APP_ORIGIN: "http://localhost:3000/path" }, { NODE_ENV: "production" }]) {
     assert.throws(() => readEnvironment({ ...base, ...env }));
   }
