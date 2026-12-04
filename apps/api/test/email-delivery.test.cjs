@@ -16,7 +16,10 @@ test("local development sends only synthetic mail to the local adapter", async (
   const delivery = new EmailDelivery(
     readEnvironment({ ...base, NODE_ENV: "development" }),
   );
-  assert.equal(await delivery.sendToken(recipient, "registration", token), true);
+  assert.equal(
+    await delivery.sendToken(recipient, "registration", token),
+    true,
+  );
   assert.equal(calls[0].url, "http://127.0.0.1:8025/api/v1/send");
   assert.equal(calls[0].options.redirect, "error");
   assert.ok(calls[0].options.signal instanceof AbortSignal);
@@ -71,7 +74,10 @@ test("test delivery stays in process and separates purposes", async (t) => {
   const delivery = new EmailDelivery(
     readEnvironment({ ...base, NODE_ENV: "test" }),
   );
-  assert.equal(await delivery.sendToken(recipient, "registration", token), true);
+  assert.equal(
+    await delivery.sendToken(recipient, "registration", token),
+    true,
+  );
   assert.equal(delivery.takeTestToken(recipient, "invitation"), undefined);
   assert.equal(delivery.takeTestToken(recipient, "registration"), token);
   assert.equal(delivery.takeTestToken(recipient, "registration"), undefined);
