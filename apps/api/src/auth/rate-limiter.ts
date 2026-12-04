@@ -39,7 +39,10 @@ export class RateLimiter {
 
   async require(scope: RateLimitScope, key: string): Promise<void> {
     if (!(await this.take(scope, key))) {
-      throw new HttpException("Too many requests", HttpStatus.TOO_MANY_REQUESTS);
+      throw new HttpException(
+        "Too many requests",
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
     }
   }
 }

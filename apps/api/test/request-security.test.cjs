@@ -26,7 +26,8 @@ test("production cookie settings are host-only, Secure and Strict", () => {
   });
   const token = "a".repeat(43);
   const cookie = sessionCookieName(config) + "=" + token;
-  const read = (value) => readSessionToken({ headers: { cookie: value } }, config);
+  const read = (value) =>
+    readSessionToken({ headers: { cookie: value } }, config);
   assert.equal(read(cookie), token);
   assert.equal(read(cookie + "; " + cookie), undefined);
   assert.equal(read("clearcheck_session=" + token), undefined);
