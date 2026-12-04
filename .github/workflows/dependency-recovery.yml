@@ -4,6 +4,9 @@ on:
     branches: ['ci/quality-gates']
 permissions:
   contents: read
+concurrency:
+  group: recovery-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   resolve:
     runs-on: ubuntu-24.04
@@ -12,11 +15,28 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: api
-            ref: '281732b388b8871635271fa79393dbb234bfe820'
           - name: database
-            ref: 'de6c8ba2100173ab14c89fb25e6aa8c9d9de9e8f'
+            ref: 'a2eddcd8676cf57a3c4c5fc2c2f60888b9dbe9ba'
+          - name: users
+            ref: '014e0dea1462abc8f9d78748812b3a5fb8ebde84'
     name: resolve-${{ matrix.name }}
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: clearcheck_test
+          POSTGRES_USER: clearcheck_test
+          POSTGRES_PASSWORD: synthetic_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U clearcheck_test -d clearcheck_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      NODE_ENV: test
+      TEST_DATABASE_URL: postgresql://clearcheck_test:synthetic_test_only@127.0.0.1:5432/clearcheck_test
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,3 +62,4 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test -w @clearcheck/api
+      - run: npm run test:integration -w @clearcheck/api
