@@ -6,7 +6,7 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
-    "test": "npm run build && node --test test/foundation.test.cjs",
+    "test": "npm run build && node --test test/*.test.cjs",
     "test:integration": "npm run build && node --test test/database.integration.cjs",
     "migrate": "node dist/database/migrate.js"
   },

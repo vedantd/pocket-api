@@ -2,13 +2,32 @@ import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { Pool } from "pg";
+import { validateDatabaseUrl } from "../config/database-url";
 
 const LOCK_ID = 1484053947;
+
+export class MigrationFailure extends Error {
+  constructor(readonly category: string, readonly filename?: string) {
+    super(category);
+  }
+}
+
+export function safeMigrationFailure(error: unknown): string {
+  if (!(error instanceof MigrationFailure)) return "Migration failed: DATABASE_OR_FILESYSTEM_ERROR";
+  const filename = error.filename;
+  const suffix = filename && /^\d{4}_[a-z0-9_]+\.sql$/.test(filename) ? ` (${filename})` : "";
+  return `Migration failed: ${error.category}${suffix}`;
+}
 
 export async function migrate(
   connectionString: string,
   directory: string,
 ): Promise<void> {
+  try {
+    validateDatabaseUrl(connectionString, process.env.NODE_ENV === "production");
+  } catch {
+    throw new MigrationFailure("INVALID_DATABASE_URL");
+  }
   const pool = new Pool({
     connectionString,
     max: 1,
@@ -24,7 +43,7 @@ export async function migrate(
         [LOCK_ID],
       );
       if (!lock.rows[0]?.acquired)
-        throw new Error("Another migration process is running");
+        throw new MigrationFailure("LOCK_BUSY");
       locked = true;
       await client.query(`CREATE TABLE IF NOT EXISTS public.clearcheck_schema_migrations (
         name text PRIMARY KEY,
@@ -38,11 +57,11 @@ export async function migrate(
         names.length === 0 ||
         names.some((name) => !/^\d{4}_[a-z0-9_]+\.sql$/.test(name))
       ) {
-        throw new Error("Invalid or empty migration directory");
+        throw new MigrationFailure("INVALID_DIRECTORY");
       }
       const versions = names.map((name) => name.slice(0, 4));
       if (new Set(versions).size !== versions.length)
-        throw new Error("Duplicate migration version");
+        throw new MigrationFailure("DUPLICATE_VERSION");
       const applied = await client.query<{ name: string; checksum: string }>(
         "SELECT name, checksum FROM public.clearcheck_schema_migrations ORDER BY name",
       );
@@ -51,7 +70,7 @@ export async function migrate(
       );
       for (const name of checksums.keys()) {
         if (!names.includes(name))
-          throw new Error("An applied migration is missing");
+          throw new MigrationFailure("MISSING_APPLIED_FILE", name);
       }
       const lastApplied = applied.rows.at(-1)?.name;
       const pending: { name: string; sql: string; checksum: string }[] = [];
@@ -60,11 +79,11 @@ export async function migrate(
         const checksum = createHash("sha256").update(sql).digest("hex");
         if (checksums.has(name)) {
           if (checksums.get(name) !== checksum)
-            throw new Error("Applied migration checksum changed");
+            throw new MigrationFailure("CHECKSUM_CHANGED", name);
           continue;
         }
         if (lastApplied && name < lastApplied)
-          throw new Error("Out-of-order migration");
+          throw new MigrationFailure("OUT_OF_ORDER", name);
         pending.push({ name, sql, checksum });
       }
       for (const { name, sql, checksum } of pending) {
@@ -78,13 +97,13 @@ export async function migrate(
             [name, checksum],
           );
           await client.query("COMMIT");
-        } catch (error) {
+        } catch {
           try {
             await client.query("ROLLBACK");
           } catch {
             discard = true;
           }
-          throw error;
+          throw new MigrationFailure("SQL_FAILED", name);
         }
       }
     } finally {
@@ -110,10 +129,8 @@ if (require.main === module) {
     console.error("Migration database URL is required");
     process.exitCode = 1;
   } else {
-    void migrate(url, resolve(__dirname, "../../migrations")).catch(() => {
-      console.error(
-        "Migration failed; inspect the migration files and database connectivity.",
-      );
+    void migrate(url, resolve(__dirname, "../../migrations")).catch((error: unknown) => {
+      console.error(safeMigrationFailure(error));
       process.exitCode = 1;
     });
   }
