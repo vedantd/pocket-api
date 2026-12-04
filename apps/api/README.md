@@ -1,6 +1,6 @@
 # API foundation
 
-NestJS REST API. Run from root after regenerating and committing the workspace lockfile (`npm install --package-lock-only`), then `npm ci`.
+NestJS REST API. Run `npm ci` from the repository root using the committed workspace lockfile.
 
 ```sh
 npm run build -w @clearcheck/api
@@ -12,4 +12,4 @@ npm run start -w @clearcheck/api
 - `/docs`: Swagger UI (disabled by default in production).
 - Environment variables are read from the process; export them or use a local env-file launcher.
 
-Do not submit actual patient data. Dependency installation, runtime checks, lint and formatting remain pending until a network-enabled runner can validate the new dependencies.
+Do not submit actual patient data. CI validates installation, lint, formatting, type checking and HTTP tests. The API is a synthetic-data development foundation, not a production clinical service.

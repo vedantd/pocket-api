@@ -4,6 +4,7 @@ import type { DynamicModule, Type } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { AppModule } from "./app.module";
+import { applySecurityHeaders } from "./common/security-headers";
 import { HttpExceptionFilter } from "./common/http-exception.filter";
 import type { Environment } from "./config/environment";
 
@@ -14,6 +15,8 @@ export async function createApplication(
   const app = await NestFactory.create(rootModule, {
     logger: config.nodeEnv === "test" ? false : ["error", "warn", "log"],
   });
+  app.getHttpAdapter().getInstance().disable("x-powered-by");
+  app.use(applySecurityHeaders);
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: "1" });
   app.useGlobalPipes(
     new ValidationPipe({
