@@ -2,11 +2,16 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { readEnvironment } = require("../dist/config/environment");
 const { createApplication } = require("../dist/application");
+const base = { DATABASE_URL: "postgresql://127.0.0.1:1/test" };
 
-test("configuration validates port and environment", () => {
-  assert.equal(readEnvironment({}).port, 3001);
+test("configuration validates port, database URL and environment", () => {
+  assert.equal(readEnvironment(base).port, 3001);
   assert.equal(
-    readEnvironment({ NODE_ENV: "production" }).swaggerEnabled,
+    readEnvironment({
+      ...base,
+      DATABASE_URL: base.DATABASE_URL + "?sslmode=verify-full",
+      NODE_ENV: "production",
+    }).swaggerEnabled,
     false,
   );
   for (const env of [
@@ -14,14 +19,16 @@ test("configuration validates port and environment", () => {
     { PORT: "123abc" },
     { NODE_ENV: "invalid" },
     { SWAGGER_ENABLED: "yes" },
+    { DATABASE_URL: "invalid" },
   ]) {
-    assert.throws(() => readEnvironment(env));
+    assert.throws(() => readEnvironment({ ...base, ...env }));
   }
+  assert.throws(() => readEnvironment({}));
 });
 
-test("HTTP foundation exposes versioned health and safe errors", async (t) => {
+test("liveness is independent of database readiness; errors are safe", async (t) => {
   const app = await createApplication(
-    readEnvironment({ NODE_ENV: "test", SWAGGER_ENABLED: "false" }),
+    readEnvironment({ ...base, NODE_ENV: "test", SWAGGER_ENABLED: "false" }),
   );
   t.after(() => app.close());
   await app.listen(0, "127.0.0.1");
@@ -35,5 +42,6 @@ test("HTTP foundation exposes versioned health and safe errors", async (t) => {
   assert.deepEqual(await missing.json(), {
     error: { code: "NOT_FOUND", message: "Resource not found" },
   });
+  assert.equal((await fetch(origin + "/v1/health/ready")).status, 503);
   assert.equal((await fetch(origin + "/docs")).status, 404);
 });

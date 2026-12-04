@@ -10,7 +10,7 @@ import type { Environment } from "./config/environment";
 
 export async function createApplication(
   config: Environment,
-  rootModule: Type<unknown> | DynamicModule = AppModule,
+  rootModule: Type<unknown> | DynamicModule = AppModule.register(config),
 ) {
   const app = await NestFactory.create(rootModule, {
     logger: config.nodeEnv === "test" ? false : ["error", "warn", "log"],

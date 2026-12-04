@@ -1,15 +1,19 @@
-# API foundation
+# API and PostgreSQL runtime
 
-NestJS REST API. Run `npm ci` from the repository root using the committed workspace lockfile.
+Run from the repository root:
 
 ```sh
+npm ci
+docker compose up -d postgres
+export DATABASE_URL=postgresql://clearcheck_local:local_only_not_a_secret@localhost:5432/clearcheck
 npm run build -w @clearcheck/api
-npm run test -w @clearcheck/api
 npm run start -w @clearcheck/api
 ```
 
-- `GET /v1/health/live`: process liveness only; database readiness comes later.
-- `/docs`: Swagger UI (disabled by default in production).
-- Environment variables are read from the process; export them or use a local env-file launcher.
+- `GET /v1/health/live`: process liveness.
+- `GET /v1/health/ready`: bounded database connectivity probe (not schema readiness).
+- `/docs`: Swagger UI, disabled by default in production.
 
-Do not submit actual patient data. CI validates installation, lint, formatting, type checking and HTTP tests. The API is a synthetic-data development foundation, not a production clinical service.
+The API uses a bounded pool and a separate coalesced readiness connection. Transactions use one checked-out client and roll back on error. A failed rollback discards the connection; ambiguous commit outcomes are never automatically retried. Production URLs require certificate and hostname verification. Local Compose is disposable synthetic development only.
+
+Run `npm test -w @clearcheck/api` and `TEST_DATABASE_URL=... npm run test:integration -w @clearcheck/api` against an isolated disposable PostgreSQL instance. The schema migration runner follows separately. Do not use real clinical data.

@@ -1,8 +1,11 @@
+import { validateDatabaseUrl } from "./database-url";
+
 export interface Environment {
   port: number;
   host: string;
   nodeEnv: "development" | "test" | "production";
   swaggerEnabled: boolean;
+  databaseUrl: string;
 }
 
 export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
@@ -25,10 +28,14 @@ export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
   if (swagger !== "true" && swagger !== "false") {
     throw new Error("SWAGGER_ENABLED must be true or false");
   }
+  const databaseUrl = env.DATABASE_URL;
+  if (!databaseUrl) throw new Error("DATABASE_URL is required");
+  validateDatabaseUrl(databaseUrl, nodeEnv === "production");
   return {
     port,
     host: env.HOST ?? "0.0.0.0",
     nodeEnv,
     swaggerEnabled: swagger === "true",
+    databaseUrl,
   };
 }
