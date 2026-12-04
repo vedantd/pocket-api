@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import { validateDatabaseUrl } from "./database-url";
 
 export interface Environment {
@@ -7,6 +8,7 @@ export interface Environment {
   swaggerEnabled: boolean;
   databaseUrl: string;
   appOrigin: string;
+  trustedProxyIps: string[];
 }
 
 export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
@@ -49,6 +51,10 @@ export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
       "APP_ORIGIN must be an exact origin and use HTTPS in production",
     );
   }
+  const trustedProxyIps = (env.TRUSTED_PROXY_IPS ?? "").split(",").map((ip) => ip.trim()).filter(Boolean);
+  if (trustedProxyIps.some((ip) => isIP(ip) === 0 || ip === "0.0.0.0" || ip === "::")) {
+    throw new Error("TRUSTED_PROXY_IPS must contain exact trusted gateway IP addresses");
+  }
   return {
     port,
     host: env.HOST ?? "0.0.0.0",
@@ -56,5 +62,6 @@ export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
     swaggerEnabled: swagger === "true",
     databaseUrl,
     appOrigin,
+    trustedProxyIps,
   };
 }
