@@ -16,6 +16,8 @@ test("production cookie settings are host-only, Secure and Strict", () => {
     NODE_ENV: "production",
     DATABASE_URL: base.DATABASE_URL + "?sslmode=verify-full",
     APP_ORIGIN: "https://demo.example.invalid",
+    RESEND_API_KEY: "synthetic-key",
+    EMAIL_FROM: "demo@example.invalid",
   });
   assert.equal(sessionCookieName(config), "__Host-clearcheck_session");
   assert.deepEqual(cookieOptions(config), {
