@@ -31,6 +31,10 @@ export class UsersService {
     );
     const user = result.rows[0];
     if (!user) throw new ConflictException();
-    return { id: user.id, email: user.email, createdAt: user.created_at.toISOString() };
+    return {
+      id: user.id,
+      email: user.email,
+      createdAt: user.created_at.toISOString(),
+    };
   }
 }

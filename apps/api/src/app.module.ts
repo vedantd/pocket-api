@@ -10,7 +10,11 @@ export class AppModule {
   static register(config: Environment): DynamicModule {
     return {
       module: AppModule,
-      imports: [DatabaseModule.register(config.databaseUrl), HealthModule, UsersModule],
+      imports: [
+        DatabaseModule.register(config.databaseUrl),
+        HealthModule,
+        UsersModule,
+      ],
     };
   }
 }
