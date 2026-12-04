@@ -3,6 +3,7 @@ import { Database } from "../database/database";
 import type { CreateOrganizationDto } from "./create-organization.dto";
 
 import type { MembershipRole } from "./membership-policy";
+import { lockOrganization } from "./organization-lock";
 
 interface OrganizationRow {
   id: string;
@@ -80,6 +81,7 @@ export class OrganizationsService {
     // Revalidate the owner membership inside the mutation rather than trusting
     // only the guard's earlier read. Membership updates must lock this same row.
     return this.db.transaction(async (client) => {
+      await lockOrganization(client, organizationId);
       const membership = await client.query<{ role: MembershipRole }>(
         `SELECT role FROM app.organization_memberships
          WHERE organization_id = $1 AND user_id = $2 FOR SHARE`,
