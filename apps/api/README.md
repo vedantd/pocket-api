@@ -27,4 +27,8 @@ Local verification email is captured at http://127.0.0.1:8025. Only synthetic .i
 
 ## Verified enrollment
 
-`POST /v1/auth/register` accepts a normalized email and returns a generic 202. Redeem the 15-minute code at `POST /v1/auth/register/complete` with a new password (12–128 characters). Redemption consumes a hashed, single-use token and creates the verified account atomically; existing credentials are never overwritten. The browser must send the exact configured Origin. Bounded expired-challenge cleanup runs on accepted starts; a scheduled idle-time retention sweep and global abuse protection remain deployment requirements. Login follows separately.
+`POST /v1/auth/register` accepts a normalized email and returns a generic 202. Redeem the 15-minute code at `POST /v1/auth/register/complete` with a new password (12–128 characters). Redemption consumes a hashed, single-use token and creates the verified account atomically; existing credentials are never overwritten. The browser must send the exact configured Origin. Bounded expired-challenge cleanup runs on accepted starts; a scheduled idle-time retention sweep and global abuse protection remain deployment requirements. 
+
+## Browser sessions
+
+`POST /v1/auth/login` authenticates verified accounts only, using shared IP and normalized-email counters before password derivation. Sessions are opaque random tokens stored only as SHA-256 digests, expire after 12 hours and can be revoked with `POST /v1/auth/logout`. `GET /v1/auth/me` checks the current session and verification state. Production cookies are host-only, Secure, HttpOnly and SameSite=Strict. Expired-session retention cleanup and broader abuse controls remain deployment work.
