@@ -7,7 +7,9 @@ const { Database } = require("../dist/database/database");
 const { migrate } = require("../dist/database/migrate");
 const { createApplication } = require("../dist/application");
 const { readEnvironment } = require("../dist/config/environment");
-const { TenantAccessGuard } = require("../dist/organizations/tenant-access.guard");
+const {
+  TenantAccessGuard,
+} = require("../dist/organizations/tenant-access.guard");
 
 const url = process.env.TEST_DATABASE_URL;
 if (!url) throw new Error("TEST_DATABASE_URL is required");
@@ -103,7 +105,8 @@ test("authorization is organization-scoped and membership changes affect existin
     },
   );
   assert.equal(
-    (await request("PATCH", path, owner.cookie, { name: "Stale owner" })).status,
+    (await request("PATCH", path, owner.cookie, { name: "Stale owner" }))
+      .status,
     403,
   );
   assert.equal(
