@@ -16,12 +16,27 @@ function derive(password: string, salt: Buffer): Promise<Buffer> {
 export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16);
   const key = await derive(password, salt);
-  return ["scrypt", "v1", salt.toString("base64url"), key.toString("base64url")].join("$");
+  return [
+    "scrypt",
+    "v1",
+    salt.toString("base64url"),
+    key.toString("base64url"),
+  ].join("$");
 }
 
-export async function verifyPassword(password: string, encoded: string): Promise<boolean> {
+export async function verifyPassword(
+  password: string,
+  encoded: string,
+): Promise<boolean> {
   const [algorithm, version, saltText, keyText, ...extra] = encoded.split("$");
-  if (algorithm !== "scrypt" || version !== "v1" || !saltText || !keyText || extra.length) return false;
+  if (
+    algorithm !== "scrypt" ||
+    version !== "v1" ||
+    !saltText ||
+    !keyText ||
+    extra.length
+  )
+    return false;
   const salt = Buffer.from(saltText, "base64url");
   const expected = Buffer.from(keyText, "base64url");
   if (salt.length !== 16 || expected.length !== keyLength) return false;

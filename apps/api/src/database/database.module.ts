@@ -8,7 +8,9 @@ export class DatabaseModule {
     return {
       module: DatabaseModule,
       global: true,
-      providers: [{ provide: Database, useFactory: () => new Database(connectionString) }],
+      providers: [
+        { provide: Database, useFactory: () => new Database(connectionString) },
+      ],
       exports: [Database],
     };
   }
