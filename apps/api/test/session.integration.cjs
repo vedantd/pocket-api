@@ -88,7 +88,10 @@ test("opaque sessions expire, revoke and reject cross-origin mutations; login is
     "INSERT INTO app.users (email,password_hash) VALUES ($1,$2) RETURNING id",
     [unverified, await hashPassword(password)],
   );
-  assert.equal((await post("login", { email: unverified, password })).status, 401);
+  assert.equal(
+    (await post("login", { email: unverified, password })).status,
+    401,
+  );
   const oldToken = "b".repeat(43);
   await db.query(
     "INSERT INTO app.sessions (user_id,token_hash,expires_at) VALUES ($1,$2,now() + interval '1 hour')",
