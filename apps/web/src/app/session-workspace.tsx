@@ -26,7 +26,8 @@ function message(error: unknown): string {
     if (error.status === 401) return "Sign in with a verified account.";
     if (error.status === 403) return "This action is not permitted.";
     if (error.status === 429) return "Too many attempts. Try again later.";
-    if (error.status === 409) return "The request conflicts with existing data.";
+    if (error.status === 409)
+      return "The request conflicts with existing data.";
     if (error.status === 400) return "Check the information and try again.";
   }
   return "Unable to complete the request. Please try again.";
