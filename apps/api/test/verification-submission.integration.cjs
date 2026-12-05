@@ -4,6 +4,11 @@ const { randomUUID } = require("node:crypto");
 const { resolve } = require("node:path");
 const { Database } = require("../dist/database/database");
 const { migrate } = require("../dist/database/migrate");
+const { processNextCoverage } = require("../dist/worker/process-next-coverage");
+const {
+  MockCoverageProvider,
+} = require("../dist/worker/mock-coverage-provider");
+const { assertRestrictedWorkerRole } = require("../dist/worker/runtime-role");
 const { createApplication } = require("../dist/application");
 const { readEnvironment } = require("../dist/config/environment");
 const { registerAccount } = require("./helpers/register.cjs");
@@ -23,9 +28,13 @@ test("restricted verification submissions are idempotent, isolated and atomic", 
   runtime.username = role;
   runtime.password = password;
   let app;
+  let worker;
+  let workerRole;
   t.after(async () => {
     try {
       if (app) await app.close();
+      if (worker) await worker.onApplicationShutdown();
+      if (workerRole) await admin.query(`DROP ROLE "${workerRole}"`);
       await admin.query(`DROP ROLE "${role}"`);
     } finally {
       await admin.onApplicationShutdown();
@@ -96,7 +105,7 @@ test("restricted verification submissions are idempotent, isolated and atomic", 
       {
         payerId: "MOCK",
         payerName: "Mock payer",
-        memberId: "MOCK-1234",
+        memberId: "TEST-ACTIVE",
         relationship: "self",
         priority: 1,
       },
@@ -156,7 +165,7 @@ test("restricted verification submissions are idempotent, isolated and atomic", 
     [a, first.id],
   );
   assert.equal(stored.rowCount, 1);
-  assert.equal(stored.rows[0].snapshot.policy.memberId, "MOCK-1234");
+  assert.equal(stored.rows[0].snapshot.policy.memberId, "TEST-ACTIVE");
   assert.equal(
     stored.rows[0].snapshot.policy.subscriber.firstName,
     "Synthetic",
@@ -164,7 +173,7 @@ test("restricted verification submissions are idempotent, isolated and atomic", 
   assert.equal(stored.rows[0].snapshot.serviceDate, "2026-12-04");
   assert.equal(stored.rows[0].patient_revision, 1);
   assert.equal(stored.rows[0].appointment_revision, 1);
-  assert.ok(!JSON.stringify(first).includes("MOCK-1234"));
+  assert.ok(!JSON.stringify(first).includes("TEST-ACTIVE"));
   const changed = await request(
     "POST",
     path(a) + "/" + patient.patientId + "/correct",
@@ -210,6 +219,7 @@ test("restricted verification submissions are idempotent, isolated and atomic", 
   assert.equal(rolledBack.rowCount, 0);
   const second = await submit(secondKey, adHoc);
   assert.equal(second.status, 202);
+  const coverageCheck = await second.json();
   const counts = await admin.query(
     `SELECT
        (SELECT count(*)::int FROM app.verifications WHERE organization_id = $1) AS checks,
@@ -224,4 +234,50 @@ test("restricted verification submissions are idempotent, isolated and atomic", 
     policyId: foreign.policyId,
   };
   assert.equal((await submit(randomUUID(), foreignBody)).status, 404);
+
+  // The worker consumes the real HTTP-created immutable snapshot using a
+  // separate restricted login. The earlier benefits job must remain queued.
+  workerRole = "verify_worker_" + randomUUID().replaceAll("-", "");
+  const workerPassword = randomUUID().replaceAll("-", "");
+  await admin.query(
+    `CREATE ROLE "${workerRole}" LOGIN PASSWORD '${workerPassword}' IN ROLE clearcheck_worker`,
+  );
+  const workerUrl = new URL(url);
+  workerUrl.username = workerRole;
+  workerUrl.password = workerPassword;
+  worker = new Database(workerUrl.toString());
+  await assertRestrictedWorkerRole(worker);
+  assert.equal(
+    await processNextCoverage(worker, new MockCoverageProvider()),
+    "COMPLETED",
+  );
+
+  const completed = await submit(secondKey, adHoc);
+  assert.equal(completed.status, 202);
+  const replay = await completed.json();
+  assert.equal(replay.id, coverageCheck.id);
+  assert.equal(replay.executionState, "COMPLETED");
+  assert.equal(replay.coverageState, "ACTIVE");
+  assert.ok(!JSON.stringify(replay).includes("TEST-ACTIVE"));
+  assert.deepEqual(await (await submit(key)).json(), first);
+
+  const evidence = await admin.query(
+    `SELECT provider,provider_reference FROM app.verification_coverage_evidence
+     WHERE organization_id = $1 AND verification_id = $2`,
+    [a, coverageCheck.id],
+  );
+  assert.deepEqual(evidence.rows, [
+    { provider: "MOCK", provider_reference: coverageCheck.id },
+  ]);
+  const audit = await admin.query(
+    `SELECT action,actor_kind FROM app.audit_events
+     WHERE organization_id = $1 AND resource_id = $2 ORDER BY occurred_at,id`,
+    [a, coverageCheck.id],
+  );
+  assert.deepEqual(audit.rows, [
+    { action: "VERIFICATION_QUEUED", actor_kind: "USER" },
+    { action: "VERIFICATION_CLAIMED", actor_kind: "SYSTEM" },
+    { action: "VERIFICATION_DISPATCH_STARTED", actor_kind: "SYSTEM" },
+    { action: "VERIFICATION_COMPLETED", actor_kind: "SYSTEM" },
+  ]);
 });
