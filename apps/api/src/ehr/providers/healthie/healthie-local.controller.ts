@@ -17,6 +17,7 @@ import {
   TenantAccessGuard,
 } from "../../../organizations/tenant-access.guard";
 import type { TenantRequest } from "../../../organizations/tenant-access.guard";
+import { HealthieLocalSyncService } from "./healthie-local-sync.service";
 import { HealthieLocalService } from "./healthie-local.service";
 
 @ApiTags("local Healthie sandbox")
@@ -29,6 +30,8 @@ export class HealthieLocalController {
   constructor(
     @Inject(HealthieLocalService)
     private readonly service: HealthieLocalService,
+    @Inject(HealthieLocalSyncService)
+    private readonly synchronization: HealthieLocalSyncService,
   ) {}
 
   @Get()
@@ -43,15 +46,41 @@ export class HealthieLocalController {
   @RequirePermission("organization:manage")
   connect(@Req() req: TenantRequest, @Body() body: unknown) {
     if (!req.actor || !req.tenant) throw new UnauthorizedException();
-    if (
-      body !== undefined &&
-      (body === null ||
-        typeof body !== "object" ||
-        Array.isArray(body) ||
-        Object.keys(body).length !== 0)
-    ) {
-      throw new BadRequestException();
-    }
+    assertEmptyBody(body);
     return this.service.connect(req.actor.userId, req.tenant.organizationId);
+  }
+
+  @Get("sync")
+  @RequirePermission("organization:manage")
+  syncStatus(@Req() req: TenantRequest) {
+    if (!req.actor || !req.tenant) throw new UnauthorizedException();
+    return this.synchronization.status(
+      req.actor.userId,
+      req.tenant.organizationId,
+    );
+  }
+
+  @Post("sync")
+  @HttpCode(200)
+  @RequirePermission("organization:manage")
+  sync(@Req() req: TenantRequest, @Body() body: unknown) {
+    if (!req.actor || !req.tenant) throw new UnauthorizedException();
+    assertEmptyBody(body);
+    return this.synchronization.sync(
+      req.actor.userId,
+      req.tenant.organizationId,
+    );
+  }
+}
+
+function assertEmptyBody(body: unknown): void {
+  if (
+    body !== undefined &&
+    (body === null ||
+      typeof body !== "object" ||
+      Array.isArray(body) ||
+      Object.keys(body).length !== 0)
+  ) {
+    throw new BadRequestException();
   }
 }
