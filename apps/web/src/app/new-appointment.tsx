@@ -68,11 +68,17 @@ export function NewAppointment({
       busy={locked}
       onClose={onClose}
     >
-      {error && <p role="alert" className="form-error">{error}</p>}
+      {error && (
+        <p role="alert" className="form-error">
+          {error}
+        </p>
+      )}
       {patient ? (
         <div className="stack">
           <div className="selection">
-            <strong>{patient.firstName} {patient.lastName}</strong>
+            <strong>
+              {patient.firstName} {patient.lastName}
+            </strong>
             <span>Date of birth: {patient.dateOfBirth}</span>
             <button
               type="button"
@@ -96,7 +102,9 @@ export function NewAppointment({
                 onLockChange={setLocked}
               />
             ) : (
-              <p>Add an enabled insurance policy in the patient record first.</p>
+              <p>
+                Add an enabled insurance policy in the patient record first.
+              </p>
             )
           ) : !error ? (
             <output>Loading insurance…</output>
@@ -107,16 +115,27 @@ export function NewAppointment({
           <form className="stack" onSubmit={search}>
             <label>
               Patient name
-              <input name="query" minLength={2} maxLength={100} defaultValue={query} />
+              <input
+                name="query"
+                minLength={2}
+                maxLength={100}
+                defaultValue={query}
+              />
             </label>
             <button type="submit">Find patient</button>
           </form>
           {patients?.map((item) => (
-            <button type="button" key={item.id} onClick={() => setPatient(item)}>
+            <button
+              type="button"
+              key={item.id}
+              onClick={() => setPatient(item)}
+            >
               {item.firstName} {item.lastName} · {item.dateOfBirth}
             </button>
           ))}
-          {patients?.length === 0 && <p>No patients found. Add a patient first.</p>}
+          {patients?.length === 0 && (
+            <p>No patients found. Add a patient first.</p>
+          )}
           {!patients && !error && <output>Loading patients…</output>}
         </div>
       )}
