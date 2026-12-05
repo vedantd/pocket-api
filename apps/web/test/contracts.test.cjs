@@ -129,3 +129,33 @@ test("clinic scheduling rejects daylight-saving gaps and overlaps", () => {
   assert.throws(() => clinicSchedule("2026-02-30T09:00", "America/New_York"));
   assert.throws(() => clinicSchedule("2026-12-05T09:00", "Invalid/Zone"));
 });
+
+test("workspace record routes preserve only validated opaque identifiers", () => {
+  const {
+    readWorkspaceRoute,
+    workspaceUrl,
+  } = require("../src/lib/workspace-route.ts");
+  const recordId = "22222222-2222-4222-8222-222222222222";
+  const route = { clinicId: clinic, view: "patients", recordId };
+  assert.deepEqual(readWorkspaceRoute(workspaceUrl(route).slice(1)), route);
+  assert.deepEqual(
+    readWorkspaceRoute("?clinic=" + clinic + "&view=patients&record=Jane"),
+    { clinicId: clinic, view: "patients" },
+  );
+  assert.deepEqual(
+    readWorkspaceRoute("?clinic=" + clinic + "&view=team&record=" + recordId),
+    { clinicId: clinic, view: "team" },
+  );
+  assert.equal(
+    readWorkspaceRoute("?clinic=invalid&view=patients&record=" + recordId),
+    "clinics",
+  );
+  assert.equal(
+    workspaceUrl({ ...route, recordId: "private-patient-data" }),
+    "/?clinic=" + clinic + "&view=patients",
+  );
+  assert.equal(
+    workspaceUrl({ ...route, view: "audit" }),
+    "/?clinic=" + clinic + "&view=audit",
+  );
+});
