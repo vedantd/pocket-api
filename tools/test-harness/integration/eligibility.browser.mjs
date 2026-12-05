@@ -184,7 +184,7 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
           await page.keyboard.press("ArrowDown");
           await page.keyboard.press("Enter");
           assert.equal(
-            await page.locator('input[name="searchBy"]').inputValue(),
+            await page.locator('select[name="searchBy"]').inputValue(),
             "MEMBER_ID",
           );
           await searchBy.click();
@@ -192,7 +192,7 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
             .getByRole("option", { name: "Patient name", exact: true })
             .click();
           assert.equal(
-            await page.locator('input[name="searchBy"]').inputValue(),
+            await page.locator('select[name="searchBy"]').inputValue(),
             "PATIENT_NAME",
           );
           const kind = page.getByRole("combobox", {
@@ -298,13 +298,30 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
             .getByRole("button", { name: "Add insurance", exact: true })
             .click();
           const insurance = page.getByRole("dialog", { name: "Add insurance" });
-          await insurance.getByLabel("Insurance payer").selectOption("uhc");
+          const payer = insurance.getByRole("combobox", {
+            name: "Insurance payer",
+          });
+          await payer.click();
+          await insurance.getByRole("listbox").waitFor();
+          await page.screenshot({
+            path: resolve(screenshotDir, "insurance-menu-open.png"),
+          });
+          await page.keyboard.press("Escape");
+          await insurance.waitFor();
+          assert.equal(await insurance.getByRole("listbox").count(), 0);
+          await payer.click();
+          await insurance
+            .getByRole("option", { name: "UnitedHealthcare (Stedi sandbox)" })
+            .click();
           await insurance
             .getByLabel("Member ID", { exact: true })
             .fill("UHC202649");
           await insurance
-            .getByLabel("Patient relationship to policyholder")
-            .selectOption("child");
+            .getByRole("combobox", {
+              name: "Patient relationship to policyholder",
+            })
+            .click();
+          await insurance.getByRole("option", { name: "Child" }).click();
           await insurance
             .getByLabel("Policyholder first name")
             .fill("Synthetic");
@@ -324,10 +341,14 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
           await page
             .getByRole("button", { name: "Add insurance", exact: true })
             .click();
-          await insurance.getByLabel("Insurance payer").selectOption("mock");
+          await payer.click();
           await insurance
-            .getByLabel("Member ID", { exact: true })
-            .selectOption("TEST-ACTIVE");
+            .getByRole("option", { name: "Mock payer (local demo)" })
+            .click();
+          await insurance
+            .getByRole("combobox", { name: "Member ID", exact: true })
+            .click();
+          await insurance.getByRole("option", { name: "TEST-ACTIVE" }).click();
           await insurance
             .getByRole("button", { name: "Save insurance" })
             .click();
@@ -488,6 +509,12 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
           await booking.getByRole("button", { name: "Find patient" }).click();
           await booking
             .getByRole("button", { name: /Jordan Latest Sample/ })
+            .click();
+          await booking
+            .getByRole("combobox", { name: "Appointment service" })
+            .click();
+          await booking
+            .getByRole("option", { name: "Physical therapy" })
             .click();
           await booking
             .getByLabel("Appointment date and time (clinic local)")

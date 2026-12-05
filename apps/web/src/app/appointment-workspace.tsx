@@ -17,6 +17,7 @@ import { getPatient, listPolicies } from "../lib/patients";
 import type { Patient, Policy } from "../lib/patients";
 import { LinkedCheck } from "./linked-check";
 import { ScheduleFields } from "./appointment-form";
+import { SelectField } from "./select-field";
 import { NewAppointment } from "./new-appointment";
 import "./workspace.css";
 import "./patient.css";
@@ -128,24 +129,22 @@ function AppointmentActions({
         </>
       ) : mode === "reschedule" ? (
         <form className="stack" onSubmit={reschedule}>
-          <ScheduleFields appointment={appointment} />
-          <label>
-            Enabled policy
-            <select
+          <ScheduleFields appointment={appointment} disabled={busy || blocked} />
+          <div className="ds-field">
+            <span>Enabled policy</span>
+            <SelectField
+              label="Enabled policy"
               name="policyId"
-              defaultValue={appointment.policyId}
+              defaultValue={policies.some((policy) => policy.enabled && policy.id === appointment.policyId) ? appointment.policyId : ""}
+              placeholder="Select a policy"
               required
-            >
-              <option value="">Select a policy</option>
-              {policies
-                .filter((policy) => policy.enabled)
-                .map((policy) => (
-                  <option key={policy.id} value={policy.id}>
-                    {policy.payerName} · {policy.maskedMemberId}
-                  </option>
-                ))}
-            </select>
-          </label>
+              disabled={busy || blocked}
+              options={policies.filter((policy) => policy.enabled).map((policy) => ({
+                value: policy.id,
+                label: policy.payerName + " · " + policy.maskedMemberId,
+              }))}
+            />
+          </div>
           <button type="submit" disabled={busy || blocked}>
             Save new schedule
           </button>

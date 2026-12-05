@@ -88,3 +88,15 @@
   opacity: 0.5;
   pointer-events: none;
 }
+
+.ds-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.ds-select-trigger[data-placeholder] {
+  color: var(--muted);
+}
