@@ -23,7 +23,10 @@ export function ScheduleFields({ appointment }: { appointment?: Appointment }) {
           name="scheduledAt"
           defaultValue={
             appointment
-              ? localAppointmentTime(appointment.scheduledAt, appointment.timeZone)
+              ? localAppointmentTime(
+                  appointment.scheduledAt,
+                  appointment.timeZone,
+                )
               : undefined
           }
           required
@@ -31,7 +34,10 @@ export function ScheduleFields({ appointment }: { appointment?: Appointment }) {
       </label>
       <label>
         Clinic time zone
-        <select name="timeZone" defaultValue={appointment?.timeZone ?? "America/New_York"}>
+        <select
+          name="timeZone"
+          defaultValue={appointment?.timeZone ?? "America/New_York"}
+        >
           {Array.from(
             new Set([
               appointment?.timeZone ?? "UTC",
@@ -47,7 +53,8 @@ export function ScheduleFields({ appointment }: { appointment?: Appointment }) {
         </select>
       </label>
       <p className="small">
-        Enter the time as it appears at the clinic. Choose the correct time zone.
+        Enter the time as it appears at the clinic. Choose the correct time
+        zone.
       </p>
     </>
   );
@@ -93,7 +100,11 @@ export function AppointmentForm({
         String(data.get("timeZone")),
       );
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Choose a valid local date and time.");
+      setError(
+        failure instanceof Error
+          ? failure.message
+          : "Choose a valid local date and time.",
+      );
       return;
     }
     pending.current = true;
