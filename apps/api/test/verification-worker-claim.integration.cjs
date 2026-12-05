@@ -510,4 +510,64 @@ test("restricted workers claim distinct jobs and atomically audit ownership", as
     execution_state: "NEEDS_REVIEW",
     failure_code: "PROVIDER_UNCERTAIN",
   });
+
+  // Seed a terminal benefits fixture as the migration owner. Runtime
+  // completion and retrieval are intentionally not granted in this slice.
+  const benefitFixture = await seed("NORMAL", "1997-01-01T00:00:00Z", {
+    kind: "BENEFITS",
+    memberId: "TEST-ACTIVE",
+  });
+  await admin.transaction(async (client) => {
+    await client.query(
+      "UPDATE app.verifications SET execution_state = 'COMPLETED', coverage_state = 'ACTIVE', finished_at = clock_timestamp() WHERE organization_id = $1 AND id = $2",
+      [benefitFixture.org, benefitFixture.id],
+    );
+    await client.query(
+      "INSERT INTO app.verification_coverage_evidence (organization_id,verification_id,provider) VALUES ($1,$2,'MOCK')",
+      [benefitFixture.org, benefitFixture.id],
+    );
+  });
+  const insertBenefit = (db, metric, total, remaining) =>
+    db.query(
+      `INSERT INTO app.verification_benefit_items
+       (organization_id,verification_id,metric,network,coverage_level,period,total,remaining)
+       VALUES ($1,$2,$3,'IN_NETWORK','INDIVIDUAL','CALENDAR_YEAR',$4,$5)`,
+      [benefitFixture.org, benefitFixture.id, metric, total, remaining],
+    );
+  await insertBenefit(admin, "COPAY", 0, null);
+  await insertBenefit(admin, "DEDUCTIBLE", 50000, 12000);
+  await insertBenefit(admin, "VISIT_LIMIT", null, 5);
+  for (const [metric, total, remaining] of [
+    ["COINSURANCE", 10001, null],
+    ["OUT_OF_POCKET", 100, 101],
+    ["OUT_OF_POCKET", null, null],
+    ["OUT_OF_POCKET", -1, null],
+    ["COPAY", 100, 5],
+  ]) {
+    await assert.rejects(insertBenefit(admin, metric, total, remaining), {
+      code: "23514",
+    });
+  }
+  await assert.rejects(insertBenefit(admin, "COPAY", 1000, null), {
+    code: "23505",
+  });
+  for (const db of [worker, api]) {
+    await assert.rejects(insertBenefit(db, "COINSURANCE", 2000, null), {
+      code: "42501",
+    });
+    await assert.rejects(
+      db.query("SELECT * FROM app.verification_benefit_items"),
+      { code: "42501" },
+    );
+  }
+  const items = await admin.query(
+    `SELECT metric,total,remaining FROM app.verification_benefit_items
+     WHERE organization_id = $1 AND verification_id = $2 ORDER BY metric`,
+    [benefitFixture.org, benefitFixture.id],
+  );
+  assert.deepEqual(items.rows, [
+    { metric: "COPAY", total: 0, remaining: null },
+    { metric: "DEDUCTIBLE", total: 50000, remaining: 12000 },
+    { metric: "VISIT_LIMIT", total: null, remaining: 5 },
+  ]);
 });
