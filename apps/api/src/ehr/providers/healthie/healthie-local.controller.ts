@@ -60,6 +60,30 @@ export class HealthieLocalController {
     );
   }
 
+  @Post("mapping-preview")
+  @HttpCode(200)
+  @RequirePermission("organization:manage")
+  mappingPreview(@Req() req: TenantRequest, @Body() body: unknown) {
+    if (!req.actor || !req.tenant) throw new UnauthorizedException();
+    assertEmptyBody(body);
+    return this.synchronization.previewMapping(
+      req.actor.userId,
+      req.tenant.organizationId,
+    );
+  }
+
+  @Post("mapping-confirm")
+  @HttpCode(200)
+  @RequirePermission("organization:manage")
+  mappingConfirm(@Req() req: TenantRequest, @Body() body: unknown) {
+    if (!req.actor || !req.tenant) throw new UnauthorizedException();
+    return this.synchronization.confirmMapping(
+      req.actor.userId,
+      req.tenant.organizationId,
+      body,
+    );
+  }
+
   @Post("sync")
   @HttpCode(200)
   @RequirePermission("organization:manage")
