@@ -322,8 +322,9 @@ test("restricted verification submissions are idempotent, isolated and atomic", 
   assert.equal(worklist.verifications[1].currentPatientRevision, 2);
   assert.equal(JSON.stringify(worklist).includes("TEST-ACTIVE"), false);
   assert.deepEqual(
-    (await list("?executionState=COMPLETED&coverageState=ACTIVE")).verifications
-      .map((item) => item.id),
+    (
+      await list("?executionState=COMPLETED&coverageState=ACTIVE")
+    ).verifications.map((item) => item.id),
     [coverageCheck.id],
   );
   assert.deepEqual(
