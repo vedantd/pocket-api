@@ -4,6 +4,13 @@ import { createServer } from "node:net";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
+import {
+  apiProcessEnv,
+  readTrustedEnvFile,
+  resolveLocalConfig,
+  webProcessEnv,
+  workerProcessEnv,
+} from "./local-env.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const api = resolve(root, "apps/api");
@@ -15,9 +22,15 @@ const migrationUrl =
 const apiUrl = "postgresql://clearcheck_dev_api:local_dev_api_only" + base;
 const workerUrl =
   "postgresql://clearcheck_dev_worker:local_dev_worker_only" + base;
+const apiEnvFile = resolve(api, ".env");
 
 // Deliberately construct child environments rather than inheriting database
 // URLs, provider keys or production configuration from a developer shell.
+// Trusted apps/api/.env values fill gaps; exported process env still wins.
+function localConfig() {
+  return resolveLocalConfig(process.env, readTrustedEnvFile(apiEnvFile));
+}
+
 function environment(overrides = {}) {
   const result = {};
   for (const name of [
@@ -221,53 +234,14 @@ async function dev() {
   process.once("SIGINT", onSignal);
   process.once("SIGTERM", onSignal);
   try {
+    const config = localConfig();
     start(["dist/main.js"], api, {
       NODE_ENV: "development",
       DATABASE_URL: apiUrl,
       APP_ORIGIN: origin,
       HOST: "127.0.0.1",
       PORT: "3001",
-      // Pass Google credentials only to the API, never Next.js or the worker.
-      GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID ?? "",
-      GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET ?? "",
-      ...(process.env.HEALTHIE_LOCAL_HTTP_ENABLED === "true"
-        ? {
-            HEALTHIE_LOCAL_HTTP_ENABLED: "true",
-            HEALTHIE_API_KEY: process.env.HEALTHIE_API_KEY ?? "",
-            HEALTHIE_SANDBOX_CONFIRMED:
-              process.env.HEALTHIE_SANDBOX_CONFIRMED ?? "",
-            HEALTHIE_LOCAL_ORGANIZATION_ID:
-              process.env.HEALTHIE_LOCAL_ORGANIZATION_ID ?? "",
-            HEALTHIE_LOCAL_CREDENTIAL_REFERENCE:
-              process.env.HEALTHIE_LOCAL_CREDENTIAL_REFERENCE ?? "",
-            ...(process.env.HEALTHIE_LOCAL_SYNC_ENABLED === "true"
-              ? {
-                  HEALTHIE_LOCAL_SYNC_ENABLED: "true",
-                  HEALTHIE_STEDI_SANDBOX_QUEUE_ENABLED:
-                    process.env.HEALTHIE_STEDI_SANDBOX_QUEUE_ENABLED ?? "",
-                  COVERAGE_PROVIDER: process.env.COVERAGE_PROVIDER ?? "mock",
-                  STEDI_SANDBOX_CONFIRMED:
-                    process.env.STEDI_SANDBOX_CONFIRMED ?? "",
-                  HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED:
-                    process.env.HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED ?? "",
-                  HEALTHIE_SYNTHETIC_ORGANIZATION_ID:
-                    process.env.HEALTHIE_SYNTHETIC_ORGANIZATION_ID ?? "",
-                  HEALTHIE_SYNTHETIC_PATIENT_ID:
-                    process.env.HEALTHIE_SYNTHETIC_PATIENT_ID ?? "",
-                  HEALTHIE_LOCAL_SYNC_START:
-                    process.env.HEALTHIE_LOCAL_SYNC_START ?? "",
-                  HEALTHIE_LOCAL_SYNC_END:
-                    process.env.HEALTHIE_LOCAL_SYNC_END ?? "",
-                }
-              : {}),
-            ...(process.env.HEALTHIE_AUTHORIZATION_SHARD
-              ? {
-                  HEALTHIE_AUTHORIZATION_SHARD:
-                    process.env.HEALTHIE_AUTHORIZATION_SHARD,
-                }
-              : {}),
-          }
-        : {}),
+      ...apiProcessEnv(config),
     });
     const interrupted = stopped.then(() => {
       throw new Error("Startup interrupted");
@@ -278,13 +252,7 @@ async function dev() {
     ]);
     start(["dist/worker/main.js"], api, {
       NODE_ENV: "development",
-      COVERAGE_PROVIDER: process.env.COVERAGE_PROVIDER ?? "mock",
-      ...(process.env.COVERAGE_PROVIDER === "stedi-sandbox"
-        ? {
-            STEDI_API_KEY: process.env.STEDI_API_KEY ?? "",
-            STEDI_SANDBOX_CONFIRMED: process.env.STEDI_SANDBOX_CONFIRMED ?? "",
-          }
-        : {}),
+      ...workerProcessEnv(config),
       WORKER_DATABASE_URL: workerUrl,
     });
     start(
@@ -299,7 +267,7 @@ async function dev() {
       web,
       {
         NODE_ENV: "development",
-        API_INTERNAL_ORIGIN: "http://127.0.0.1:3001",
+        ...webProcessEnv(),
       },
     );
     await Promise.race([
@@ -308,7 +276,7 @@ async function dev() {
     ]);
     console.log("ClearCheck: " + origin + " | Mailpit: http://localhost:8025");
     console.log(
-      process.env.COVERAGE_PROVIDER === "stedi-sandbox"
+      config.coverageProvider === "stedi-sandbox"
         ? "Synthetic Stedi sandbox + mock routing. Press Ctrl-C to stop."
         : "Synthetic mock provider. Press Ctrl-C to stop application processes.",
     );
