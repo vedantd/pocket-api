@@ -206,3 +206,42 @@ export function statusLabel(
     UNKNOWN: "Coverage unknown",
   }[item.coverageState];
 }
+
+export type ServiceType = "PT" | "OT" | "ST";
+
+interface SubmitBase {
+  kind: VerificationKind;
+  priority: Priority;
+  parentId?: string;
+  locationId?: string;
+}
+
+export type VerificationInput = SubmitBase &
+  (
+    | { appointmentId: string }
+    | {
+        patientId: string;
+        policyId: string;
+        serviceDate: string;
+        serviceType: ServiceType;
+      }
+  );
+
+export interface Submission {
+  id: string;
+  executionState: ExecutionState;
+  coverageState: CoverageState;
+  requestedAt: string;
+}
+
+export function submitVerification(
+  clinicId: string,
+  input: VerificationInput,
+  idempotencyKey: string,
+) {
+  return apiRequest<Submission>(clinicPath(clinicId, "/verifications"), {
+    method: "POST",
+    body: input,
+    idempotencyKey,
+  });
+}
