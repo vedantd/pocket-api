@@ -83,3 +83,53 @@ test("transport failures never become verified eligibility", async () => {
     "UNCERTAIN",
   );
 });
+
+test("sandbox diagnostics are bounded and do not expose response data", async () => {
+  const marker = "private-response-marker";
+  for (const [response, expected] of [
+    [new Response(marker, { status: 429 }), "HTTP_429"],
+    [new Response(marker, { status: 503 }), "HTTP_5XX"],
+    [new Response(marker), "CONTENT_TYPE_UNSUPPORTED"],
+    [
+      new Response(marker, {
+        headers: { "content-type": "application/json" },
+      }),
+      "TRANSPORT_OR_PARSE_FAILURE",
+    ],
+    [Response.json({ id: marker }), "REFERENCE_INVALID"],
+  ]) {
+    const diagnostics = [];
+    const result = await checkStediSandboxCoverage(
+      "synthetic.key",
+      date,
+      async () => response,
+      (reason) => diagnostics.push(reason),
+    );
+    assert.equal(result, "UNCERTAIN");
+    assert.deepEqual(diagnostics, [expected]);
+    assert.ok(!JSON.stringify(diagnostics).includes(marker));
+  }
+});
+
+test("missing echoed service date remains uncertain", async () => {
+  const f = STEDI_SANDBOX_FIXTURE;
+  const diagnostics = [];
+  const result = await checkStediSandboxCoverage(
+    "synthetic.key",
+    date,
+    async () =>
+      Response.json({
+        id: "ec_00000000-0000-4000-8000-000000000001",
+        payerId: f.payerId,
+        subscriber: {
+          memberId: f.memberId,
+          dateOfBirth: f.dateOfBirth,
+          name: { person: { firstName: f.firstName, lastName: f.lastName } },
+          dates: { plan: { start: date, end: date } },
+        },
+      }),
+    (reason) => diagnostics.push(reason),
+  );
+  assert.equal(result, "UNCERTAIN");
+  assert.deepEqual(diagnostics, ["SERVICE_DATE_MISSING"]);
+});
