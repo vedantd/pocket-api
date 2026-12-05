@@ -49,6 +49,7 @@ test("CC-STEDI-001: coverage adapter persists only evidence through restricted w
       })
     ).json();
     const db = new Database(context.database.workerUrl);
+    const owner = new Database(context.database.ownerUrl);
     try {
       for (const expected of ["COMPLETED", "NEEDS_REVIEW"]) {
         const submitted = await (
@@ -118,7 +119,12 @@ test("CC-STEDI-001: coverage adapter persists only evidence through restricted w
         assert.ok(!JSON.stringify(detail).includes("MUST_NOT_PERSIST"));
         if (expected === "COMPLETED") {
           assert.equal(detail.evidence.provider, "STEDI");
-          assert.equal(detail.evidence.providerReference, ref);
+          assert.equal(detail.evidence.providerReference, undefined);
+          const stored = await owner.query(
+            "SELECT provider_reference FROM app.verification_coverage_evidence WHERE organization_id = $1 AND verification_id = $2",
+            [clinic.id, submitted.id],
+          );
+          assert.equal(stored.rows[0]?.provider_reference, ref);
         } else {
           assert.equal(detail.failureCode, "PROVIDER_UNCERTAIN");
           assert.equal(detail.evidence ?? null, null);
@@ -128,7 +134,10 @@ test("CC-STEDI-001: coverage adapter persists only evidence through restricted w
         assert.equal(calls, 1);
       }
     } finally {
-      await db.onApplicationShutdown();
+      await Promise.all([
+        db.onApplicationShutdown(),
+        owner.onApplicationShutdown(),
+      ]);
     }
   });
 });
