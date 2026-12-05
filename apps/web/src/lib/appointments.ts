@@ -20,8 +20,12 @@ export interface Appointment extends AppointmentInput {
   createdAt: string;
 }
 
+export interface AppointmentListItem extends Appointment {
+  patientName: string;
+}
+
 export interface AppointmentPage {
-  appointments: Appointment[];
+  appointments: AppointmentListItem[];
   nextCursor: string | null;
 }
 
@@ -29,12 +33,16 @@ export function listAppointments(
   clinicId: string,
   cursor: string | null,
   signal: AbortSignal,
+  serviceDate?: string,
 ) {
   const path = clinicPath(clinicId, "/appointments");
-  return apiRequest<AppointmentPage>(
-    path + (cursor ? "?after=" + encodeURIComponent(cursor) : ""),
-    { signal },
-  );
+  const params = new URLSearchParams();
+  if (cursor) params.set("after", cursor);
+  if (serviceDate) params.set("serviceDate", serviceDate);
+  const query = params.toString();
+  return apiRequest<AppointmentPage>(path + (query ? "?" + query : ""), {
+    signal,
+  });
 }
 
 export function createAppointment(clinicId: string, input: AppointmentInput) {
