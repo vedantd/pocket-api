@@ -1,0 +1,29 @@
+name: Cloud release rendering
+on:
+  pull_request:
+    paths:
+      - 'infra/kubernetes/**'
+      - '.github/workflows/cloud-render.yml'
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify digest-only rendering
+        run: |
+          set -euo pipefail
+          prefix=123456789012.dkr.ecr.us-east-1.amazonaws.com/clearcheck-demo
+          hash="$(printf 'a%.0s' {1..64})"
+          bash infra/kubernetes/render-aws-release.sh "$prefix/api@sha256:$hash" "$prefix/web@sha256:$hash" "$RUNNER_TEMP/release"
+          grep -q 'CLEARCHECK_SYNTHETIC_CLOUD' "$RUNNER_TEMP/release/workloads.yaml"
+          grep -q 'kind: NetworkPolicy' "$RUNNER_TEMP/release/workloads.yaml"
+          grep -q 'name: default-deny' "$RUNNER_TEMP/release/workloads.yaml"
+          grep -q 'name: maintenance-db' "$RUNNER_TEMP/release/workloads.yaml"
+          grep -q 'name: migration-db' "$RUNNER_TEMP/release/migrate.yaml"
+          if grep -Eq 'kind: (Secret|Ingress)|type: (LoadBalancer|NodePort)' "$RUNNER_TEMP/release/workloads.yaml"; then exit 1; fi
+          if bash infra/kubernetes/render-aws-release.sh "$prefix/api:latest" "$prefix/web@sha256:$hash" "$RUNNER_TEMP/invalid"; then exit 1; fi
