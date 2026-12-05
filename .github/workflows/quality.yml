@@ -39,7 +39,7 @@ jobs:
           node-version-file: .nvmrc
       - run: npm ci
       - run: node --experimental-strip-types --test apps/web/test/*.test.cjs
-      - run: npm run lint
+      - run: npm run lint -- --diagnostic-level=error --max-diagnostics=none
       - run: npm run format:check
       - run: npm run typecheck
       - run: npm run build -w @clearcheck/api
