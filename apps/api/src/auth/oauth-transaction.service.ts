@@ -21,7 +21,13 @@ export class OAuthTransactionService {
         `INSERT INTO app.oauth_transactions
          (state_hash, browser_hash, nonce, verifier, expires_at, link_session_id)
          VALUES ($1, $2, $3, $4, now() + interval '10 minutes', $5)`,
-        [digest(state), digest(browser), nonce, verifier, linkSessionId ?? null],
+        [
+          digest(state),
+          digest(browser),
+          nonce,
+          verifier,
+          linkSessionId ?? null,
+        ],
       );
     });
     return {
