@@ -141,10 +141,9 @@ export class VerificationsService {
           id: string;
           name: string;
           npi: string;
-        }>(
-          "SELECT id,name,npi FROM app.organizations WHERE id = $1",
-          [organizationId],
-        );
+        }>("SELECT id,name,npi FROM app.organizations WHERE id = $1", [
+          organizationId,
+        ]);
         const clinic = clinics.rows[0];
         if (!clinic) throw new NotFoundException();
 

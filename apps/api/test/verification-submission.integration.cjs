@@ -126,10 +126,14 @@ test("restricted verification submissions are idempotent, isolated and atomic", 
   const submit = (key, payload = body, org = a, cookie = owner.cookie) =>
     request("POST", endpoint(org), cookie, payload, key);
   assert.equal((await submit(undefined)).status, 400);
-  assert.equal((await submit(randomUUID(), body, a, viewer.cookie)).status, 403);
+  assert.equal(
+    (await submit(randomUUID(), body, a, viewer.cookie)).status,
+    403,
+  );
   assert.equal((await submit(randomUUID(), body, b)).status, 404);
   assert.equal(
-    (await submit(randomUUID(), { ...body, patientId: other.patientId })).status,
+    (await submit(randomUUID(), { ...body, patientId: other.patientId }))
+      .status,
     400,
   );
   const key = randomUUID();
@@ -140,7 +144,10 @@ test("restricted verification submissions are idempotent, isolated and atomic", 
   assert.equal(first.executionState, "QUEUED");
   assert.equal(first.coverageState, "UNKNOWN");
   assert.equal((await submit(randomUUID())).status, 409);
-  assert.equal((await submit(key, { ...body, priority: "SAME_DAY" })).status, 409);
+  assert.equal(
+    (await submit(key, { ...body, priority: "SAME_DAY" })).status,
+    409,
+  );
   const stored = await admin.query(
     `SELECT v.patient_revision,v.appointment_revision,i.snapshot
      FROM app.verifications v JOIN app.verification_inputs i
@@ -150,7 +157,10 @@ test("restricted verification submissions are idempotent, isolated and atomic", 
   );
   assert.equal(stored.rowCount, 1);
   assert.equal(stored.rows[0].snapshot.policy.memberId, "MOCK-1234");
-  assert.equal(stored.rows[0].snapshot.policy.subscriber.firstName, "Synthetic");
+  assert.equal(
+    stored.rows[0].snapshot.policy.subscriber.firstName,
+    "Synthetic",
+  );
   assert.equal(stored.rows[0].snapshot.serviceDate, "2026-12-04");
   assert.equal(stored.rows[0].patient_revision, 1);
   assert.equal(stored.rows[0].appointment_revision, 1);
