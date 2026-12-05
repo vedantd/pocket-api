@@ -1,0 +1,60 @@
+.integration-card {
+  display: grid;
+  gap: 16px;
+  padding: 24px;
+  max-width: 780px;
+}
+
+.integration-heading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.integration-heading h3 {
+  margin: 0 0 4px;
+}
+
+.integration-heading .check-status {
+  margin-left: auto;
+}
+
+.integration-mark {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 20px;
+  font-weight: 650;
+}
+
+.integration-card p {
+  margin: 0;
+}
+
+.integration-details {
+  display: grid;
+  gap: 6px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.integration-connect {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+}
+
+@media (max-width: 480px) {
+  .integration-card {
+    padding: 16px;
+  }
+
+  .integration-heading .check-status {
+    margin-left: 0;
+  }
+}
