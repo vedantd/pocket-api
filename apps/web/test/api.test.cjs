@@ -52,7 +52,8 @@ test("errors retain only HTTP status, not provider or patient content", async ()
 });
 
 test("Google sign-in only navigates to the fixed HTTPS authorization endpoint", async () => {
-  const allowed = "https://accounts.google.com/o/oauth2/v2/auth?state=synthetic";
+  const allowed =
+    "https://accounts.google.com/o/oauth2/v2/auth?state=synthetic";
   const transport = (authorizationUrl) => async (path, options) => {
     assert.equal(path, "/v1/auth/google/start");
     assert.equal(options.method, "POST");
