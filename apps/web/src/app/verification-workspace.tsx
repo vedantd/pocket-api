@@ -14,6 +14,7 @@ import type {
   WorklistPage,
 } from "../lib/verifications";
 import { NewVerification } from "./new-verification";
+import { SelectField } from "./select-field";
 import { VerificationDetailPanel } from "./verification-detail";
 import { VerificationExport } from "./verification-export";
 import "./workspace.css";
@@ -264,7 +265,7 @@ export function VerificationWorkspace({
     const searchBy = String(data.get("searchBy") ?? "PATIENT_NAME");
     if (execution) filters.executionState = execution;
     if (initialKind) filters.kind = initialKind;
-    else if (kind) filters.kind = kind as VerificationKind;
+    else if (kind === "COVERAGE" || kind === "BENEFITS") filters.kind = kind;
     const search: Search | null = term
       ? { searchBy: searchBy as Search["searchBy"], query: term }
       : null;
@@ -278,7 +279,6 @@ export function VerificationWorkspace({
     <div className="verification-workspace">
       <header className="workspace-heading">
         <div>
-          <p className="eyebrow">ELIGIBILITY OPERATIONS</p>
           <h2>
             {initialKind === "COVERAGE"
               ? "Eligibility checks"
@@ -335,17 +335,19 @@ export function VerificationWorkspace({
         ))}
       </nav>
       <form className="worklist-filters" onSubmit={apply}>
-        <label>
-          Search by
-          <select
+        <div className="filter-field">
+          <span>Search by</span>
+          <SelectField
+            label="Search by"
             name="searchBy"
             defaultValue={query.search?.searchBy ?? "PATIENT_NAME"}
-          >
-            <option value="PATIENT_NAME">Patient name</option>
-            <option value="MEMBER_ID">Member ID</option>
-            <option value="CHECK_ID">Check ID</option>
-          </select>
-        </label>
+            options={[
+              { value: "PATIENT_NAME", label: "Patient name" },
+              { value: "MEMBER_ID", label: "Member ID" },
+              { value: "CHECK_ID", label: "Check ID" },
+            ]}
+          />
+        </div>
         <label>
           Search
           <input
@@ -357,14 +359,19 @@ export function VerificationWorkspace({
           />
         </label>
         {!initialKind && (
-          <label>
-            Type
-            <select name="kind">
-              <option value="">All checks</option>
-              <option value="COVERAGE">Coverage</option>
-              <option value="BENEFITS">Benefits</option>
-            </select>
-          </label>
+          <div className="filter-field">
+            <span>Type</span>
+            <SelectField
+              label="Type"
+              name="kind"
+              defaultValue="ALL"
+              options={[
+                { value: "ALL", label: "All checks" },
+                { value: "COVERAGE", label: "Coverage" },
+                { value: "BENEFITS", label: "Benefits" },
+              ]}
+            />
+          </div>
         )}
         <button type="submit">Apply filters</button>
       </form>

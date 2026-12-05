@@ -67,8 +67,8 @@
 }
 
 .workspace-heading h2 {
-  font-size: clamp(25px, 3vw, 34px);
-  margin: 4px 0 6px;
+  font-size: clamp(23px, 2vw, 28px);
+  margin: 0 0 5px;
   letter-spacing: -0.04em;
 }
 
@@ -83,19 +83,19 @@
 
 .worklist-filters {
   display: grid;
-  grid-template-columns: minmax(120px, 1fr) minmax(160px, 1.5fr) minmax(
-      130px,
-      1fr
-    ) minmax(110px, 1fr) auto;
+  grid-template-columns: minmax(130px, 0.8fr) minmax(180px, 1.6fr) minmax(130px, 0.8fr) auto;
   align-items: end;
   gap: 12px;
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
+  padding: 0;
   background: var(--surface);
 }
 
-.worklist-filters label {
+.worklist-filters:not(:has([name="kind"])) {
+  grid-template-columns: minmax(130px, 0.8fr) minmax(180px, 2fr) auto;
+}
+
+.worklist-filters label,
+.worklist-filters .filter-field {
   display: grid;
   gap: 6px;
   min-width: 0;
@@ -109,14 +109,14 @@
   font-size: 13px;
 }
 
-.worklist-filters button {
-  min-height: 40px;
+.worklist-filters button[type="submit"] {
+  min-height: 36px;
   color: white;
   background: var(--accent);
   border-color: var(--accent);
 }
 
-.worklist-filters button:not(:disabled):hover {
+.worklist-filters button[type="submit"]:not(:disabled):hover {
   background: var(--accent-hover);
   border-color: var(--accent-hover);
 }
@@ -273,6 +273,7 @@
 
 @media (max-width: 1180px) {
   .worklist-filters,
+  .worklist-filters:not(:has([name="kind"])),
   .metric-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
