@@ -13,6 +13,7 @@ import type {
   VerificationKind,
   WorklistPage,
 } from "../lib/verifications";
+import { NewVerification } from "./new-verification";
 import { VerificationDetailPanel } from "./verification-detail";
 import { VerificationExport } from "./verification-export";
 import "./workspace.css";
@@ -225,16 +226,28 @@ export function VerificationWorkspace({
   const [revision, setRevision] = useState(0);
   const cursor = cursors.at(-1) ?? null;
   const [selected, setSelected] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+
+  function changeStatus(status: ExecutionState | undefined) {
+    setQuery((current) => {
+      const filters = { ...current.filters };
+      if (status) filters.executionState = status;
+      else delete filters.executionState;
+      return { ...current, filters };
+    });
+    setCursors([null]);
+    setSelected(null);
+  }
 
   function apply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const filters: Filters = {};
-    const execution = String(data.get("execution") ?? "");
+    const execution = query.filters.executionState;
     const kind = String(data.get("kind") ?? "");
     const term = String(data.get("query") ?? "").trim();
     const searchBy = String(data.get("searchBy") ?? "PATIENT_NAME");
-    if (execution) filters.executionState = execution as ExecutionState;
+    if (execution) filters.executionState = execution;
     if (initialKind) filters.kind = initialKind;
     else if (kind) filters.kind = kind as VerificationKind;
     const search: Search | null = term
@@ -261,6 +274,15 @@ export function VerificationWorkspace({
           <p className="small">Track coverage, benefits and exceptions.</p>
         </div>
         <div className="workspace-actions">
+          {clinic.role !== "viewer" && (
+            <button
+              type="button"
+              className="directory-primary"
+              onClick={() => setCreating(true)}
+            >
+              New check
+            </button>
+          )}
           <VerificationExport
             clinic={clinic}
             filters={query.filters}
@@ -274,10 +296,31 @@ export function VerificationWorkspace({
           </button>
         </div>
       </header>
+      <nav className="profile-tabs" aria-label="Verification status">
+        {(
+          [
+            [undefined, "All checks"],
+            ["QUEUED", "Queued"],
+            ["PROCESSING", "In progress"],
+            ["NEEDS_REVIEW", "Needs review"],
+            ["COMPLETED", "Completed"],
+            ["FAILED", "Failed"],
+          ] as const
+        ).map(([status, label]) => (
+          <button
+            key={label}
+            type="button"
+            aria-current={query.filters.executionState === status ? "page" : undefined}
+            onClick={() => changeStatus(status)}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
       <form className="worklist-filters" onSubmit={apply}>
         <label>
           Search by
-          <select name="searchBy">
+          <select name="searchBy" defaultValue={query.search?.searchBy ?? "PATIENT_NAME"}>
             <option value="PATIENT_NAME">Patient name</option>
             <option value="MEMBER_ID">Member ID</option>
             <option value="CHECK_ID">Check ID</option>
@@ -288,20 +331,10 @@ export function VerificationWorkspace({
           <input
             name="query"
             placeholder="Search checks"
+            defaultValue={query.search?.query ?? ""}
             minLength={2}
             maxLength={100}
           />
-        </label>
-        <label>
-          Status
-          <select name="execution">
-            <option value="">All statuses</option>
-            <option value="QUEUED">Queued</option>
-            <option value="PROCESSING">Processing</option>
-            <option value="COMPLETED">Completed</option>
-            <option value="FAILED">Failed</option>
-            <option value="NEEDS_REVIEW">Needs review</option>
-          </select>
         </label>
         {!initialKind && (
           <label>
@@ -315,6 +348,20 @@ export function VerificationWorkspace({
         )}
         <button type="submit">Apply filters</button>
       </form>
+      {creating && clinic.role !== "viewer" && (
+        <NewVerification
+          clinic={clinic}
+          initialKind={initialKind}
+          onClose={() => setCreating(false)}
+          onAccepted={(result) => {
+            setCreating(false);
+            setQuery({ filters: initialKind ? { kind: initialKind } : {}, search: null });
+            setCursors([null]);
+            setRevision((value) => value + 1);
+            setSelected(result.id);
+          }}
+        />
+      )}
       {selected && (
         <VerificationDetailPanel
           key={clinic.id + ":" + selected}
