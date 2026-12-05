@@ -69,7 +69,8 @@ test("CC-LOAD-001: two-tenant synthetic burst drains with truthful outcomes", as
         );
         const kind = index % 4 < 2 ? "COVERAGE" : "BENEFITS";
         const uncertain =
-          member === "UNCERTAIN" || (kind === "BENEFITS" && member === "UNKNOWN");
+          member === "UNCERTAIN" ||
+          (kind === "BENEFITS" && member === "UNKNOWN");
         return {
           tenant,
           key: randomUUID(),
@@ -168,7 +169,10 @@ test("CC-LOAD-001: two-tenant synthetic burst drains with truthful outcomes", as
           replicas,
           submissionMs: Math.round(submissionMs),
           submissionP95Ms: Math.round(
-            percentile(accepted.map((item) => item.duration), 0.95),
+            percentile(
+              accepted.map((item) => item.duration),
+              0.95,
+            ),
           ),
           drainMs: Math.round(drainMs),
           jobsPerSecond: Number((jobs / (drainMs / 1000)).toFixed(2)),
