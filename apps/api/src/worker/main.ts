@@ -7,7 +7,9 @@ import { assertRestrictedWorkerRole } from "./runtime-role";
 export function readWorkerEnvironment(env: NodeJS.ProcessEnv): string {
   const nodeEnv = env.NODE_ENV ?? "development";
   if (nodeEnv !== "development" && nodeEnv !== "test") {
-    throw new Error("Synthetic coverage worker is disabled outside local/test mode");
+    throw new Error(
+      "Synthetic coverage worker is disabled outside local/test mode",
+    );
   }
   if (env.COVERAGE_PROVIDER !== "mock") {
     throw new Error("Explicit mock provider selection is required");
