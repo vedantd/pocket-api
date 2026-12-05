@@ -17,6 +17,21 @@ import type { Patient, Policy } from "../lib/patients";
 import { LinkedCheck } from "./linked-check";
 import "./workspace.css";
 import "./patient.css";
+import "./operations.css";
+
+const services = {
+  PT: "Physical therapy",
+  OT: "Occupational therapy",
+  ST: "Speech therapy",
+};
+
+function AppointmentState({ status }: { status: Appointment["status"] }) {
+  return (
+    <span className="operations-pill" data-state={status}>
+      {status === "scheduled" ? "Scheduled" : "Cancelled"}
+    </span>
+  );
+}
 
 function AppointmentActions({
   clinic,
@@ -89,6 +104,7 @@ function AppointmentActions({
         <>
           <p>Cancel this appointment? Its history will be preserved.</p>
           <button
+            className="operations-danger"
             type="button"
             disabled={busy}
             onClick={() =>
@@ -147,12 +163,18 @@ function AppointmentActions({
         </form>
       ) : (
         <>
-          <button type="button" onClick={() => setMode("reschedule")}>
-            Reschedule
-          </button>
-          <button type="button" onClick={() => setMode("cancel")}>
-            Cancel appointment
-          </button>
+          <div className="operations-actions">
+            <button type="button" onClick={() => setMode("reschedule")}>
+              Reschedule
+            </button>
+            <button
+              className="operations-danger"
+              type="button"
+              onClick={() => setMode("cancel")}
+            >
+              Cancel appointment
+            </button>
+          </div>
         </>
       )}
       {mode && (
@@ -202,22 +224,46 @@ function AppointmentDetail({
       className="worklist-card patient-panel"
       aria-label="Appointment detail"
     >
-      <button type="button" onClick={onClose}>
-        Close appointment
-      </button>
-      <h3>{appointmentLabel(appointment)}</h3>
-      <p>
-        {appointment.timeZone} · {appointment.serviceType}
-      </p>
-      <p>Status: {appointment.status}</p>
-      <p>Revision: {appointment.revision}</p>
+      <div className="operations-heading">
+        <h3>Appointment details</h3>
+        <button type="button" onClick={onClose}>
+          Close appointment
+        </button>
+      </div>
+      <div className="operations-summary">
+        <div className="operations-heading">
+          <h3>{appointmentLabel(appointment)}</h3>
+          <AppointmentState status={appointment.status} />
+        </div>
+        <dl className="operations-facts">
+          <div>
+            <dt>Clinic time zone</dt>
+            <dd>{appointment.timeZone}</dd>
+          </div>
+          <div>
+            <dt>Service</dt>
+            <dd>{services[appointment.serviceType]}</dd>
+          </div>
+          <div>
+            <dt>Service date</dt>
+            <dd>{appointment.serviceDate}</dd>
+          </div>
+          <div>
+            <dt>Revision</dt>
+            <dd>{appointment.revision}</dd>
+          </div>
+        </dl>
+      </div>
       {failed ? (
         <p role="alert">Patient context unavailable. Refresh to retry.</p>
       ) : context ? (
         <>
-          <p>
-            Patient: {context.patient.firstName} {context.patient.lastName}
-          </p>
+          <div className="operations-section">
+            <p className="small">Patient</p>
+            <h3>
+              {context.patient.firstName} {context.patient.lastName}
+            </h3>
+          </div>
           <AppointmentActions
             clinic={clinic}
             appointment={appointment}
@@ -282,6 +328,10 @@ function AppointmentResults({
         />
       )}
       <section className="worklist-card" aria-label="Appointment list">
+        <div className="worklist-title">
+          <h3>Scheduled visits</h3>
+          <span>{page.appointments.length} on this page</span>
+        </div>
         {page.appointments.length === 0 ? (
           <p className="workspace-message">
             No appointments. Schedule one from a patient record.
@@ -299,18 +349,24 @@ function AppointmentResults({
               </thead>
               <tbody>
                 {page.appointments.map((appointment) => (
-                  <tr key={appointment.id}>
+                  <tr
+                    key={appointment.id}
+                    data-selected={selected?.id === appointment.id}
+                  >
                     <td>
                       <button
                         type="button"
+                        aria-expanded={selected?.id === appointment.id}
                         onClick={() => setSelected(appointment)}
                       >
                         {appointmentLabel(appointment)}
                       </button>
                     </td>
                     <td>{appointment.timeZone}</td>
-                    <td>{appointment.serviceType}</td>
-                    <td>{appointment.status}</td>
+                    <td>{services[appointment.serviceType]}</td>
+                    <td>
+                      <AppointmentState status={appointment.status} />
+                    </td>
                   </tr>
                 ))}
               </tbody>
