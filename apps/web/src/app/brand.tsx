@@ -19,7 +19,7 @@ export function Brand() {
           <path d="m8 12 3 3 5-6" />
         </svg>
       </span>
-      ClearCheck
+      <span className="brand-name">ClearCheck</span>
     </div>
   );
 }
