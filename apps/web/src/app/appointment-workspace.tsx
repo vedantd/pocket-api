@@ -108,7 +108,9 @@ function AppointmentActions({
 
   if (appointment.status === "needs_review") {
     if (clinic.role !== "owner") {
-      return <p className="small">Ask the clinic owner to resolve this hold.</p>;
+      return (
+        <p className="small">Ask the clinic owner to resolve this hold.</p>
+      );
     }
     return (
       <div className="stack">
@@ -116,8 +118,8 @@ function AppointmentActions({
         {mode === "cancel" ? (
           <>
             <p>
-              Retire this local appointment only? This preserves its history
-              and does not cancel the appointment in Healthie.
+              Retire this local appointment only? This preserves its history and
+              does not cancel the appointment in Healthie.
             </p>
             <button
               className="operations-danger"

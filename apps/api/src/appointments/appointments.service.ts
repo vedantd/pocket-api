@@ -211,7 +211,10 @@ export class AppointmentsService {
         );
         const current = locked.rows[0];
         if (!current) throw new NotFoundException();
-        if (current.status !== "needs_review" || current.revision !== revision) {
+        if (
+          current.status !== "needs_review" ||
+          current.revision !== revision
+        ) {
           throw new ConflictException("Appointment review context changed");
         }
         const result = await client.query<AppointmentRow>(
