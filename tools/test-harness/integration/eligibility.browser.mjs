@@ -61,102 +61,145 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
   ) {
     throw new Error("Browser harness requires disposable CI");
   }
-  await withApi(async (api) => {
-    await withWeb(async () => {
-      const browser = await chromium.launch({ headless: true });
-      try {
-        const owner = await isolatedContext(browser);
-        const outsider = await isolatedContext(browser);
-        const page = await owner.newPage();
-        const otherPage = await outsider.newPage();
-        let pageErrors = 0;
-        page.on("pageerror", () => { pageErrors++; });
-        otherPage.on("pageerror", () => { pageErrors++; });
-        await register(page, api.mailbox);
-        await page.getByLabel("Clinic name").fill("Synthetic browser clinic");
-        await page.getByLabel("Synthetic NPI").fill("1234567893");
-        await page.getByRole("button", { name: "Create clinic" }).click();
-        await page.getByRole("button", { name: "Open workspace" }).click();
-        await page.getByRole("heading", { name: "Verifications", exact: true }).waitFor();
-        const clinics = await (await request(owner, "/v1/organizations")).json();
-        assert.equal(clinics.length, 1);
-        const base = "/v1/organizations/" + clinics[0].id;
-        const client = { request: (path, options) => request(owner, path, options) };
-        const checks = [];
-        for (const member of ["TEST-ACTIVE", "TEST-UNCERTAIN"]) {
-          const { patient, policy } = await createPatientPolicy(client, base, member);
-          const submitted = await request(owner, base + "/verifications", {
-            method: "POST",
-            expected: 202,
-            headers: { "Idempotency-Key": randomUUID() },
-            body: {
-              kind: "BENEFITS",
-              priority: "NORMAL",
-              patientId: patient.id,
-              policyId: policy.id,
-              serviceDate: "2026-12-05",
-              serviceType: "PT",
-            },
+  await withApi(
+    async (api) => {
+      await withWeb(async () => {
+        const browser = await chromium.launch({ headless: true });
+        try {
+          const owner = await isolatedContext(browser);
+          const outsider = await isolatedContext(browser);
+          const page = await owner.newPage();
+          const otherPage = await outsider.newPage();
+          let pageErrors = 0;
+          page.on("pageerror", () => {
+            pageErrors++;
           });
-          checks.push((await submitted.json()).id);
-        }
-        await withWorkers(api.database, 1, async (assertAlive) => {
-          const deadline = performance.now() + 45000;
-          while (performance.now() < deadline) {
-            assertAlive();
-            const details = await Promise.all(checks.map(async (id) =>
-              (await request(owner, base + "/verifications/" + id)).json(),
-            ));
-            if (
-              details[0].executionState === "COMPLETED" &&
-              details[1].executionState === "NEEDS_REVIEW"
-            ) return;
-            await delay(500);
+          otherPage.on("pageerror", () => {
+            pageErrors++;
+          });
+          await register(page, api.mailbox);
+          await page.getByLabel("Clinic name").fill("Synthetic browser clinic");
+          await page.getByLabel("Synthetic NPI").fill("1234567893");
+          await page.getByRole("button", { name: "Create clinic" }).click();
+          await page.getByRole("button", { name: "Open workspace" }).click();
+          await page
+            .getByRole("heading", { name: "Verifications", exact: true })
+            .waitFor();
+          const clinics = await (
+            await request(owner, "/v1/organizations")
+          ).json();
+          assert.equal(clinics.length, 1);
+          const base = "/v1/organizations/" + clinics[0].id;
+          const client = {
+            request: (path, options) => request(owner, path, options),
+          };
+          const checks = [];
+          for (const member of ["TEST-ACTIVE", "TEST-UNCERTAIN"]) {
+            const { patient, policy } = await createPatientPolicy(
+              client,
+              base,
+              member,
+            );
+            const submitted = await request(owner, base + "/verifications", {
+              method: "POST",
+              expected: 202,
+              headers: { "Idempotency-Key": randomUUID() },
+              body: {
+                kind: "BENEFITS",
+                priority: "NORMAL",
+                patientId: patient.id,
+                policyId: policy.id,
+                serviceDate: "2026-12-05",
+                serviceType: "PT",
+              },
+            });
+            checks.push((await submitted.json()).id);
           }
-          throw new Error("Browser fixture results did not settle");
-        });
-        await page.getByRole("button", { name: "Refresh", exact: true }).click();
-        const active = page.getByRole("button", { name: /Benefits check.*Active coverage/ });
-        const uncertain = page.getByRole("button", { name: /Benefits check.*Needs review/ });
-        await active.click();
-        const detail = page.getByRole("region", { name: "Verification detail" });
-        await detail.getByText("COPAY", { exact: true }).waitFor();
-        await detail.getByRole("button", { name: "Close result" }).click();
-        await uncertain.click();
-        await detail.getByText("No normalized coverage evidence available.").waitFor();
-        await detail.getByText("Benefits unavailable.").waitFor();
-        assert.equal(await detail.getByText("Active coverage", { exact: true }).count(), 0);
-        await detail.getByRole("button", { name: "Close result" }).click();
+          await withWorkers(api.database, 1, async (assertAlive) => {
+            const deadline = performance.now() + 45000;
+            while (performance.now() < deadline) {
+              assertAlive();
+              const details = await Promise.all(
+                checks.map(async (id) =>
+                  (await request(owner, base + "/verifications/" + id)).json(),
+                ),
+              );
+              if (
+                details[0].executionState === "COMPLETED" &&
+                details[1].executionState === "NEEDS_REVIEW"
+              )
+                return;
+              await delay(500);
+            }
+            throw new Error("Browser fixture results did not settle");
+          });
+          await page
+            .getByRole("button", { name: "Refresh", exact: true })
+            .click();
+          const active = page.getByRole("button", {
+            name: /Benefits check.*Active coverage/,
+          });
+          const uncertain = page.getByRole("button", {
+            name: /Benefits check.*Needs review/,
+          });
+          await active.click();
+          const detail = page.getByRole("region", {
+            name: "Verification detail",
+          });
+          await detail.getByText("COPAY", { exact: true }).waitFor();
+          await detail.getByRole("button", { name: "Close result" }).click();
+          await uncertain.click();
+          await detail
+            .getByText("No normalized coverage evidence available.")
+            .waitFor();
+          await detail.getByText("Benefits unavailable.").waitFor();
+          assert.equal(
+            await detail.getByText("Active coverage", { exact: true }).count(),
+            0,
+          );
+          await detail.getByRole("button", { name: "Close result" }).click();
 
-        for (const [nav, heading] of [
-          ["Patients", "Patient directory"],
-          ["Appointments", "Scheduled visits"],
-          ["Team", "Clinic members"],
-          ["Audit history", "Activity log"],
-        ]) {
-          await page.getByRole("button", { name: nav, exact: true }).click();
-          await page.getByRole("heading", { name: heading, exact: true }).waitFor();
+          for (const [nav, heading] of [
+            ["Patients", "Patient directory"],
+            ["Appointments", "Scheduled visits"],
+            ["Team", "Clinic members"],
+            ["Audit history", "Activity log"],
+          ]) {
+            await page.getByRole("button", { name: nav, exact: true }).click();
+            await page
+              .getByRole("heading", { name: heading, exact: true })
+              .waitFor();
+          }
+          await page.setViewportSize({ width: 390, height: 844 });
+          await page
+            .getByRole("button", { name: "Verifications", exact: true })
+            .click();
+          await page
+            .getByRole("heading", { name: "Verification worklist" })
+            .waitFor();
+          const fits = await page.evaluate(() =>
+            document.documentElement.scrollWidth <= window.innerWidth + 1,
+          );
+          assert.ok(fits, "Mobile workspace must not overflow the viewport");
+
+          await register(otherPage, api.mailbox);
+          const otherClinics = await (
+            await request(outsider, "/v1/organizations")
+          ).json();
+          assert.equal(otherClinics.length, 0);
+          await request(outsider, base + "/verifications/" + checks[0], {
+            expected: 403,
+          });
+          await request(outsider, base + "/audit", { expected: 403 });
+          await page.getByRole("button", { name: "Sign out" }).click();
+          await page.getByRole("heading", { name: "Sign in" }).waitFor();
+          await request(owner, "/v1/auth/me", { expected: 401 });
+          assert.equal(pageErrors, 0, "Browser must not emit uncaught errors");
+        } finally {
+          await browser.close();
         }
-        await page.setViewportSize({ width: 390, height: 844 });
-        await page.getByRole("button", { name: "Verifications", exact: true }).click();
-        await page.getByRole("heading", { name: "Verification worklist" }).waitFor();
-        const fits = await page.evaluate(() =>
-          document.documentElement.scrollWidth <= window.innerWidth + 1,
-        );
-        assert.ok(fits, "Mobile workspace must not overflow the viewport");
-
-        await register(otherPage, api.mailbox);
-        const otherClinics = await (await request(outsider, "/v1/organizations")).json();
-        assert.equal(otherClinics.length, 0);
-        await request(outsider, base + "/verifications/" + checks[0], { expected: 403 });
-        await request(outsider, base + "/audit", { expected: 403 });
-        await page.getByRole("button", { name: "Sign out" }).click();
-        await page.getByRole("heading", { name: "Sign in" }).waitFor();
-        await request(owner, "/v1/auth/me", { expected: 401 });
-        assert.equal(pageErrors, 0, "Browser must not emit uncaught errors");
-      } finally {
-        await browser.close();
-      }
-    });
-  }, { appOrigin: webOrigin, port: 3001 });
+      });
+    },
+    { appOrigin: webOrigin, port: 3001 },
+  );
 });
