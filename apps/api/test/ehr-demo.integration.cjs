@@ -112,6 +112,9 @@ test("synthetic EHR sync is authorized, idempotent and clinic scoped", async (t)
   assert.equal(first.appointmentId, replay.appointmentId);
   assert.equal(first.patientId, replay.patientId);
   assert.equal(first.policyId, replay.policyId);
+  assert.equal(first.verification.id, replay.verification.id);
+  assert.equal(first.verification.executionState, "QUEUED");
+  assert.equal(first.verification.coverageState, "UNKNOWN");
   assert.equal(
     [first, replay].filter((item) => item.createdAppointment).length,
     1,
@@ -121,6 +124,35 @@ test("synthetic EHR sync is authorized, idempotent and clinic scoped", async (t)
   const foreign = await other.json();
   assert.notEqual(first.patientId, foreign.patientId);
   assert.notEqual(first.appointmentId, foreign.appointmentId);
+  assert.notEqual(first.verification.id, foreign.verification.id);
+
+  // A different authorized actor replays the same automatic submission.
+  await admin.query(
+    "UPDATE app.organization_memberships SET role = 'staff' WHERE organization_id = $1 AND user_id = $2",
+    [a, viewer.id],
+  );
+  const staffReplay = await request("POST", sync(a), viewer.cookie, body);
+  assert.equal(staffReplay.status, 200);
+  assert.equal(
+    (await staffReplay.json()).verification.id,
+    first.verification.id,
+  );
+  const checks = await request(
+    "GET",
+    "/organizations/" + a + "/verifications",
+    owner.cookie,
+  );
+  assert.equal(checks.status, 200);
+  const worklist = await checks.json();
+  assert.equal(worklist.verifications.length, 1);
+  assert.equal(worklist.verifications[0].id, first.verification.id);
+  assert.equal(worklist.verifications[0].appointmentId, first.appointmentId);
+  const audit = await admin.query(
+    "SELECT actor_id FROM app.audit_events WHERE organization_id = $1 AND action = 'VERIFICATION_QUEUED'",
+    [a],
+  );
+  assert.equal(audit.rowCount, 1);
+  assert.equal(audit.rows[0].actor_id, owner.id);
 
   const visits = "/organizations/" + a + "/appointments";
   const listing = await request("GET", visits, viewer.cookie);

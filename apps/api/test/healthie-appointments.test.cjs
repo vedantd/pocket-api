@@ -21,7 +21,10 @@ const appointment = {
   user_id: 200,
   date: "2026-12-08T15:00:00Z",
   updated_at: "2026-12-01T14:00:00Z",
+  deleted_at: null,
   pm_status: "Cancelled",
+  confirmed: true,
+  client_confirmed: true,
 };
 const json = (data) =>
   new Response(JSON.stringify({ data }), {
@@ -56,6 +59,8 @@ test("Healthie page preserves source status and pagination", async () => {
         scheduledAt: appointment.date,
         sourceUpdatedAt: appointment.updated_at,
         sourceStatus: "Cancelled",
+        providerConfirmed: true,
+        clientConfirmed: true,
       },
     ],
     nextCursor: "next",
@@ -82,6 +87,7 @@ test("Healthie appointment request is scoped and read-only", async () => {
       });
       assert.match(body.query, /with_all_statuses: true/);
       assert.match(body.query, /include_suborganizations: false/);
+      assert.match(body.query, /\bdeleted_at\b/);
       return json({
         currentUser: user,
         appointments: {
@@ -152,6 +158,33 @@ test("Healthie rejects duplicates, out-of-window dates and cursor loops", async 
       config,
       { ...input, end: "2027-01-20T00:00:00Z" },
       async () => assert.fail("No network expected"),
+    ),
+    { kind: "REVIEW", reason: "INVALID_INPUT" },
+  );
+});
+
+test("appointment reader rejects deleted records and impossible calendar dates", async () => {
+  for (const node of [
+    { ...appointment, deleted_at: "2026-12-01T12:00:00Z" },
+    { ...appointment, deleted_at: undefined },
+    { ...appointment, date: "2026-11-31T15:00:00Z" },
+    { ...appointment, updated_at: "2026-11-31T15:00:00Z" },
+    { ...appointment, date: "2026-12-08T24:00:00Z" },
+  ]) {
+    assert.deepEqual(
+      await readHealthieAppointmentPage(
+        config,
+        input,
+        transport([node], { has_next_page: false }),
+      ),
+      { kind: "REVIEW", reason: "INVALID_RESPONSE" },
+    );
+  }
+  assert.deepEqual(
+    await readHealthieAppointmentPage(
+      config,
+      { ...input, start: "2026-11-31T00:00:00Z" },
+      async () => assert.fail("Invalid date must not reach the provider"),
     ),
     { kind: "REVIEW", reason: "INVALID_INPUT" },
   );

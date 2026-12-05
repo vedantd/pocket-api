@@ -44,8 +44,14 @@ export function PatientChecks({
     return () => controller.abort();
   }, [clinic.id, patient.id, revision]);
 
-  const policies = loaded?.revision === revision ? loaded.policies : null;
+  const policies =
+    loaded?.revision === revision
+      ? loaded.policies.filter((policy) => !policy.sourceReviewRequired)
+      : null;
   if (clinic.role === "viewer") return null;
+  if (patient.sourceReviewRequired) {
+    return <p role="alert">Patient source needs review before new checks.</p>;
+  }
   return (
     <section className="stack record-section" aria-label="Patient eligibility">
       <div>
@@ -64,6 +70,9 @@ export function PatientChecks({
         <p role="alert">
           Enabled policies unavailable. Use Refresh policies to try again.
         </p>
+      ) : policies?.length === 0 &&
+        loaded?.policies.some((p) => p.sourceReviewRequired) ? (
+        <p role="alert">Insurance source needs review before new checks.</p>
       ) : policies ? (
         <div className="clinical-actions">
           {!accepted && (

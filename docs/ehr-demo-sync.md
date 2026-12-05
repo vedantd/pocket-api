@@ -16,5 +16,14 @@ remain after an import failure. Clinical records, links and creation audit
 events are committed together.
 
 This is a deterministic demo, not yet a live EHR synchronization endpoint.
-It does not submit an eligibility check. The external sandbox adapter is
-separate and requires independently verified synthetic fixture IDs.
+After import, the sync triggers one mock coverage check using the existing
+verification submission transaction and its durable queue. A separate
+internal UUID namespace reserves one key per imported appointment across
+authorized actors; the first requester remains the audited actor. The
+clinical import commits before queue submission, so replay recovers from
+an interrupted submission without recreating records or checks. A changed
+appointment/patient revision, non-mock policy or missing synthetic link
+blocks a new automatic check. A queued result is not a coverage decision.
+This is immediate sync-triggered automation, not a periodic scheduler.
+The external sandbox adapter is separate and requires independently
+verified synthetic fixture IDs.

@@ -157,3 +157,77 @@ test("does not infer coverage when payer, identity, dates or status are uncertai
     kind: "UNCERTAIN",
   });
 });
+
+test("accepts explicit active coverage with a bounded documented date period", () => {
+  for (const scope of ["plan", "eligibility", "policy", "benefit"]) {
+    const raw = fixture();
+    const range = { start: "2026-01-01", end: "2026-12-31" };
+    raw.subscriber.dates = {};
+    if (scope === "benefit") {
+      raw.plans[0].benefits.statuses[0].dates = { benefit: range };
+    } else {
+      raw.subscriber.dates[scope] = range;
+    }
+    assert.deepEqual(normalizeStediCoverage(raw, snapshot), {
+      kind: "EVIDENCE",
+      evidence: {
+        coverage: "ACTIVE",
+        provider: "STEDI",
+        providerReference: raw.id,
+        effectiveDate: range.start,
+        terminationDate: range.end,
+      },
+    });
+  }
+});
+
+test("missing echo still fails closed for incomplete or conflicting evidence", () => {
+  for (const change of [
+    (r) => {
+      r.subscriber.dates = {};
+    },
+    (r) => {
+      r.subscriber.dates.plan = { start: "2026-01-01" };
+    },
+    (r) => {
+      r.subscriber.dates.plan = { end: "2026-12-31" };
+    },
+    (r) => {
+      r.subscriber.dates.plan = { start: "2026-01-01" };
+      r.subscriber.dates.policy = { end: "2026-12-31" };
+    },
+    (r) => {
+      r.subscriber.dates.plan.end = "2026-11-30";
+    },
+    (r) => {
+      r.subscriber.dates.eligibility = { start: "2026-12-05" };
+    },
+    (r) => {
+      r.plans[0].benefits.statuses[0].dates = {
+        benefit: { end: "2026-11-30" },
+      };
+    },
+    (r) => {
+      r.subscriber.dates.service = null;
+    },
+    (r) => {
+      r.subscriber.dates.service = { start: "2026-12-03" };
+    },
+    (r) => {
+      r.plans[0].benefits.statuses[0].status = "INACTIVE";
+    },
+    (r) => {
+      r.subscriber.memberId = "DIFFERENT";
+    },
+    (r) => {
+      r.errors = [{ code: "42" }];
+    },
+  ]) {
+    const raw = fixture();
+    delete raw.subscriber.dates.service;
+    change(raw);
+    assert.deepEqual(normalizeStediCoverage(raw, snapshot), {
+      kind: "UNCERTAIN",
+    });
+  }
+});

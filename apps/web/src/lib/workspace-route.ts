@@ -6,7 +6,8 @@ export type WorkspaceView =
   | "patients"
   | "appointments"
   | "team"
-  | "audit";
+  | "audit"
+  | "integrations";
 
 export type WorkspaceRoute =
   | "auto"
@@ -22,6 +23,7 @@ const views: readonly WorkspaceView[] = [
   "appointments",
   "team",
   "audit",
+  "integrations",
 ];
 
 const uuid =
