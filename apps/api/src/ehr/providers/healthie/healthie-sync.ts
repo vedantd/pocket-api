@@ -10,6 +10,7 @@ import {
   type HealthieBatchReaders,
 } from "./healthie-read-check";
 import type { HealthieSandboxCredentialResolver } from "./healthie-register";
+import type { HealthieWriteFence } from "./healthie-operation-store";
 
 interface SyncInput {
   connectionId: string;
@@ -35,6 +36,7 @@ export async function syncHealthieSandbox(
   verifications: VerificationWriter,
   now: Date,
   readers?: HealthieBatchReaders,
+  fence?: HealthieWriteFence,
 ) {
   // Check both submission and clinical permissions before any remote I/O.
   await tenant.run(actorId, organizationId, "eligibility:submit", async () => {
@@ -94,6 +96,7 @@ export async function syncHealthieSandbox(
         now,
         verifications,
         allowHealthieStediSandbox(env),
+        fence,
       );
       if (result.kind === "IMPORTED") {
         imported++;
