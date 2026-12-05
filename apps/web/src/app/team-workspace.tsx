@@ -91,8 +91,8 @@ function InviteForm({
             Email
             <input name="email" type="email" maxLength={254} required />
           </label>
-          <label>
-            Role
+          <div className="ds-field">
+            <span>Role</span>
             <SelectField
               label="Role"
               name="role"
@@ -106,7 +106,7 @@ function InviteForm({
                   : []),
               ]}
             />
-          </label>
+          </div>
           <p className="small">
             Viewers read clinic records. Staff manage patients and requests.
             Administrators manage staff access.

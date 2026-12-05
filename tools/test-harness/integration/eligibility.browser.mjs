@@ -556,6 +556,36 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
           await booking
             .getByRole("button", { name: /Jordan Latest Sample/ })
             .click();
+          const service = booking.getByRole("combobox", {
+            name: "Appointment service",
+          });
+          await service.click();
+          await booking
+            .getByRole("option", { name: "Occupational therapy" })
+            .click();
+          assert.equal(
+            await booking.locator('input[name="serviceType"]').inputValue(),
+            "OT",
+          );
+          await service.click();
+          await booking
+            .getByRole("option", { name: "Physical therapy" })
+            .click();
+          const zone = booking.getByRole("combobox", {
+            name: "Clinic time zone",
+          });
+          await zone.click();
+          await booking
+            .getByRole("option", { name: "America/Chicago" })
+            .click();
+          assert.equal(
+            await booking.locator('input[name="timeZone"]').inputValue(),
+            "America/Chicago",
+          );
+          await zone.click();
+          await booking
+            .getByRole("option", { name: "America/New_York" })
+            .click();
           await booking
             .getByLabel("Appointment date and time (clinic local)")
             .fill("2026-12-05T09:30");
