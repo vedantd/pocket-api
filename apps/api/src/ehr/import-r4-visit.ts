@@ -12,7 +12,11 @@ export async function importR4Visit(
   input: Parameters<typeof normalizeR4Visit>[0],
   mapping: EhrMapping,
 ) {
-  return importNormalizedVisit(tenant, actorId, organizationId, connectionId, () =>
-    normalizeR4Visit(input, mapping),
+  return importNormalizedVisit(
+    tenant,
+    actorId,
+    organizationId,
+    connectionId,
+    () => normalizeR4Visit(input, mapping),
   );
 }
