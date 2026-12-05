@@ -54,11 +54,17 @@ export async function withWorkers(database, count, operation) {
       workers.map(async (state) => {
         if (!state.ended) {
           state.child.kill("SIGTERM");
-          await Promise.race([state.done, delay(5000, undefined, { ref: false })]);
+          await Promise.race([
+            state.done,
+            delay(5000, undefined, { ref: false }),
+          ]);
         }
         if (!state.ended) {
           state.child.kill("SIGKILL");
-          await Promise.race([state.done, delay(3000, undefined, { ref: false })]);
+          await Promise.race([
+            state.done,
+            delay(3000, undefined, { ref: false }),
+          ]);
         }
       }),
     );
