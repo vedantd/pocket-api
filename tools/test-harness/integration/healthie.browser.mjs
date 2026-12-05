@@ -1,0 +1,171 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { test } from "node:test";
+import { chromium } from "playwright";
+import { withApi } from "../src/environment/api.mjs";
+import { webOrigin, withWeb } from "../src/environment/web.mjs";
+
+async function register(page, mailbox) {
+  const email = randomUUID() + "@example.invalid";
+  const password = "Synthetic-" + randomUUID();
+  await page.goto(webOrigin);
+  await page.getByRole("button", { name: "Create an account" }).click();
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByRole("button", { name: "Send verification code" }).click();
+  await page.getByRole("heading", { name: "Verify your email" }).waitFor();
+  const token = mailbox.takeTestToken(email, "registration");
+  assert.ok(token);
+  await page.getByLabel("Registration code").fill(token);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Complete registration" }).click();
+  await page.getByRole("heading", { name: "Sign in" }).waitFor();
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.getByRole("heading", { name: "Choose a clinic" }).waitFor();
+}
+
+test("CC-BROWSER-004: integration interactions preserve confirmed and uncertain outcomes", async () => {
+  if (
+    process.env.CI !== "true" ||
+    process.env.CLEARCHECK_BROWSER !== "disposable-ci-only"
+  ) {
+    throw new Error("Browser harness requires disposable CI");
+  }
+  await withApi(
+    async (api) => {
+      await withWeb(async () => {
+        const browser = await chromium.launch({ headless: true });
+        try {
+          const context = await browser.newContext({ serviceWorkers: "block" });
+          context.setDefaultTimeout(10000);
+          await context.route("**/*", (route) =>
+            new URL(route.request().url()).origin === webOrigin
+              ? route.continue()
+              : route.abort(),
+          );
+          const page = await context.newPage();
+          let pageErrors = 0;
+          page.on("pageerror", () => {
+            pageErrors++;
+          });
+          await register(page, api.mailbox);
+          await page.getByLabel("Clinic name").fill("Synthetic integrations");
+          await page.getByLabel("Synthetic NPI").fill("1234567893");
+          await page.getByRole("button", { name: "Create clinic" }).click();
+          await page
+            .getByRole("heading", { name: "Verifications", exact: true })
+            .waitFor();
+          const clinics = await (
+            await context.request.get(webOrigin + "/v1/organizations")
+          ).json();
+          assert.equal(clinics.length, 1);
+          const clinicId = clinics[0].id;
+          const path = "/v1/organizations/" + clinicId + "/ehr/healthie";
+          await page.getByRole("button", { name: "Settings", exact: true }).click();
+          await page.getByRole("button", { name: "Integrations" }).click();
+          const section = page.getByRole("region", { name: "Integrations" });
+          await section.getByText("Not enabled", { exact: true }).waitFor();
+          assert.equal(
+            await section.getByRole("button", { name: "Connect Healthie" }).count(),
+            0,
+          );
+
+          // Provider API responses are simulated at the browser boundary.
+          // Authentication, workspace routing and default-off behavior above
+          // use the real disposable API. No external provider is contacted.
+          let registered = false;
+          let connections = 0;
+          let syncs = 0;
+          let release;
+          let started;
+          const gate = new Promise((resolve) => {
+            release = resolve;
+          });
+          const dispatched = new Promise((resolve) => {
+            started = resolve;
+          });
+          await page.route(webOrigin + path, (route) =>
+            route.fulfill({
+              json: { kind: registered ? "REGISTERED" : "AVAILABLE" },
+            }),
+          );
+          await page.route(webOrigin + path + "/connect", (route) => {
+            assert.equal(route.request().method(), "POST");
+            assert.deepEqual(route.request().postDataJSON(), {});
+            connections++;
+            registered = true;
+            return route.fulfill({ json: { kind: "CONNECTED" } });
+          });
+          await page.route(webOrigin + path + "/sync", async (route) => {
+            if (route.request().method() === "GET") {
+              return route.fulfill({ json: { kind: "READY" } });
+            }
+            assert.equal(route.request().method(), "POST");
+            assert.deepEqual(route.request().postDataJSON(), {});
+            syncs++;
+            if (syncs === 1) {
+              started();
+              await gate;
+              return route.fulfill({
+                json: {
+                  kind: "INTERRUPTED",
+                  total: 4,
+                  imported: 1,
+                  created: 1,
+                  review: 1,
+                },
+              });
+            }
+            return route.abort("failed");
+          });
+
+          const refresh = section.getByRole("button", { name: "Refresh status" });
+          await refresh.click();
+          await section.getByRole("button", { name: "Connect Healthie" }).click();
+          await section.getByText("Registered", { exact: true }).waitFor();
+          assert.equal(connections, 1);
+          const sync = section.getByRole("button", { name: "Sync appointments" });
+          await sync.click();
+          await dispatched;
+          try {
+            assert.equal(await refresh.isDisabled(), true);
+            assert.equal(
+              await section.getByRole("button", { name: "Synchronizing…" }).isDisabled(),
+              true,
+            );
+            assert.equal(
+              await section.getByRole("button", { name: "Refresh readiness" }).isDisabled(),
+              true,
+            );
+            assert.equal(syncs, 1);
+          } finally {
+            release();
+          }
+          await section.getByText("Synchronization interrupted").waitFor();
+          await section.getByText("Unconfirmed", { exact: true }).waitFor();
+          assert.equal(await sync.isDisabled(), true);
+          await refresh.click();
+          await section.getByText("Registered", { exact: true }).waitFor();
+          await section.getByText("Synchronization interrupted").waitFor();
+          await section.getByRole("button", { name: "Refresh readiness" }).click();
+          await sync.click();
+          await section.getByText(/Synchronization not confirmed/).waitFor();
+          assert.equal(await sync.isDisabled(), true);
+          assert.equal(syncs, 2);
+          assert.equal(
+            await section.getByText("Synchronization completed", { exact: true }).count(),
+            0,
+          );
+          await section.getByRole("button", { name: "View appointments" }).click();
+          await page.waitForURL((url) => url.searchParams.get("view") === "appointments");
+          assert.equal(new URL(page.url()).searchParams.get("clinic"), clinicId);
+          assert.equal(pageErrors, 0);
+        } finally {
+          await browser.close();
+        }
+      });
+    },
+    { appOrigin: webOrigin, port: 3001 },
+  );
+});

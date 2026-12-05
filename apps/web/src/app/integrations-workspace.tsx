@@ -36,6 +36,7 @@ export function IntegrationsWorkspace({
   const [status, setStatus] = useState<IntegrationStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [syncBusy, setSyncBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [reload, setReload] = useState(0);
   const pending = useRef<AbortController | null>(null);
@@ -103,7 +104,7 @@ export function IntegrationsWorkspace({
         </div>
         <button
           type="button"
-          disabled={loading || busy}
+          disabled={loading || busy || syncBusy}
           onClick={() => setReload((value) => value + 1)}
         >
           Refresh status
@@ -139,10 +140,12 @@ export function IntegrationsWorkspace({
             </button>
           </div>
         )}
-        {!loading && status === "REGISTERED" ? (
+        {status === "REGISTERED" ? (
           <HealthieSyncControls
             key={clinic.id}
             clinicId={clinic.id}
+            connectionRefreshing={loading}
+            onBusyChange={setSyncBusy}
             onAppointments={onAppointments}
             onChecks={onChecks}
           />

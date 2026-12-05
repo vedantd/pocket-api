@@ -6,10 +6,14 @@ import type { SyncReadiness, SyncResult } from "../lib/healthie-sync";
 
 export function HealthieSyncControls({
   clinicId,
+  connectionRefreshing,
+  onBusyChange,
   onAppointments,
   onChecks,
 }: {
   clinicId: string;
+  connectionRefreshing: boolean;
+  onBusyChange: (busy: boolean) => void;
   onAppointments: () => void;
   onChecks: () => void;
 }) {
@@ -46,10 +50,18 @@ export function HealthieSyncControls({
   }, [clinicId, generation]);
 
   async function synchronize() {
-    if (pending.current || loading || ready !== "READY") return;
+    if (
+      pending.current ||
+      loading ||
+      connectionRefreshing ||
+      ready !== "READY"
+    ) {
+      return;
+    }
     const controller = new AbortController();
     pending.current = controller;
     setBusy(true);
+    onBusyChange(true);
     setError("");
     setResult(null);
     try {
@@ -67,7 +79,10 @@ export function HealthieSyncControls({
       }
     } finally {
       pending.current = null;
-      if (!controller.signal.aborted) setBusy(false);
+      if (!controller.signal.aborted) {
+        setBusy(false);
+        onBusyChange(false);
+      }
     }
   }
 
@@ -99,14 +114,14 @@ export function HealthieSyncControls({
         <button
           type="button"
           className="integration-connect"
-          disabled={busy || loading || ready !== "READY"}
+          disabled={busy || loading || connectionRefreshing || ready !== "READY"}
           onClick={() => void synchronize()}
         >
           {busy ? "Synchronizing…" : "Sync appointments"}
         </button>
         <button
           type="button"
-          disabled={busy || loading}
+          disabled={busy || loading || connectionRefreshing}
           onClick={() => setGeneration((value) => value + 1)}
         >
           Refresh readiness
