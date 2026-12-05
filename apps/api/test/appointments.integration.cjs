@@ -131,10 +131,7 @@ test("restricted appointment HTTP endpoints preserve local dates and patient-pol
     (await request("GET", visits(b) + "/" + visit.id, owner.cookie)).status,
     404,
   );
-  for (const patch of [
-    { policyId: other.policyId },
-    foreign,
-  ]) {
+  for (const patch of [{ policyId: other.policyId }, foreign]) {
     assert.equal(
       (await request("POST", visits(a), owner.cookie, { ...input, ...patch }))
         .status,
@@ -179,7 +176,11 @@ test("restricted appointment HTTP endpoints preserve local dates and patient-pol
   assert.equal(first.appointments.length, 50);
   assert.ok(first.nextCursor);
   const second = await (
-    await request("GET", visits(a) + "?after=" + first.nextCursor, viewer.cookie)
+    await request(
+      "GET",
+      visits(a) + "?after=" + first.nextCursor,
+      viewer.cookie,
+    )
   ).json();
   assert.equal(second.appointments.length, 1);
   assert.equal(second.nextCursor, null);

@@ -22,7 +22,10 @@ import { CreateAppointmentDto, ListAppointmentsDto } from "./appointments.dto";
 import { AppointmentsService } from "./appointments.service";
 
 @ApiTags("appointments")
-@Controller({ path: "organizations/:organizationId/appointments", version: "1" })
+@Controller({
+  path: "organizations/:organizationId/appointments",
+  version: "1",
+})
 @UseGuards(SessionGuard, TenantAccessGuard)
 export class AppointmentsController {
   constructor(
