@@ -1,12 +1,11 @@
 import { statusLabel } from "../lib/verifications";
-import type { Check } from "../lib/verifications";
 
 // Use the same execution-first status mapping everywhere. An active coverage
 // value must never visually override an unfinished or failed execution.
 export function VerificationStatus({
   check,
 }: {
-  check: Pick<Check, "executionState" | "coverageState">;
+  check: Parameters<typeof statusLabel>[0];
 }) {
   return (
     <span
