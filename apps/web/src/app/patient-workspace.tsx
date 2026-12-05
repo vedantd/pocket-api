@@ -11,41 +11,66 @@ import {
   listPatients,
 } from "../lib/patients";
 import type { Patient, PatientInput, PatientPage } from "../lib/patients";
+import { FocusedDialog } from "./focused-dialog";
 import { PatientChecks } from "./patient-checks";
 import { PolicyWorkspace } from "./policy-workspace";
 import "./workspace.css";
 import "./patient.css";
 import "./directory.css";
 
+function formatDob(value: string) {
+  return new Intl.DateTimeFormat("en-US", {
+    dateStyle: "medium",
+    timeZone: "UTC",
+  }).format(new Date(value + "T00:00:00Z"));
+}
+
 function PatientForm({
   patient,
   onSave,
+  onCancel,
+  onReload,
 }: {
   patient?: Patient;
   onSave: (input: PatientInput) => Promise<void>;
+  onCancel: () => void;
+  onReload?: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [blocked, setBlocked] = useState(false);
   const pending = useRef(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending.current) return;
+    if (pending.current || blocked) return;
+    const data = new FormData(event.currentTarget);
+    const input = {
+      firstName: String(data.get("firstName") ?? "").trim(),
+      lastName: String(data.get("lastName") ?? "").trim(),
+      dateOfBirth: String(data.get("dateOfBirth") ?? ""),
+    };
+    if (!input.firstName || !input.lastName || !input.dateOfBirth) {
+      setError("Enter the patient's name and date of birth.");
+      return;
+    }
     pending.current = true;
     setBusy(true);
     setError("");
-    const data = new FormData(event.currentTarget);
     try {
-      await onSave({
-        firstName: String(data.get("firstName") ?? "").trim(),
-        lastName: String(data.get("lastName") ?? "").trim(),
-        dateOfBirth: String(data.get("dateOfBirth") ?? ""),
-      });
+      await onSave(input);
     } catch (failure) {
+      const conflict = failure instanceof ApiError && failure.status === 409;
+      const rejected =
+        failure instanceof ApiError &&
+        [400, 401, 403, 404, 429].includes(failure.status);
+      setBlocked(conflict || !rejected);
       setError(
-        failure instanceof ApiError && failure.status === 409
-          ? "This patient changed. Close the form and reopen the record."
-          : "Save not confirmed. Check the directory before retrying.",
+        conflict
+          ? "This record changed elsewhere. Reload the latest record before editing again."
+          : rejected
+            ? "The patient could not be saved. Check the information and your access."
+            : "Save not confirmed. Return to the directory and check whether the change was saved before trying again.",
       );
     } finally {
       pending.current = false;
@@ -54,61 +79,93 @@ function PatientForm({
   }
 
   return (
-    <form className="stack" onSubmit={submit}>
-      <h3>{patient ? "Correct patient" : "Add synthetic patient"}</h3>
-      <label>
-        First name
-        <input
-          name="firstName"
-          defaultValue={patient?.firstName}
-          maxLength={100}
-          required
-        />
-      </label>
-      <label>
-        Last name
-        <input
-          name="lastName"
-          defaultValue={patient?.lastName}
-          maxLength={100}
-          required
-        />
-      </label>
-      <label>
-        Date of birth
-        <input
-          name="dateOfBirth"
-          type="date"
-          defaultValue={patient?.dateOfBirth}
-          min="1900-01-01"
-          max={new Date().toISOString().slice(0, 10)}
-          required
-        />
-      </label>
-      {error && <p role="alert">{error}</p>}
-      <button type="submit" disabled={busy}>
-        {busy ? "Saving…" : "Save patient"}
-      </button>
-    </form>
+    <FocusedDialog
+      title={patient ? "Edit patient" : "Add patient"}
+      description="Use synthetic patient information only."
+      busy={busy}
+      onClose={onCancel}
+    >
+      <form className="stack" onSubmit={submit}>
+        <fieldset disabled={busy}>
+          <label>
+            First name
+            <input
+              name="firstName"
+              defaultValue={patient?.firstName}
+              maxLength={100}
+              required
+            />
+          </label>
+          <label>
+            Last name
+            <input
+              name="lastName"
+              defaultValue={patient?.lastName}
+              maxLength={100}
+              required
+            />
+          </label>
+          <label>
+            Date of birth
+            <input
+              name="dateOfBirth"
+              type="date"
+              defaultValue={patient?.dateOfBirth}
+              min="1900-01-01"
+              max={new Date().toISOString().slice(0, 10)}
+              required
+            />
+          </label>
+        </fieldset>
+        {error && <p role="alert">{error}</p>}
+        <footer className="focused-dialog-actions">
+          <button type="button" disabled={busy} onClick={onCancel}>
+            Cancel
+          </button>
+          {blocked && onReload ? (
+            <button type="button" onClick={onReload}>
+              Reload record
+            </button>
+          ) : (
+            <button type="submit" disabled={busy || blocked}>
+              {busy ? "Saving…" : "Save patient"}
+            </button>
+          )}
+        </footer>
+      </form>
+    </FocusedDialog>
   );
 }
 
 function PatientDetails({
   clinic,
   id,
+  initialTab,
   onSaved,
   onClose,
 }: {
   clinic: Clinic;
   id: string;
+  initialTab: "overview" | "insurance";
   onSaved: () => void;
   onClose: () => void;
 }) {
   const [patient, setPatient] = useState<Patient | null>(null);
   const [policyRevision, setPolicyRevision] = useState(0);
   const [failed, setFailed] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [tab, setTab] = useState<"overview" | "insurance" | "actions">(
+    initialTab,
+  );
+  const [notice, setNotice] = useState("");
+  const [reload, setReload] = useState(0);
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reload explicitly requests a fresh record after a conflict.
   useEffect(() => {
     const controller = new AbortController();
+    setPatient(null);
+    setFailed(false);
     void getPatient(clinic.id, id, controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) setPatient(result);
@@ -117,21 +174,29 @@ function PatientDetails({
         if (!controller.signal.aborted) setFailed(true);
       });
     return () => controller.abort();
-  }, [clinic.id, id]);
+  }, [clinic.id, id, reload]);
+
+  useEffect(() => {
+    heading.current?.focus();
+  }, []);
 
   return (
-    <section
-      className="worklist-card patient-panel patient-record"
-      aria-label="Patient detail"
-    >
-      <div className="directory-heading">
-        <h3>Patient record</h3>
+    <section className="patient-profile stack" aria-label="Patient detail">
+      <div className="profile-back">
         <button type="button" onClick={onClose}>
-          Close patient
+          ← Back to patients
         </button>
       </div>
+      <h2 tabIndex={-1} ref={heading}>
+        Patient record
+      </h2>
       {failed ? (
-        <p role="alert">Patient could not be loaded. Reopen to retry.</p>
+        <div role="alert" className="stack">
+          <p>Patient could not be loaded.</p>
+          <button type="button" onClick={() => setReload((value) => value + 1)}>
+            Retry
+          </button>
+        </div>
       ) : patient ? (
         <>
           <div className="patient-identity">
@@ -139,49 +204,108 @@ function PatientDetails({
               {patient.firstName.slice(0, 1)}
               {patient.lastName.slice(0, 1)}
             </span>
-            <div>
+            <div className="profile-name">
               <h3>
                 {patient.firstName} {patient.lastName}
               </h3>
-              <p className="small">Synthetic patient</p>
+              <p className="small">
+                Date of birth: {formatDob(patient.dateOfBirth)}
+              </p>
             </div>
-            <dl className="patient-facts">
-              <div>
-                <dt>Date of birth</dt>
-                <dd>{patient.dateOfBirth}</dd>
-              </div>
-              <div>
-                <dt>Record revision</dt>
-                <dd>{patient.revision}</dd>
-              </div>
-            </dl>
+            {clinic.role !== "viewer" && (
+              <button type="button" onClick={() => setEditing(true)}>
+                Edit patient
+              </button>
+            )}
           </div>
-          {clinic.role !== "viewer" && (
-            <div className="record-section">
-              <PatientForm
-                key={patient.revision}
-                patient={patient}
-                onSave={async (input) => {
-                  const updated = await correctPatient(clinic.id, id, {
-                    ...input,
-                    revision: patient.revision,
-                  });
-                  setPatient(updated);
-                  onSaved();
-                }}
-              />
-            </div>
+          {notice && <output className="profile-notice">{notice}</output>}
+          {editing && clinic.role !== "viewer" && (
+            <PatientForm
+              patient={patient}
+              onCancel={() => setEditing(false)}
+              onReload={() => {
+                setEditing(false);
+                setNotice("");
+                setReload((value) => value + 1);
+                onSaved();
+              }}
+              onSave={async (input) => {
+                const updated = await correctPatient(clinic.id, id, {
+                  ...input,
+                  revision: patient.revision,
+                });
+                setPatient(updated);
+                setEditing(false);
+                setNotice("Patient details updated.");
+                onSaved();
+              }}
+            />
           )}
-          <PolicyWorkspace
-            clinic={clinic}
-            patientId={patient.id}
-            onChanged={() => setPolicyRevision((value) => value + 1)}
-          />
-          <PatientChecks
-            clinic={clinic}
-            patient={patient}
-            revision={policyRevision}
-          />
+          <nav className="profile-tabs" aria-label="Patient sections">
+            {(
+              [
+                ["overview", "Overview"],
+                ["insurance", "Insurance"],
+                ["actions", "Visits and checks"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-current={tab === value ? "page" : undefined}
+                onClick={() => setTab(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
+          {tab === "overview" && (
+            <section className="worklist-card patient-panel">
+              <h3>Patient information</h3>
+              <dl className="profile-facts">
+                <div>
+                  <dt>First name</dt>
+                  <dd>{patient.firstName}</dd>
+                </div>
+                <div>
+                  <dt>Last name</dt>
+                  <dd>{patient.lastName}</dd>
+                </div>
+                <div>
+                  <dt>Date of birth</dt>
+                  <dd>{formatDob(patient.dateOfBirth)}</dd>
+                </div>
+              </dl>
+              <div className="directory-actions">
+                <button type="button" onClick={() => setTab("insurance")}>
+                  View insurance
+                </button>
+                {clinic.role !== "viewer" && (
+                  <button
+                    type="button"
+                    className="directory-primary"
+                    onClick={() => setTab("actions")}
+                  >
+                    Verify or schedule
+                  </button>
+                )}
+              </div>
+            </section>
+          )}
+          {tab === "insurance" && (
+            <PolicyWorkspace
+              clinic={clinic}
+              patientId={patient.id}
+              onChanged={() => setPolicyRevision((value) => value + 1)}
+            />
+          )}
+          {tab === "actions" && (
+            <PatientChecks
+              clinic={clinic}
+              patient={patient}
+              revision={policyRevision}
+            />
+          )}
         </>
       ) : (
         <output>Loading patient…</output>
@@ -240,7 +364,6 @@ function PatientList({
               <tr>
                 <th scope="col">Patient</th>
                 <th scope="col">Date of birth</th>
-                <th scope="col">Revision</th>
               </tr>
             </thead>
             <tbody>
@@ -250,7 +373,9 @@ function PatientList({
                     <button
                       className="patient-name"
                       type="button"
-                      aria-expanded={selected === patient.id}
+                      aria-label={
+                        "Open " + patient.firstName + " " + patient.lastName
+                      }
                       onClick={() => select(patient.id)}
                     >
                       <span className="patient-avatar" aria-hidden="true">
@@ -262,8 +387,7 @@ function PatientList({
                       </span>
                     </button>
                   </td>
-                  <td>{patient.dateOfBirth}</td>
-                  <td>{patient.revision}</td>
+                  <td>{formatDob(patient.dateOfBirth)}</td>
                 </tr>
               ))}
             </tbody>
@@ -295,11 +419,33 @@ export function PatientWorkspace({ clinic }: { clinic: Clinic }) {
   const [revision, setRevision] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [initialTab, setInitialTab] = useState<"overview" | "insurance">(
+    "overview",
+  );
+  const [notice, setNotice] = useState("");
   const cursor = cursors.at(-1) ?? null;
 
   function refresh() {
-    setCursors([null]);
     setRevision((value) => value + 1);
+  }
+
+  if (selected) {
+    return (
+      <div className="verification-workspace">
+        {notice && <output className="profile-notice">{notice}</output>}
+        <PatientDetails
+          key={clinic.id + ":" + selected}
+          clinic={clinic}
+          id={selected}
+          initialTab={initialTab}
+          onSaved={refresh}
+          onClose={() => {
+            setSelected(null);
+            setNotice("");
+          }}
+        />
+      </div>
+    );
   }
 
   return (
@@ -308,7 +454,7 @@ export function PatientWorkspace({ clinic }: { clinic: Clinic }) {
         <div>
           <p className="eyebrow">CLINICAL DIRECTORY</p>
           <h2>Patients</h2>
-          <p className="small">Manage synthetic patient records.</p>
+          <p className="small">Find patients and manage their insurance.</p>
         </div>
         <div className="directory-actions">
           <button type="button" onClick={refresh}>
@@ -318,12 +464,9 @@ export function PatientWorkspace({ clinic }: { clinic: Clinic }) {
             <button
               className="directory-primary"
               type="button"
-              onClick={() => {
-                setSelected(null);
-                setAdding((value) => !value);
-              }}
+              onClick={() => setAdding(true)}
             >
-              {adding ? "Close form" : "Add patient"}
+              Add patient
             </button>
           )}
         </div>
@@ -334,7 +477,7 @@ export function PatientWorkspace({ clinic }: { clinic: Clinic }) {
           event.preventDefault();
           const data = new FormData(event.currentTarget);
           setQuery(String(data.get("query") ?? "").trim());
-          setSelected(null);
+          setCursors([null]);
           refresh();
         }}
       >
@@ -342,6 +485,7 @@ export function PatientWorkspace({ clinic }: { clinic: Clinic }) {
           Patient name
           <input
             name="query"
+            defaultValue={query}
             placeholder="Search by patient name"
             minLength={2}
             maxLength={100}
@@ -349,28 +493,18 @@ export function PatientWorkspace({ clinic }: { clinic: Clinic }) {
         </label>
         <button type="submit">Search</button>
       </form>
-      {adding && (
-        <section
-          className="worklist-card patient-panel"
-          aria-label="New patient"
-        >
-          <PatientForm
-            onSave={async (input) => {
-              const patient = await createPatient(clinic.id, input);
-              setAdding(false);
-              setSelected(patient.id);
-              refresh();
-            }}
-          />
-        </section>
-      )}
-      {selected && (
-        <PatientDetails
-          key={clinic.id + ":" + selected}
-          clinic={clinic}
-          id={selected}
-          onSaved={refresh}
-          onClose={() => setSelected(null)}
+      {adding && clinic.role !== "viewer" && (
+        <PatientForm
+          onCancel={() => setAdding(false)}
+          onSave={async (input) => {
+            const patient = await createPatient(clinic.id, input);
+            setAdding(false);
+            setInitialTab("insurance");
+            setNotice("Patient saved. Add insurance to continue.");
+            setSelected(patient.id);
+            setCursors([null]);
+            refresh();
+          }}
         />
       )}
       <PatientList
@@ -387,6 +521,8 @@ export function PatientWorkspace({ clinic }: { clinic: Clinic }) {
         selected={selected}
         select={(id) => {
           setAdding(false);
+          setInitialTab("overview");
+          setNotice("");
           setSelected(id);
         }}
       />

@@ -192,6 +192,107 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
           await page.getByRole("heading", { name: "Activity log" }).waitFor();
           await page.getByRole("button", { name: "Collapse sidebar" }).click();
           await page.getByRole("button", { name: "Expand sidebar" }).click();
+          await page
+            .getByRole("button", { name: "Patients", exact: true })
+            .click();
+          await page
+            .getByRole("button", { name: "Add patient", exact: true })
+            .click();
+          const editor = page.getByRole("dialog", { name: "Add patient" });
+          await editor.getByLabel("First name").fill("Jordan");
+          await editor.getByLabel("Last name").fill("Sample");
+          await editor.getByLabel("Date of birth").fill("1980-01-01");
+          await page.screenshot({
+            path: resolve(screenshotDir, "patient-create.png"),
+          });
+          await editor.getByRole("button", { name: "Save patient" }).click();
+          await page
+            .getByText("Patient saved. Add insurance to continue.")
+            .waitFor();
+          await page
+            .getByRole("heading", { name: "Insurance policies" })
+            .waitFor();
+          assert.equal(await page.getByRole("dialog").count(), 0);
+          assert.equal(
+            await page.getByRole("button", { name: "Save patient" }).count(),
+            0,
+          );
+          await page
+            .getByRole("button", { name: "Overview", exact: true })
+            .click();
+          await page
+            .getByRole("heading", { name: "Patient information" })
+            .waitFor();
+          await page.screenshot({
+            path: resolve(screenshotDir, "patient-profile.png"),
+          });
+
+          await page.getByRole("button", { name: "Edit patient" }).click();
+          const edit = page.getByRole("dialog", { name: "Edit patient" });
+          await edit.getByLabel("First name").fill("Discarded");
+          await edit
+            .getByRole("button", { name: "Cancel", exact: true })
+            .click();
+          await page.getByRole("heading", { name: "Jordan Sample" }).waitFor();
+          assert.equal(await page.getByRole("dialog").count(), 0);
+
+          await page.getByRole("button", { name: "Edit patient" }).click();
+          await edit.getByLabel("First name").fill("Jordan Updated");
+          await edit.getByRole("button", { name: "Save patient" }).click();
+          await page.getByText("Patient details updated.").waitFor();
+          await page
+            .getByRole("heading", { name: "Jordan Updated Sample" })
+            .waitFor();
+          assert.equal(
+            await page.getByRole("button", { name: "Save patient" }).count(),
+            0,
+          );
+
+          await page.getByRole("button", { name: "Back to patients" }).click();
+          await page.getByLabel("Patient name").fill("Jordan");
+          await page
+            .getByRole("button", { name: "Search", exact: true })
+            .click();
+          await page
+            .getByRole("button", { name: "Open Jordan Updated Sample" })
+            .click();
+          await page.getByRole("button", { name: "Edit patient" }).click();
+          const patientPage = await (
+            await request(owner, base + "/patients")
+          ).json();
+          const record = patientPage.patients.find(
+            (item) => item.firstName === "Jordan Updated",
+          );
+          assert.ok(record);
+          await request(owner, base + "/patients/" + record.id + "/correct", {
+            method: "POST",
+            body: {
+              firstName: "Jordan Latest",
+              lastName: record.lastName,
+              dateOfBirth: record.dateOfBirth,
+              revision: record.revision,
+            },
+          });
+          await edit.getByLabel("First name").fill("Local edit");
+          await edit.getByRole("button", { name: "Save patient" }).click();
+          await edit.getByRole("alert").waitFor();
+          assert.equal(
+            await edit.getByLabel("First name").inputValue(),
+            "Local edit",
+          );
+          await edit.getByRole("button", { name: "Reload record" }).click();
+          await page
+            .getByRole("heading", { name: "Jordan Latest Sample" })
+            .waitFor();
+          await page.getByRole("button", { name: "Back to patients" }).click();
+          assert.equal(
+            await page.getByLabel("Patient name").inputValue(),
+            "Jordan",
+          );
+          await page
+            .getByRole("button", { name: "Open Jordan Latest Sample" })
+            .waitFor();
+
           await page.setViewportSize({ width: 390, height: 844 });
           await page
             .getByRole("button", { name: "All checks", exact: true })
