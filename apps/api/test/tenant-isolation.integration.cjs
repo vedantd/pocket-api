@@ -88,15 +88,16 @@ test("real API login cannot read, update or move another clinic's records", asyn
   await tenant.run(other, b, "clinic:write", (c) => insert(c, b, rowB));
   assert.equal((await db.query("SELECT * FROM app.tenant_probe")).rowCount, 0);
   await tenant.run(user, a, "clinic:write", async (c) => {
-    assert.deepEqual(
-      (await c.query("SELECT id FROM app.tenant_probe")).rows,
-      [{ id: rowA }],
-    );
+    assert.deepEqual((await c.query("SELECT id FROM app.tenant_probe")).rows, [
+      { id: rowA },
+    ]);
     assert.equal(
-      (await c.query("UPDATE app.tenant_probe SET id = $1 WHERE id = $2", [
-        randomUUID(),
-        rowB,
-      ])).rowCount,
+      (
+        await c.query("UPDATE app.tenant_probe SET id = $1 WHERE id = $2", [
+          randomUUID(),
+          rowB,
+        ])
+      ).rowCount,
       0,
     );
     assert.equal(
@@ -107,10 +108,10 @@ test("real API login cannot read, update or move another clinic's records", asyn
   });
   await assert.rejects(
     tenant.run(user, a, "clinic:write", (c) =>
-      c.query("UPDATE app.tenant_probe SET organization_id = $1 WHERE id = $2", [
-        b,
-        rowA,
-      ]),
+      c.query(
+        "UPDATE app.tenant_probe SET organization_id = $1 WHERE id = $2",
+        [b, rowA],
+      ),
     ),
     { code: "42501" },
   );
@@ -128,26 +129,38 @@ test("real API login cannot read, update or move another clinic's records", asyn
     ),
     { code: "23503" },
   );
-  await assert.rejects(tenant.run(user, b, "clinic:write", async () => {}), {
-    status: 403,
-  });
-  await assert.rejects(tenant.run(other, a, "clinic:read", async () => {}), {
-    status: 403,
-  });
+  await assert.rejects(
+    tenant.run(user, b, "clinic:write", async () => {}),
+    {
+      status: 403,
+    },
+  );
+  await assert.rejects(
+    tenant.run(other, a, "clinic:read", async () => {}),
+    {
+      status: 403,
+    },
+  );
   // Explicitly reuse one connection through both success and rollback paths.
   const c = await pool.connect();
   try {
     for (const end of ["COMMIT", "ROLLBACK"]) {
       await c.query("BEGIN");
       await establishTenant(c, user, a, "clinic:read");
-      assert.equal((await c.query("SELECT * FROM app.tenant_probe")).rowCount, 1);
+      assert.equal(
+        (await c.query("SELECT * FROM app.tenant_probe")).rowCount,
+        1,
+      );
       await c.query(end);
       assert.equal(
         (await c.query("SELECT app.current_organization_id() AS tenant"))
           .rows[0].tenant,
         null,
       );
-      assert.equal((await c.query("SELECT * FROM app.tenant_probe")).rowCount, 0);
+      assert.equal(
+        (await c.query("SELECT * FROM app.tenant_probe")).rowCount,
+        0,
+      );
     }
   } finally {
     c.release();
