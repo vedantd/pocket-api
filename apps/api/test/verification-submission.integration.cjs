@@ -604,4 +604,50 @@ test("restricted verification submissions are idempotent, isolated and atomic", 
     ).status,
     400,
   );
+
+  // Never release an export if its audit event cannot be committed.
+  await admin.query(
+    "REVOKE INSERT (organization_id,actor_id,action,resource_id) ON app.audit_events FROM clearcheck_api",
+  );
+  try {
+    const failedExport = await request("POST", exportPath, owner.cookie, {});
+    assert.equal(failedExport.status, 500);
+    assert.equal(
+      (failedExport.headers.get("content-type") ?? "").includes("text/csv"),
+      false,
+    );
+  } finally {
+    await admin.query(
+      "GRANT INSERT (organization_id,actor_id,action,resource_id) ON app.audit_events TO clearcheck_api",
+    );
+  }
+  const exportCount = await admin.query(
+    "SELECT count(*)::int AS count FROM app.audit_events WHERE organization_id = $1 AND action = 'VERIFICATION_EXPORTED'",
+    [a],
+  );
+  assert.equal(exportCount.rows[0].count, 2);
+
+  // Terminal fixtures avoid the in-flight uniqueness constraint. Use a
+  // single INSERT to exercise the boundary without 1000 HTTP mutations.
+  await admin.query(
+    `INSERT INTO app.verifications
+       (organization_id,patient_id,policy_id,location_id,requested_by,
+        kind,priority,patient_revision,service_date,execution_state,finished_at)
+     SELECT organization_id,patient_id,policy_id,location_id,requested_by,
+        'COVERAGE','NORMAL',patient_revision,service_date,'FAILED',clock_timestamp()
+     FROM app.verifications CROSS JOIN generate_series(1,1001)
+     WHERE organization_id = $1 AND id = $2`,
+    [a, coverageCheck.id],
+  );
+  const oversized = await request("POST", exportPath, owner.cookie, {});
+  assert.equal(oversized.status, 400);
+  assert.equal(
+    (oversized.headers.get("content-type") ?? "").includes("text/csv"),
+    false,
+  );
+  const afterOversized = await admin.query(
+    "SELECT count(*)::int AS count FROM app.audit_events WHERE organization_id = $1 AND action = 'VERIFICATION_EXPORTED'",
+    [a],
+  );
+  assert.equal(afterOversized.rows[0].count, 2);
 });
