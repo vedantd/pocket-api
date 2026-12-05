@@ -624,7 +624,7 @@ test("restricted workers claim distinct jobs and atomically audit ownership", as
       { code },
     );
   }
-  const rolledBack = await admin.query(
+  const benefitsRolledBack = await admin.query(
     `SELECT execution_state,
        (SELECT count(*)::int FROM app.verification_coverage_evidence e
          WHERE e.organization_id = v.organization_id AND e.verification_id = v.id) AS evidence,
@@ -636,7 +636,7 @@ test("restricted workers claim distinct jobs and atomically audit ownership", as
      FROM app.verifications v WHERE v.organization_id = $1 AND v.id = $2`,
     [fixture.org, fixture.id],
   );
-  assert.deepEqual(rolledBack.rows[0], {
+  assert.deepEqual(benefitsRolledBack.rows[0], {
     execution_state: "PROCESSING",
     evidence: 0,
     items: 0,
