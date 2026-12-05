@@ -13,6 +13,7 @@ import { PatientsModule } from "./patients/patients.module";
 import { VerificationsModule } from "./verifications/verifications.module";
 import { LocationsModule } from "./locations/locations.module";
 import { HealthModule } from "./health/health.module";
+import { EhrDemoModule } from "./ehr/ehr-demo.module";
 import type { Environment } from "./config/environment";
 
 @Module({})
@@ -34,6 +35,7 @@ export class AppModule {
         LocationsModule,
         VerificationsModule,
         AuditHistoryModule,
+        ...(config.nodeEnv !== "production" ? [EhrDemoModule] : []),
       ],
     };
   }
