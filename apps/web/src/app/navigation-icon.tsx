@@ -11,7 +11,8 @@ type IconName =
 // Decorative icons complement existing accessible button names.
 const paths: Record<IconName, string> = {
   checks: "M9 5H5v16h14V5h-4 M9 3h6v4H9z M8 14l3 3 5-6",
-  patients: "M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M20 21v-2a4 4 0 0 0-3-4",
+  patients:
+    "M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M20 21v-2a4 4 0 0 0-3-4",
   appointments: "M4 6h16v15H4z M8 3v6 M16 3v6 M4 11h16 M8 15h2 M14 15h2",
   audit: "M6 3h12v18H6z M9 8h6 M9 12h6 M9 16h4",
   team: "M15 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M17 9v6 M14 12h6",
