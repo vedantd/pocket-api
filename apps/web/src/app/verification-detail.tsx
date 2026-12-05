@@ -123,7 +123,25 @@ function Result({ clinic, id }: { clinic: Clinic; id: string }) {
         detail.executionState !== "PROCESSING" && (
           <LinkedCheck
             clinic={clinic}
-            appointmentId={detail.appointmentId}
+            target={{ appointmentId: detail.appointmentId }}
+            parentId={detail.id}
+            fixedKind={detail.kind}
+          />
+        )}
+      {!detail.appointmentId &&
+        detail.executionState !== "QUEUED" &&
+        detail.executionState !== "PROCESSING" &&
+        (detail.serviceType === "PT" ||
+          detail.serviceType === "OT" ||
+          detail.serviceType === "ST") && (
+          <LinkedCheck
+            clinic={clinic}
+            target={{
+              patientId: detail.patientId,
+              policyId: detail.policyId,
+              serviceDate: detail.serviceDate,
+              serviceType: detail.serviceType,
+            }}
             parentId={detail.id}
             fixedKind={detail.kind}
           />
