@@ -404,28 +404,38 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
           await row.waitFor();
           assert.equal(await page.getByRole("dialog").count(), 0);
           await row.getByRole("button").click();
-          const visit = page.getByRole("region", { name: "Appointment detail" });
+          const visit = page.getByRole("region", {
+            name: "Appointment detail",
+          });
           await visit.getByRole("button", { name: "Reschedule" }).click();
           await visit
             .getByLabel("Appointment date and time (clinic local)")
             .fill("2026-12-05T10:30");
-          await visit.getByRole("button", { name: "Save new schedule" }).click();
+          await visit
+            .getByRole("button", { name: "Save new schedule" })
+            .click();
           await page.getByText("Appointment rescheduled.").waitFor();
           await visit.getByRole("heading", { name: /10:30 AM/ }).waitFor();
           assert.equal(
-            await visit.getByRole("button", { name: "Save new schedule" }).count(),
+            await visit
+              .getByRole("button", { name: "Save new schedule" })
+              .count(),
             0,
           );
           await page.screenshot({
             path: resolve(screenshotDir, "appointment-detail.png"),
           });
-          await visit.getByRole("button", { name: "Cancel appointment" }).click();
+          await visit
+            .getByRole("button", { name: "Cancel appointment" })
+            .click();
           await visit
             .getByRole("button", { name: "Confirm cancellation" })
             .click();
           await page.getByText("Appointment cancelled.").waitFor();
           await visit.getByText("Cancelled", { exact: true }).waitFor();
-          await visit.getByRole("button", { name: "Close appointment" }).click();
+          await visit
+            .getByRole("button", { name: "Close appointment" })
+            .click();
           await page.getByLabel("Visit date").fill("2026-12-06");
           await page.getByText("No visits on this date.").waitFor();
 
