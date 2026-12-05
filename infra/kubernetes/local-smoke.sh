@@ -10,6 +10,11 @@ kubeconfig="$(mktemp)"
 export KUBECONFIG="$kubeconfig"
 pf=""
 cleanup() {
+  local status=$?
+  if [[ "$status" != 0 ]]; then
+    kubectl --context "$context" -n "$ns" get pods -o wide || true
+    kubectl --context "$context" -n "$ns" get events --sort-by=.lastTimestamp || true
+  fi
   if [[ -n "$pf" ]]; then kill "$pf" 2>/dev/null || true; wait "$pf" 2>/dev/null || true; fi
   kind delete cluster --name "$cluster" >/dev/null 2>&1 || true
   rm -f "$kubeconfig"
@@ -19,7 +24,13 @@ k() { kubectl --context "$context" -n "$ns" "$@"; }
 docker build -f apps/api/Dockerfile -t clearcheck-api:local .
 docker build -f apps/web/Dockerfile -t clearcheck-web:local .
 kind create cluster --name "$cluster" --kubeconfig "$kubeconfig" --wait 120s
-kind load docker-image --name "$cluster" clearcheck-api:local clearcheck-web:local
+# Pull dependency images on the runner, not inside nested containerd.
+postgres_image='postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a'
+docker pull "$postgres_image"
+docker tag "$postgres_image" clearcheck-postgres:local
+docker pull axllent/mailpit:v1.34.1
+docker tag axllent/mailpit:v1.34.1 clearcheck-mailpit:local
+kind load docker-image --name "$cluster" clearcheck-api:local clearcheck-web:local clearcheck-postgres:local clearcheck-mailpit:local
 k create namespace "$ns"
 owner="$(openssl rand -hex 24)"
 api="$(openssl rand -hex 24)"

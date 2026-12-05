@@ -28,7 +28,8 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: postgres
-          image: postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa7a28838aeea65dc37a
+          image: clearcheck-postgres:local
+          imagePullPolicy: Never
           env:
             - name: POSTGRES_DB
               value: clearcheck_demo
@@ -85,7 +86,8 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: mailpit
-          image: axllent/mailpit:v1.34.1
+          image: clearcheck-mailpit:local
+          imagePullPolicy: Never
           env:
             - name: MP_MAX_MESSAGES
               value: "100"
