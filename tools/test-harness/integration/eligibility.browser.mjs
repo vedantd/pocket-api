@@ -203,7 +203,9 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
           await invite
             .getByLabel("Email")
             .fill("staff-" + randomUUID() + "@example.invalid");
-          await invite.getByLabel("Role", { exact: true }).selectOption("staff");
+          await invite
+            .getByLabel("Role", { exact: true })
+            .selectOption("staff");
           await page.screenshot({
             path: resolve(screenshotDir, "team-invite.png"),
           });
