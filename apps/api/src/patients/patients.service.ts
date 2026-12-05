@@ -1,12 +1,13 @@
 import {
   BadRequestException,
+  ConflictException,
   Inject,
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
 import { recordAudit } from "../audit/record-audit";
 import { TenantDatabase } from "../database/tenant-database";
-import type { CreatePatientDto } from "./patients.dto";
+import type { CorrectPatientDto, CreatePatientDto } from "./patients.dto";
 
 interface PatientRow {
   id: string;
@@ -14,16 +15,18 @@ interface PatientRow {
   last_name: string;
   date_of_birth: string;
   created_at: Date;
+  revision: number;
 }
 
 const fields =
-  "id, first_name, last_name, to_char(date_of_birth, 'YYYY-MM-DD') AS date_of_birth, created_at";
+  "id, first_name, last_name, to_char(date_of_birth, 'YYYY-MM-DD') AS date_of_birth, created_at, revision";
 const patient = (row: PatientRow) => ({
   id: row.id,
   firstName: row.first_name,
   lastName: row.last_name,
   dateOfBirth: row.date_of_birth,
   createdAt: row.created_at.toISOString(),
+  revision: row.revision,
 });
 const pageSize = 50;
 
@@ -60,6 +63,59 @@ export class PatientsService {
           organizationId,
           actorId,
           action: "PATIENT_CREATED",
+          resourceId: row.id,
+        });
+        return patient(row);
+      },
+    );
+  }
+
+  async correct(
+    actorId: string,
+    organizationId: string,
+    patientId: string,
+    input: CorrectPatientDto,
+  ) {
+    if (
+      input.dateOfBirth < "1900-01-01" ||
+      input.dateOfBirth > new Date().toISOString().slice(0, 10)
+    ) {
+      throw new BadRequestException();
+    }
+    return this.tenant.run(
+      actorId,
+      organizationId,
+      "clinic:write",
+      async (c) => {
+        const locked = await c.query<PatientRow>(
+          `SELECT ${fields} FROM app.patients
+           WHERE organization_id = $1 AND id = $2 FOR NO KEY UPDATE`,
+          [organizationId, patientId],
+        );
+        const current = locked.rows[0];
+        if (!current) throw new NotFoundException();
+        if (current.revision !== input.revision) throw new ConflictException();
+        if (input.dateOfBirth > current.created_at.toISOString().slice(0, 10)) {
+          throw new BadRequestException();
+        }
+        const result = await c.query<PatientRow>(
+          `UPDATE app.patients SET first_name = $3, last_name = $4,
+           date_of_birth = $5::date, revision = revision + 1
+           WHERE organization_id = $1 AND id = $2 RETURNING ${fields}`,
+          [
+            organizationId,
+            patientId,
+            input.firstName,
+            input.lastName,
+            input.dateOfBirth,
+          ],
+        );
+        const row = result.rows[0];
+        if (!row) throw new Error("Patient correction returned no row");
+        await recordAudit(c, {
+          organizationId,
+          actorId,
+          action: "PATIENT_CORRECTED",
           resourceId: row.id,
         });
         return patient(row);

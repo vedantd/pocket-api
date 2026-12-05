@@ -80,7 +80,7 @@ test("patient table enforces real tenant policies and demographic constraints", 
   await assert.rejects(db.query("DELETE FROM app.patients"), {
     code: "42501",
   });
-  await assert.rejects(db.query("UPDATE app.patients SET first_name = 'x'"), {
+  await assert.rejects(db.query("UPDATE app.patients SET organization_id = organization_id"), {
     code: "42501",
   });
   await assert.rejects(
