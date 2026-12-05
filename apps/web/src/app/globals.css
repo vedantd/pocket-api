@@ -192,3 +192,109 @@ h2 {
   font-size: 14px;
   overflow-wrap: anywhere;
 }
+
+.clinic-shell {
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+  min-height: 100svh;
+}
+
+.clinic-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px 18px;
+  background: white;
+  border-right: 1px solid var(--line);
+}
+
+.clinic-sidebar .brand {
+  margin-bottom: 18px;
+  font-size: 21px;
+}
+
+.clinic-picker {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.clinic-picker select,
+.clinic-sidebar button {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+  background: white;
+  font: inherit;
+  font-size: 13px;
+}
+
+.clinic-sidebar button {
+  text-align: left;
+  cursor: pointer;
+}
+
+.clinic-sidebar button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.clinic-sidebar :is(button, select):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.clinic-role {
+  color: var(--muted);
+  font-size: 12px;
+  text-transform: capitalize;
+}
+
+.clinic-sidebar nav,
+.sidebar-footer {
+  display: grid;
+  gap: 8px;
+}
+
+.nav-current {
+  background: #e8f1ec;
+  border-radius: 8px;
+  padding: 10px 12px;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.sidebar-footer {
+  margin-top: auto;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.sidebar-footer p {
+  margin: 0;
+}
+
+.clinic-content {
+  min-width: 0;
+  padding: clamp(18px, 3vw, 40px);
+}
+
+@media (max-width: 760px) {
+  .clinic-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .clinic-sidebar {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .sidebar-footer {
+    margin-top: 0;
+  }
+}
