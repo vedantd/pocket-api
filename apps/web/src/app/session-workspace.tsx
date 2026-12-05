@@ -264,8 +264,8 @@ export function SessionWorkspace() {
             </button>
           )}
           <p className="small">
-            Local demo: use a synthetic email ending in .invalid and retrieve the
-            code from Mailpit at localhost:8025.
+            Local demo: use a synthetic email ending in .invalid and retrieve
+            the code from Mailpit at localhost:8025.
           </p>
         </div>
       </EntryFrame>
