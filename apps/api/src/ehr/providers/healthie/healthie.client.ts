@@ -409,7 +409,10 @@ function boundedText(value: unknown, max: number): value is string {
     typeof value === "string" &&
     value.length <= max &&
     value.trim().length > 0 &&
-    !/[\u0000-\u001f\u007f]/.test(value)
+    !Array.from(value).some((char) => {
+      const code = char.charCodeAt(0);
+      return code < 32 || code === 127;
+    })
   );
 }
 
