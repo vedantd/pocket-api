@@ -2,9 +2,9 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const { Database } = require("../../../../apps/api/dist/database/database.js");
-const { processNextCoverage } = require(
-  "../../../../apps/api/dist/worker/process-next-coverage.js",
-);
+const {
+  processNextCoverage,
+} = require("../../../../apps/api/dist/worker/process-next-coverage.js");
 
 // This subprocess is a harness fixture, not a production worker entrypoint.
 // It cannot invoke a real provider and only accepts the disposable DB URL.
@@ -29,11 +29,12 @@ async function main() {
         process.send("provider-entered");
         return new Promise((resolve) => {
           if (signal.aborted) resolve({ kind: "UNCERTAIN" });
-          else signal.addEventListener(
-            "abort",
-            () => resolve({ kind: "UNCERTAIN" }),
-            { once: true },
-          );
+          else
+            signal.addEventListener(
+              "abort",
+              () => resolve({ kind: "UNCERTAIN" }),
+              { once: true },
+            );
         });
       },
     });
@@ -43,6 +44,11 @@ async function main() {
 }
 
 main().then(
-  () => { process.disconnect?.(); },
-  () => { process.exitCode = 1; process.disconnect?.(); },
+  () => {
+    process.disconnect?.();
+  },
+  () => {
+    process.exitCode = 1;
+    process.disconnect?.();
+  },
 );
