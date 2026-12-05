@@ -42,10 +42,7 @@ test("trusted env files are parsed without shell execution", () => {
     assert.equal(parsed.STEDI_API_KEY, "file-stedi");
     assert.equal(parsed.HEALTHIE_API_KEY, "file-healthie");
     assert.equal(parsed.COVERAGE_PROVIDER, "mock");
-    assert.equal(
-      parsed.INJECT,
-      "$(touch /tmp/clearcheck-should-not-run)",
-    );
+    assert.equal(parsed.INJECT, "$(touch /tmp/clearcheck-should-not-run)");
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
