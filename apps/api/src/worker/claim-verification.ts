@@ -22,11 +22,14 @@ interface ClaimRow {
 
 // Autocommit releases the claim transaction before any provider I/O.
 // Snapshot is untrusted until runtime schema validation at the worker boundary.
-export async function claimVerification(
+async function claim(
   db: Database,
+  kind: "COVERAGE" | "BENEFITS",
 ): Promise<VerificationClaim | null> {
   const result = await db.query<ClaimRow>(
-    "SELECT * FROM app.claim_verification()",
+    kind === "COVERAGE"
+      ? "SELECT * FROM app.claim_verification()"
+      : "SELECT * FROM app.claim_benefits_verification()",
   );
   const row = result.rows[0];
   return row
@@ -40,4 +43,12 @@ export async function claimVerification(
         snapshot: row.snapshot,
       }
     : null;
+}
+
+export function claimVerification(db: Database) {
+  return claim(db, "COVERAGE");
+}
+
+export function claimBenefitsVerification(db: Database) {
+  return claim(db, "BENEFITS");
 }
