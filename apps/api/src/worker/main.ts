@@ -23,6 +23,12 @@ export function readWorkerEnvironment(env: NodeJS.ProcessEnv): string {
   const url = env.WORKER_DATABASE_URL;
   if (!url) throw new Error("WORKER_DATABASE_URL is required");
   validateDatabaseUrl(url, false);
+  if (
+    env.COVERAGE_PROVIDER === "stedi-sandbox" &&
+    !["localhost", "127.0.0.1", "[::1]"].includes(new URL(url).hostname)
+  ) {
+    throw new Error("Stedi sandbox requires a local worker database");
+  }
   return url;
 }
 
@@ -38,8 +44,7 @@ export function selectCoverageProvider(
     readSandboxKey(env),
     transport,
   );
-  return (snapshot) =>
-    snapshot.policy.payerId === "MOCK" ? mock : sandbox;
+  return (snapshot) => (snapshot.policy.payerId === "MOCK" ? mock : sandbox);
 }
 
 async function main(): Promise<void> {
