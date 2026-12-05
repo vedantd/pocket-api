@@ -17,8 +17,12 @@ rotation requires rebuilding it. Missing or invalid configuration and
 production mode return no credential. No secret values are logged.
 
 This is a single-tenant development bridge, not a multi-tenant secret store.
-It must be wired into the authorized registration and synchronization
-commands on the server; those callers must continue to verify tenant access.
+The internal registerLocalHealthieConnection entrypoint wires the resolver
+into the authorized registration command, without accepting an external
+organization ID or credential reference from the caller. The database
+integration test exercises this path, concurrent replay, cross-tenant
+rejection before transport and viewer denial using synthetic responses.
+The HTTP onboarding and synchronization commands still need wiring.
 A production implementation requires a tenant-scoped secret manager, lifecycle
 and rotation commands, auditing, and an explicit production design review.
 No real patient data or live provider calls are introduced by this slice.
