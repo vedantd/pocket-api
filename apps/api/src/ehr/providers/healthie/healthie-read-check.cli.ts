@@ -1,25 +1,11 @@
+import { approvedHealthieFixture } from "./healthie-approved-fixture";
 import { readHealthieSandboxConfig } from "./healthie.client";
 import { checkHealthieSandboxReads } from "./healthie-read-check";
 
 async function main() {
   const config = readHealthieSandboxConfig(process.env);
-  const [expectedOrganizationId, syntheticPatientId, start, end, ...extra] =
-    process.argv.slice(2);
-  if (
-    !expectedOrganizationId ||
-    !syntheticPatientId ||
-    !start ||
-    !end ||
-    extra.length
-  ) {
-    throw new Error("Four scope arguments required");
-  }
-  const result = await checkHealthieSandboxReads(config, {
-    expectedOrganizationId,
-    syntheticPatientId,
-    start,
-    end,
-  });
+  const fixture = approvedHealthieFixture(process.env, process.argv.slice(2));
+  const result = await checkHealthieSandboxReads(config, fixture);
   if (result.kind === "REVIEW") {
     console.error("Healthie sandbox read check: " + result.reason);
     process.exitCode = 1;
