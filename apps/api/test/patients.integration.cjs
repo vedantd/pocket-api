@@ -103,7 +103,11 @@ test("restricted HTTP patient endpoints enforce role, tenancy, dates and paginat
     (await request("POST", path(a), viewer.cookie, input)).status,
     403,
   );
-  for (const dateOfBirth of ["2026-02-30", "2999-01-01", "1992-02-29T00:00:00Z"]) {
+  for (const dateOfBirth of [
+    "2026-02-30",
+    "2999-01-01",
+    "1992-02-29T00:00:00Z",
+  ]) {
     assert.equal(
       (await request("POST", path(a), owner.cookie, { ...input, dateOfBirth }))
         .status,
@@ -133,9 +137,12 @@ test("restricted HTTP patient endpoints enforce role, tenancy, dates and paginat
   ).json();
   assert.equal(second.patients.length, 1);
   assert.equal(second.nextCursor, null);
-  assert.equal(new Set([...first.patients, ...second.patients].map((p) => p.id)).size, 51);
-  assert.deepEqual(
-    await (await request("GET", path(b), owner.cookie)).json(),
-    { patients: [], nextCursor: null },
+  assert.equal(
+    new Set([...first.patients, ...second.patients].map((p) => p.id)).size,
+    51,
   );
+  assert.deepEqual(await (await request("GET", path(b), owner.cookie)).json(), {
+    patients: [],
+    nextCursor: null,
+  });
 });

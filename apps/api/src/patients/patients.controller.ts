@@ -25,20 +25,30 @@ import { PatientsService } from "./patients.service";
 @Controller({ path: "organizations/:organizationId/patients", version: "1" })
 @UseGuards(SessionGuard, TenantAccessGuard)
 export class PatientsController {
-  constructor(@Inject(PatientsService) private readonly patients: PatientsService) {}
+  constructor(
+    @Inject(PatientsService) private readonly patients: PatientsService,
+  ) {}
 
   @Post()
   @RequirePermission("clinic:write")
   create(@Req() req: TenantRequest, @Body() input: CreatePatientDto) {
     if (!req.actor || !req.tenant) throw new UnauthorizedException();
-    return this.patients.create(req.actor.userId, req.tenant.organizationId, input);
+    return this.patients.create(
+      req.actor.userId,
+      req.tenant.organizationId,
+      input,
+    );
   }
 
   @Get()
   @RequirePermission("clinic:read")
   list(@Req() req: TenantRequest, @Query() query: ListPatientsDto) {
     if (!req.actor || !req.tenant) throw new UnauthorizedException();
-    return this.patients.list(req.actor.userId, req.tenant.organizationId, query.after);
+    return this.patients.list(
+      req.actor.userId,
+      req.tenant.organizationId,
+      query.after,
+    );
   }
 
   @Get(":patientId")
@@ -48,6 +58,10 @@ export class PatientsController {
     @Param("patientId", new ParseUUIDPipe({ version: "4" })) patientId: string,
   ) {
     if (!req.actor || !req.tenant) throw new UnauthorizedException();
-    return this.patients.get(req.actor.userId, req.tenant.organizationId, patientId);
+    return this.patients.get(
+      req.actor.userId,
+      req.tenant.organizationId,
+      patientId,
+    );
   }
 }

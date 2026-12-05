@@ -1,6 +1,13 @@
 import { ApiProperty } from "@nestjs/swagger";
 import { Transform } from "class-transformer";
-import { IsDateString, IsOptional, IsString, IsUUID, Length, Matches } from "class-validator";
+import {
+  IsDateString,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Length,
+  Matches,
+} from "class-validator";
 
 export class CreatePatientDto {
   @ApiProperty({ example: "Synthetic", maxLength: 100 })
