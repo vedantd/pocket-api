@@ -10,11 +10,18 @@ test("mock worker requires explicit selection and a separate non-production URL"
     WORKER_DATABASE_URL: "postgresql://worker:synthetic@localhost/test",
   };
   assert.equal(readWorkerEnvironment(env), env.WORKER_DATABASE_URL);
-  assert.throws(() => readWorkerEnvironment({ ...env, NODE_ENV: "production" }));
-  assert.throws(() => readWorkerEnvironment({ ...env, COVERAGE_PROVIDER: "" }));
-  assert.throws(() => readWorkerEnvironment({ ...env, WORKER_DATABASE_URL: "" }));
   assert.throws(() =>
-    readWorkerEnvironment({ ...env, WORKER_DATABASE_URL: "https://example.com" }),
+    readWorkerEnvironment({ ...env, NODE_ENV: "production" }),
+  );
+  assert.throws(() => readWorkerEnvironment({ ...env, COVERAGE_PROVIDER: "" }));
+  assert.throws(() =>
+    readWorkerEnvironment({ ...env, WORKER_DATABASE_URL: "" }),
+  );
+  assert.throws(() =>
+    readWorkerEnvironment({
+      ...env,
+      WORKER_DATABASE_URL: "https://example.com",
+    }),
   );
 });
 
