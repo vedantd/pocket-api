@@ -23,8 +23,10 @@ test("sync readiness and dispatch use an empty same-origin request", async () =>
     "READY",
   );
   assert.equal(
-    await getSyncReadiness(clinic, undefined, async () =>
-      new Response(null, { status: 404 }),
+    await getSyncReadiness(
+      clinic,
+      undefined,
+      async () => new Response(null, { status: 404 }),
     ),
     "DISABLED",
   );
