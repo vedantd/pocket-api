@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import { EntryFrame } from "./entry-frame";
 import {
   ApiError,
   completeRegistration,
@@ -13,6 +14,7 @@ import {
   startRegistration,
 } from "../lib/api";
 import type { Actor, Clinic } from "../lib/api";
+import { ClinicShell } from "./clinic-shell";
 
 type Screen = "login" | "register" | "verify";
 type Session =
@@ -55,6 +57,7 @@ export function SessionWorkspace() {
   const [notice, setNotice] = useState("");
   const [selected, setSelected] = useState("");
   const [creating, setCreating] = useState(false);
+  const [opened, setOpened] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -66,7 +69,12 @@ export function SessionWorkspace() {
 
   async function refresh() {
     setSession({ state: "loading" });
-    setSession(await loadSession());
+    const result = await loadSession();
+    if (result.state !== "authenticated") {
+      setSelected("");
+      setOpened(false);
+    }
+    setSession(result);
   }
 
   async function run(operation: () => Promise<void>) {
@@ -130,11 +138,24 @@ export function SessionWorkspace() {
     });
   }
 
+  function signOut() {
+    void run(async () => {
+      await logout();
+      setSelected("");
+      setCreating(false);
+      setOpened(false);
+      setEmail("");
+      changeScreen("login");
+      setSession({ state: "anonymous" });
+    });
+  }
+
   if (session.state === "loading") {
-    return <output>Checking your session…</output>;
+    return <EntryFrame><output>Checking your session…</output></EntryFrame>;
   }
   if (session.state === "unavailable") {
     return (
+      <EntryFrame>
       <div className="stack">
         <h2>Service unavailable</h2>
         <p>The API could not be reached. Check your local setup.</p>
@@ -142,6 +163,7 @@ export function SessionWorkspace() {
           Retry
         </button>
       </div>
+      </EntryFrame>
     );
   }
   const feedback = (
@@ -156,6 +178,7 @@ export function SessionWorkspace() {
   );
   if (session.state === "anonymous") {
     return (
+      <EntryFrame>
       <div className="stack">
         <p className="eyebrow">ACCOUNT ACCESS</p>
         <h2>
@@ -241,11 +264,30 @@ export function SessionWorkspace() {
           code from Mailpit at localhost:8025.
         </p>
       </div>
+      </EntryFrame>
     );
   }
 
   const clinic = session.clinics.find((item) => item.id === selected);
+  if (clinic && opened) {
+    return (
+      <>
+        {feedback}
+        <ClinicShell
+          actor={session.actor}
+          clinic={clinic}
+          clinics={session.clinics}
+          busy={busy}
+          onSwitch={setSelected}
+          onManage={() => setOpened(false)}
+          onRefresh={() => void refresh()}
+          onLogout={signOut}
+        />
+      </>
+    );
+  }
   return (
+    <EntryFrame>
     <div className="stack">
       <p className="eyebrow">CLINIC ACCESS</p>
       <h2>{clinic ? clinic.name : "Choose a clinic"}</h2>
@@ -274,7 +316,9 @@ export function SessionWorkspace() {
           <span>
             NPI {clinic.npi} · {clinic.role}
           </span>
-          <span>The verification dashboard is the next release.</span>
+          <button type="button" onClick={() => setOpened(true)} disabled={busy}>
+            Open workspace
+          </button>
         </div>
       )}
       {creating || session.clinics.length === 0 ? (
@@ -311,19 +355,11 @@ export function SessionWorkspace() {
         className="secondary"
         type="button"
         disabled={busy}
-        onClick={() =>
-          void run(async () => {
-            await logout();
-            setSelected("");
-            setCreating(false);
-            setEmail("");
-            changeScreen("login");
-            setSession({ state: "anonymous" });
-          })
-        }
+        onClick={signOut}
       >
         Sign out
       </button>
     </div>
+    </EntryFrame>
   );
 }
