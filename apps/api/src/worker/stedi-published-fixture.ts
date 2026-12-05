@@ -1,15 +1,18 @@
 import { STEDI_ELIGIBILITY_URL } from "./stedi-coverage";
 
-// Exact synthetic request from Stedi/sdk at
-// b4ba97960b96895f316d2c69354b93991055dcdb, examples/typescript/
-// eligibility/fixtures/eligibility-check.json. No service date is supplied.
+// Exact subscriber-only medical active fixture from Stedi's mock requests
+// documentation (operator-provided expanded example, 2026-12-05).
+// No service date is supplied.
 const fixture = {
-  payerId: "60054",
-  provider: { npi: "1999999984" },
+  payerId: "87726",
+  provider: {
+    name: { organization: "Provider Name" },
+    npi: "1999999984",
+  },
   subscriber: {
     name: { person: { firstName: "Jane", lastName: "Doe" } },
-    memberId: "AETNA12345",
-    dateOfBirth: "2004-04-04",
+    memberId: "UHC123456",
+    dateOfBirth: "1971-01-01",
   },
   encounter: { services: [{ value: "30", system: "STC" }] },
 };

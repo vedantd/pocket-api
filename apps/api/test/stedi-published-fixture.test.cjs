@@ -5,12 +5,15 @@ const {
 } = require("../dist/worker/stedi-published-fixture");
 
 const request = {
-  payerId: "60054",
-  provider: { npi: "1999999984" },
+  payerId: "87726",
+  provider: {
+    name: { organization: "Provider Name" },
+    npi: "1999999984",
+  },
   subscriber: {
     name: { person: { firstName: "Jane", lastName: "Doe" } },
-    memberId: "AETNA12345",
-    dateOfBirth: "2004-04-04",
+    memberId: "UHC123456",
+    dateOfBirth: "1971-01-01",
   },
   encounter: { services: [{ value: "30", system: "STC" }] },
 };
@@ -21,7 +24,7 @@ const response = {
   plans: [{}],
 };
 
-test("published fixture matches the official SDK payload without adding dates", async () => {
+test("published UHC fixture matches the documented payload without adding dates", async () => {
   let calls = 0;
   const result = await checkStediPublishedFixture(
     "test_synthetic",
@@ -32,6 +35,7 @@ test("published fixture matches the official SDK payload without adding dates", 
         "https://healthcare.us.stedi.com/2026-06-01/eligibility-check",
       );
       assert.equal(init.redirect, "error");
+      assert.equal(init.headers.Authorization, "test_synthetic");
       assert.deepEqual(JSON.parse(init.body), request);
       return Response.json(response);
     },
