@@ -22,6 +22,22 @@ async function main(): Promise<void> {
   validateDatabaseUrl(url, process.env.NODE_ENV === "production");
   const db = new Database(url);
   try {
+    if (process.env.NODE_ENV === "production") {
+      const result = await db.query<{ safe: boolean }>(`
+        SELECT pg_has_role(current_user, 'clearcheck_maintenance', 'USAGE')
+          AND NOT pg_has_role(current_user, 'clearcheck_api', 'MEMBER')
+          AND NOT pg_has_role(current_user, 'clearcheck_worker', 'MEMBER')
+          AND NOT EXISTS (
+            SELECT 1 FROM pg_roles r
+            WHERE (r.rolsuper OR r.rolbypassrls OR r.rolcreaterole OR r.rolcreatedb OR r.rolreplication)
+              AND pg_has_role(current_user, r.oid, 'MEMBER')
+          )
+          AND NOT has_schema_privilege(current_user, 'app', 'CREATE') AS safe
+      `);
+      if (result.rows[0]?.safe !== true) {
+        throw new Error("Restricted maintenance credentials required");
+      }
+    }
     const counts = await pruneIdentity(db);
     console.log(JSON.stringify(counts));
   } finally {
