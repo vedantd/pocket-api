@@ -6,8 +6,12 @@ const { Database } = require("../dist/database/database");
 const { migrate } = require("../dist/database/migrate");
 const { assertRestrictedApiRole } = require("../dist/database/runtime-role");
 const { assertRestrictedWorkerRole } = require("../dist/worker/runtime-role");
-const { MockCoverageProvider } = require("../dist/worker/mock-coverage-provider");
-const { MockBenefitsProvider } = require("../dist/worker/mock-benefits-provider");
+const {
+  MockCoverageProvider,
+} = require("../dist/worker/mock-coverage-provider");
+const {
+  MockBenefitsProvider,
+} = require("../dist/worker/mock-benefits-provider");
 const {
   runVerificationWorker,
 } = require("../dist/worker/run-verification-worker");
