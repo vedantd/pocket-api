@@ -72,7 +72,9 @@ test("EHR links are typed, immutable and isolated by tenant and connection", asy
   await run(a, (c) => insert(c, a, first.connection, first.patient));
   await run(b, (c) => insert(c, b, second.connection, second.patient));
   await run(a, async (c) => {
-    const links = await c.query("SELECT patient_id FROM app.ehr_resource_links");
+    const links = await c.query(
+      "SELECT patient_id FROM app.ehr_resource_links",
+    );
     assert.deepEqual(links.rows, [{ patient_id: first.patient }]);
     assert.equal(
       (await c.query("SELECT id FROM app.ehr_connections")).rowCount,
