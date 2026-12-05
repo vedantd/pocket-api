@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Clinic } from "../lib/api";
 import { connectHealthie, getHealthieStatus } from "../lib/integrations";
 import type { IntegrationStatus } from "../lib/integrations";
+import { HealthieSyncControls } from "./healthie-sync-controls";
 import "./workspace.css";
 import "./integrations.css";
 
@@ -23,7 +24,15 @@ const descriptions: Record<IntegrationStatus, string> = {
   DISABLED: "The local sandbox integration is not enabled on this server.",
 };
 
-export function IntegrationsWorkspace({ clinic }: { clinic: Clinic }) {
+export function IntegrationsWorkspace({
+  clinic,
+  onAppointments,
+  onChecks,
+}: {
+  clinic: Clinic;
+  onAppointments: () => void;
+  onChecks: () => void;
+}) {
   const [status, setStatus] = useState<IntegrationStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -130,13 +139,21 @@ export function IntegrationsWorkspace({ clinic }: { clinic: Clinic }) {
             </button>
           </div>
         )}
-        <div className="integration-details">
-          <strong>Clinical synchronization</strong>
-          <p className="small">
-            Not available from this workspace yet. Registration alone does not
-            import appointments or verify insurance.
-          </p>
-        </div>
+        {!loading && status === "REGISTERED" ? (
+          <HealthieSyncControls
+            key={clinic.id}
+            clinicId={clinic.id}
+            onAppointments={onAppointments}
+            onChecks={onChecks}
+          />
+        ) : (
+          <div className="integration-details">
+            <strong>Clinical synchronization</strong>
+            <p className="small">
+              Register the connection before importing synthetic appointments.
+            </p>
+          </div>
+        )}
       </article>
       <article className="worklist-card integration-card">
         <div className="integration-heading">

@@ -312,7 +312,12 @@ export function ClinicShell({
             />
           )}
           {activeView === "integrations" && (
-            <IntegrationsWorkspace key={clinic.id} clinic={clinic} />
+            <IntegrationsWorkspace
+              key={clinic.id}
+              clinic={clinic}
+              onAppointments={() => navigate("appointments")}
+              onChecks={() => navigate("eligibility")}
+            />
           )}
           {activeView === "audit" && (
             <AuditWorkspace key={clinic.id} clinic={clinic} />
