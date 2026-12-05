@@ -5,6 +5,7 @@ import { AppointmentWorkspace } from "./appointment-workspace";
 import { AuditWorkspace } from "./audit-workspace";
 import { PatientWorkspace } from "./patient-workspace";
 import type { Actor, Clinic } from "../lib/api";
+import { TeamWorkspace } from "./team-workspace";
 import { VerificationWorkspace } from "./verification-workspace";
 
 interface Props {
@@ -29,10 +30,13 @@ export function ClinicShell({
   onLogout,
 }: Props) {
   const [view, setView] = useState<
-    "verifications" | "patients" | "appointments" | "audit"
+    "verifications" | "patients" | "appointments" | "audit" | "team"
   >("verifications");
   const canAudit = clinic.role === "owner" || clinic.role === "administrator";
-  const activeView = view === "audit" && !canAudit ? "verifications" : view;
+  const activeView =
+    (view === "audit" || view === "team") && !canAudit
+      ? "verifications"
+      : view;
   return (
     <main className="clinic-shell">
       <aside className="clinic-sidebar" aria-label="Clinic navigation">
@@ -88,6 +92,15 @@ export function ClinicShell({
               Audit history
             </button>
           )}
+          {canAudit && (
+            <button
+              type="button"
+              aria-current={activeView === "team" ? "page" : undefined}
+              onClick={() => setView("team")}
+            >
+              Team
+            </button>
+          )}
           <button type="button" onClick={onManage} disabled={busy}>
             Manage clinics
           </button>
@@ -112,6 +125,13 @@ export function ClinicShell({
         )}
         {activeView === "appointments" && (
           <AppointmentWorkspace key={clinic.id} clinic={clinic} />
+        )}
+        {activeView === "team" && (
+          <TeamWorkspace
+            key={clinic.id}
+            clinic={clinic}
+            actorId={actor.userId}
+          />
         )}
         {activeView === "audit" && (
           <AuditWorkspace key={clinic.id} clinic={clinic} />
