@@ -414,11 +414,18 @@ function PatientList({
   );
 }
 
-export function PatientWorkspace({ clinic }: { clinic: Clinic }) {
+export function PatientWorkspace({
+  clinic,
+  selected,
+  onSelect,
+}: {
+  clinic: Clinic;
+  selected: string | null;
+  onSelect: (id: string | null) => void;
+}) {
   const [query, setQuery] = useState("");
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [revision, setRevision] = useState(0);
-  const [selected, setSelected] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [initialTab, setInitialTab] = useState<"overview" | "insurance">(
     "overview",
@@ -441,7 +448,7 @@ export function PatientWorkspace({ clinic }: { clinic: Clinic }) {
           initialTab={initialTab}
           onSaved={refresh}
           onClose={() => {
-            setSelected(null);
+            onSelect(null);
             setNotice("");
           }}
         />
@@ -502,7 +509,7 @@ export function PatientWorkspace({ clinic }: { clinic: Clinic }) {
             setAdding(false);
             setInitialTab("insurance");
             setNotice("Patient saved. Add insurance to continue.");
-            setSelected(patient.id);
+            onSelect(patient.id);
             setCursors([null]);
             refresh();
           }}
@@ -524,7 +531,7 @@ export function PatientWorkspace({ clinic }: { clinic: Clinic }) {
           setAdding(false);
           setInitialTab("overview");
           setNotice("");
-          setSelected(id);
+          onSelect(id);
         }}
       />
     </div>

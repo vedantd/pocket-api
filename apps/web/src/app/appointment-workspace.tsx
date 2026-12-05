@@ -7,6 +7,7 @@ import type { Clinic } from "../lib/api";
 import {
   appointmentLabel,
   cancelAppointment,
+  getAppointment,
   listAppointments,
   rescheduleAppointment,
   clinicSchedule,
@@ -280,6 +281,8 @@ function AppointmentResults({
   previous,
   next,
   onNotice,
+  selectedId,
+  onSelect,
 }: {
   clinic: Clinic;
   cursor: string | null;
@@ -287,10 +290,13 @@ function AppointmentResults({
   previous: (() => void) | undefined;
   next: (id: string) => void;
   onNotice: (message: string) => void;
+  selectedId: string | null;
+  onSelect: (id: string | null) => void;
 }) {
   const [page, setPage] = useState<AppointmentPage | null>(null);
   const [failed, setFailed] = useState(false);
   const [selected, setSelected] = useState<Appointment | null>(null);
+  const [detailError, setDetailError] = useState(false);
   const [reload, setReload] = useState(0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: reload requests a fresh list after a confirmed mutation.
   useEffect(() => {
@@ -306,13 +312,42 @@ function AppointmentResults({
     return () => controller.abort();
   }, [clinic.id, cursor, serviceDate, reload]);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    setSelected(null);
+    setDetailError(false);
+    if (selectedId) {
+      void getAppointment(clinic.id, selectedId, controller.signal)
+        .then((appointment) => {
+          if (!controller.signal.aborted) setSelected(appointment);
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setDetailError(true);
+        });
+    }
+    return () => controller.abort();
+  }, [clinic.id, selectedId]);
+
   if (failed) {
     return <p role="alert">Appointments unavailable. Refresh to retry.</p>;
   }
   if (!page) return <output>Loading appointments…</output>;
   return (
     <>
-      {selected && (
+      {selectedId && detailError && (
+        <section className="worklist-card patient-panel">
+          <p role="alert">
+            Appointment unavailable. Refresh or return to the list.
+          </p>
+          <button type="button" onClick={() => onSelect(null)}>
+            Close appointment
+          </button>
+        </section>
+      )}
+      {selectedId && !detailError && selected?.id !== selectedId && (
+        <output>Loading appointment…</output>
+      )}
+      {selected && selected.id === selectedId && (
         <AppointmentDetail
           key={selected.id + ":" + selected.revision}
           clinic={clinic}
@@ -326,7 +361,7 @@ function AppointmentResults({
             );
             setReload((value) => value + 1);
           }}
-          onClose={() => setSelected(null)}
+          onClose={() => onSelect(null)}
         />
       )}
       <section className="worklist-card" aria-label="Appointment list">
@@ -356,14 +391,14 @@ function AppointmentResults({
                 {page.appointments.map((appointment) => (
                   <tr
                     key={appointment.id}
-                    data-selected={selected?.id === appointment.id}
+                    data-selected={selectedId === appointment.id}
                   >
                     <td>{appointment.patientName}</td>
                     <td>
                       <button
                         type="button"
-                        aria-expanded={selected?.id === appointment.id}
-                        onClick={() => setSelected(appointment)}
+                        aria-expanded={selectedId === appointment.id}
+                        onClick={() => onSelect(appointment.id)}
                       >
                         {appointmentLabel(appointment)}
                       </button>
@@ -399,7 +434,15 @@ function AppointmentResults({
   );
 }
 
-export function AppointmentWorkspace({ clinic }: { clinic: Clinic }) {
+export function AppointmentWorkspace({
+  clinic,
+  selected,
+  onSelect,
+}: {
+  clinic: Clinic;
+  selected: string | null;
+  onSelect: (id: string | null) => void;
+}) {
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [revision, setRevision] = useState(0);
   const [creating, setCreating] = useState(false);
@@ -443,6 +486,7 @@ export function AppointmentWorkspace({ clinic }: { clinic: Clinic }) {
             value={serviceDate}
             onChange={(event) => {
               setServiceDate(event.target.value);
+              onSelect(null);
               setNotice("");
               refresh();
             }}
@@ -452,6 +496,7 @@ export function AppointmentWorkspace({ clinic }: { clinic: Clinic }) {
           type="button"
           onClick={() => {
             setServiceDate("");
+            onSelect(null);
             setNotice("");
             refresh();
           }}
@@ -486,6 +531,8 @@ export function AppointmentWorkspace({ clinic }: { clinic: Clinic }) {
         }
         next={(value) => setCursors((items) => [...items, value])}
         onNotice={setNotice}
+        selectedId={selected}
+        onSelect={onSelect}
       />
     </div>
   );
