@@ -15,7 +15,7 @@ export interface AppointmentInput extends ScheduleInput {
 export interface Appointment extends AppointmentInput {
   id: string;
   serviceDate: string;
-  status: "scheduled" | "cancelled";
+  status: "scheduled" | "cancelled" | "needs_review";
   revision: number;
   createdAt: string;
 }
@@ -80,6 +80,17 @@ export function cancelAppointment(
     method: "POST",
     body: { revision },
   });
+}
+
+export function retireAppointmentSourceReview(
+  clinicId: string,
+  id: string,
+  revision: number,
+) {
+  return apiRequest<Appointment>(
+    appointmentPath(clinicId, id) + "/retire-source-review",
+    { method: "POST", body: { revision } },
+  );
 }
 
 export function rescheduleAppointment(

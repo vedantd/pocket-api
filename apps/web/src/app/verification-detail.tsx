@@ -57,6 +57,12 @@ function Result({ clinic, id }: { clinic: Clinic; id: string }) {
           </div>
           <VerificationStatus check={detail} />
         </div>
+        {detail.contextCurrent === false && (
+          <p role="alert">
+            Patient, policy or appointment context has changed. This check is
+            historical and must not be used for the current records.
+          </p>
+        )}
         <dl className="result-facts">
           <div>
             <dt>Service date</dt>
@@ -66,6 +72,13 @@ function Result({ clinic, id }: { clinic: Clinic; id: string }) {
             <dt>Patient record revision</dt>
             <dd>{detail.patientRevision}</dd>
           </div>
+          {detail.contextCurrent === false &&
+            detail.executionState === "COMPLETED" && (
+              <div>
+                <dt>Recorded coverage outcome</dt>
+                <dd>{detail.coverageState}</dd>
+              </div>
+            )}
           {detail.evidence && (
             <>
               <div>

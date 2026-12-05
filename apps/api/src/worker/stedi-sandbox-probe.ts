@@ -1,21 +1,23 @@
 // Standalone sandbox smoke-test transport. Deliberately not a worker
 // provider: no database input, arbitrary patient fields, or production mode.
 // Stedi chooses the environment by API key type, not the hostname.
+import { isStediTestKey } from "./stedi-test-key";
+
 const URL = "https://healthcare.us.stedi.com/2026-06-01/eligibility-check";
 const MAX_BYTES = 1024 * 1024;
 const TIMEOUT_MS = 15_000;
 
-// Published example from Stedi's redesigned eligibility API announcement.
+// Exact published synthetic UHC fixture accepted by the sandbox checkpoint.
 // Never derive this request from application records.
 function requestBody(): string {
   return JSON.stringify({
     encounter: { services: [{ system: "STC", value: "30" }] },
     payerId: "87726",
-    provider: { npi: "1999999984" },
+    provider: { name: { organization: "Provider Name" }, npi: "1999999984" },
     subscriber: {
-      dateOfBirth: "1970-01-01",
-      memberId: "UHC202649",
-      name: { person: { firstName: "John", lastName: "Doe" } },
+      dateOfBirth: "1971-01-01",
+      memberId: "UHC123456",
+      name: { person: { firstName: "Jane", lastName: "Doe" } },
     },
   });
 }
@@ -27,13 +29,13 @@ export type SandboxProbeResult =
 
 // Explicit transport dependency; no activation from the application.
 // The standalone launcher requires operator confirmation of sandbox key
-// provenance. Key type cannot be independently inferred from its format.
+// provenance in addition to the explicit test-key format gate.
 export async function probeStediSandbox(
   testKey: string,
   transport: typeof fetch,
   signal: AbortSignal,
 ): Promise<SandboxProbeResult> {
-  if (signal.aborted || !/^[A-Za-z0-9._-]{1,256}$/.test(testKey)) {
+  if (signal.aborted || !isStediTestKey(testKey)) {
     return "NOT_ACCEPTED";
   }
 

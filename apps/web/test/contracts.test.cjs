@@ -164,3 +164,43 @@ test("workspace record routes preserve only validated opaque identifiers", () =>
     "/?clinic=" + clinic + "&view=audit",
   );
 });
+
+test("integration settings routes never preserve record identifiers", () => {
+  const {
+    readWorkspaceRoute,
+    workspaceUrl,
+  } = require("../src/lib/workspace-route.ts");
+  const recordId = "22222222-2222-4222-8222-222222222222";
+  const route = { clinicId: clinic, view: "integrations" };
+  assert.deepEqual(
+    readWorkspaceRoute(workspaceUrl({ ...route, recordId }).slice(1)),
+    route,
+  );
+  assert.deepEqual(
+    readWorkspaceRoute(
+      "?clinic=" + clinic + "&view=integrations&record=" + recordId,
+    ),
+    route,
+  );
+});
+
+test("completed results for changed clinical context are labeled historical", () => {
+  for (const coverageState of ["ACTIVE", "INACTIVE", "UNKNOWN"]) {
+    assert.equal(
+      statusLabel({
+        executionState: "COMPLETED",
+        coverageState,
+        contextCurrent: false,
+      }),
+      "Historical result — recheck",
+    );
+  }
+  assert.equal(
+    statusLabel({
+      executionState: "COMPLETED",
+      coverageState: "ACTIVE",
+      contextCurrent: true,
+    }),
+    "Active coverage",
+  );
+});

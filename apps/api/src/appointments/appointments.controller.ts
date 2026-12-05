@@ -68,6 +68,24 @@ export class AppointmentsController {
     );
   }
 
+  @Post(":appointmentId/retire-source-review")
+  @HttpCode(200)
+  @RequirePermission("organization:manage")
+  retireSourceReview(
+    @Req() req: TenantRequest,
+    @Param("appointmentId", new ParseUUIDPipe({ version: "4" }))
+    appointmentId: string,
+    @Body() input: CancelAppointmentDto,
+  ) {
+    if (!req.actor || !req.tenant) throw new UnauthorizedException();
+    return this.appointments.retireSourceReview(
+      req.actor.userId,
+      req.tenant.organizationId,
+      appointmentId,
+      input.revision,
+    );
+  }
+
   @Post(":appointmentId/reschedule")
   @HttpCode(200)
   @RequirePermission("clinic:write")

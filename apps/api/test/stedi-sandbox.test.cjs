@@ -7,7 +7,7 @@ test("sandbox probe requires explicit local opt-in and configured key", () => {
   const env = {
     NODE_ENV: "development",
     STEDI_SANDBOX_CONFIRMED: "true",
-    STEDI_API_KEY: "synthetic.test-key",
+    STEDI_API_KEY: "test_synthetic.key",
   };
   assert.equal(readSandboxKey(env), env.STEDI_API_KEY);
   for (const override of [
@@ -16,6 +16,7 @@ test("sandbox probe requires explicit local opt-in and configured key", () => {
     { NODE_ENV: undefined },
     { STEDI_SANDBOX_CONFIRMED: "" },
     { STEDI_API_KEY: "" },
+    { STEDI_API_KEY: "prod_synthetic" },
     { STEDI_API_KEY: "unsafe\nheader" },
   ]) {
     assert.throws(() => readSandboxKey({ ...env, ...override }));
@@ -25,7 +26,7 @@ test("sandbox probe requires explicit local opt-in and configured key", () => {
 test("sandbox probe sends only the published synthetic fixture", async () => {
   let calls = 0;
   const result = await probeStediSandbox(
-    "synthetic.test-key",
+    "test_synthetic.key",
     async (url, options) => {
       calls++;
       assert.equal(
@@ -34,11 +35,11 @@ test("sandbox probe sends only the published synthetic fixture", async () => {
       );
       assert.equal(options.method, "POST");
       assert.equal(options.redirect, "error");
-      assert.equal(options.headers.Authorization, "synthetic.test-key");
+      assert.equal(options.headers.Authorization, "test_synthetic.key");
       const request = JSON.parse(options.body);
       assert.equal(request.payerId, "87726");
       assert.equal(request.provider.npi, "1999999984");
-      assert.equal(request.subscriber.memberId, "UHC202649");
+      assert.equal(request.subscriber.memberId, "UHC123456");
       return Response.json({ private: "must not escape" });
     },
     new AbortController().signal,
@@ -50,7 +51,7 @@ test("sandbox probe sends only the published synthetic fixture", async () => {
 test("sandbox probe rejects invalid transport and never returns raw bodies", async () => {
   const probe = (transport) =>
     probeStediSandbox(
-      "synthetic.test-key",
+      "test_synthetic.key",
       transport,
       new AbortController().signal,
     );
