@@ -322,7 +322,9 @@ export function VerificationWorkspace({
           <button
             key={label}
             type="button"
-            aria-current={query.filters.executionState === status ? "page" : undefined}
+            aria-current={
+              query.filters.executionState === status ? "page" : undefined
+            }
             onClick={() => changeStatus(status)}
           >
             {label}
@@ -332,7 +334,10 @@ export function VerificationWorkspace({
       <form className="worklist-filters" onSubmit={apply}>
         <label>
           Search by
-          <select name="searchBy" defaultValue={query.search?.searchBy ?? "PATIENT_NAME"}>
+          <select
+            name="searchBy"
+            defaultValue={query.search?.searchBy ?? "PATIENT_NAME"}
+          >
             <option value="PATIENT_NAME">Patient name</option>
             <option value="MEMBER_ID">Member ID</option>
             <option value="CHECK_ID">Check ID</option>
@@ -367,7 +372,10 @@ export function VerificationWorkspace({
           onClose={() => setCreating(false)}
           onAccepted={(result) => {
             setCreating(false);
-            setQuery({ filters: initialKind ? { kind: initialKind } : {}, search: null });
+            setQuery({
+              filters: initialKind ? { kind: initialKind } : {},
+              search: null,
+            });
             setCursors([null]);
             setRevision((value) => value + 1);
             setSelected(result.id);
