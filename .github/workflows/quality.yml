@@ -38,6 +38,7 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: npm ci
+      - run: node --experimental-strip-types --test apps/web/test/*.test.cjs
       - run: npm run lint
       - run: npm run format:check
       - run: npm run typecheck
