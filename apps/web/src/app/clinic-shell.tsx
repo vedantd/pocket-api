@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { AppointmentWorkspace } from "./appointment-workspace";
 import { AuditWorkspace } from "./audit-workspace";
+import { Brand } from "./brand";
+import { NavigationIcon } from "./navigation-icon";
 import { PatientWorkspace } from "./patient-workspace";
 import type { Actor, Clinic } from "../lib/api";
 import { VerificationWorkspace } from "./verification-workspace";
@@ -36,12 +38,7 @@ export function ClinicShell({
   return (
     <main className="clinic-shell">
       <aside className="clinic-sidebar" aria-label="Clinic navigation">
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            C
-          </span>
-          ClearCheck
-        </div>
+        <Brand />
         <label className="clinic-picker">
           Clinic
           <select
@@ -58,11 +55,13 @@ export function ClinicShell({
         </label>
         <span className="clinic-role">{clinic.role}</span>
         <nav aria-label="Workspace">
+          <p className="nav-caption">Workspace</p>
           <button
             type="button"
             aria-current={activeView === "verifications" ? "page" : undefined}
             onClick={() => setView("verifications")}
           >
+            <NavigationIcon name="checks" />
             Verifications
           </button>
           <button
@@ -70,6 +69,7 @@ export function ClinicShell({
             aria-current={activeView === "patients" ? "page" : undefined}
             onClick={() => setView("patients")}
           >
+            <NavigationIcon name="patients" />
             Patients
           </button>
           <button
@@ -77,6 +77,7 @@ export function ClinicShell({
             aria-current={activeView === "appointments" ? "page" : undefined}
             onClick={() => setView("appointments")}
           >
+            <NavigationIcon name="appointments" />
             Appointments
           </button>
           {canAudit && (
@@ -85,20 +86,32 @@ export function ClinicShell({
               aria-current={activeView === "audit" ? "page" : undefined}
               onClick={() => setView("audit")}
             >
+              <NavigationIcon name="audit" />
               Audit history
             </button>
           )}
           <button type="button" onClick={onManage} disabled={busy}>
+            <NavigationIcon name="clinics" />
             Manage clinics
           </button>
         </nav>
         <div className="sidebar-footer">
-          <p className="small">Synthetic demo only</p>
-          <p className="small">{actor.email}</p>
+          <div className="sidebar-account">
+            <span className="account-avatar" aria-hidden="true">
+              {actor.email.slice(0, 1).toUpperCase()}
+            </span>
+            <div>
+              <p className="small">Signed in as</p>
+              <p className="account-email">{actor.email}</p>
+            </div>
+          </div>
+          <p className="demo-indicator">Synthetic demo only</p>
           <button type="button" onClick={onRefresh} disabled={busy}>
+            <NavigationIcon name="refresh" />
             Refresh access
           </button>
           <button type="button" onClick={onLogout} disabled={busy}>
+            <NavigationIcon name="logout" />
             Sign out
           </button>
         </div>
