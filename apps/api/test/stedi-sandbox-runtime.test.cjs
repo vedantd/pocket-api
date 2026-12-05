@@ -13,7 +13,7 @@ const env = {
   NODE_ENV: "development",
   COVERAGE_PROVIDER: "stedi-sandbox",
   WORKER_DATABASE_URL: "postgresql://worker:synthetic@localhost/test",
-  STEDI_API_KEY: "synthetic.key",
+  STEDI_API_KEY: "test_synthetic.key",
   STEDI_SANDBOX_CONFIRMED: "true",
 };
 
@@ -50,6 +50,8 @@ test("sandbox worker requires explicit local development and test key attestatio
     { NODE_ENV: "test" },
     { NODE_ENV: undefined },
     { STEDI_API_KEY: "" },
+    { STEDI_API_KEY: "prod_synthetic" },
+    { STEDI_API_KEY: "synthetic.key" },
     { STEDI_SANDBOX_CONFIRMED: "" },
     { COVERAGE_PROVIDER: "stedi" },
     {
@@ -77,8 +79,17 @@ test("sandbox routing preserves mock coverage without contacting Stedi", () => {
 
 test("sandbox provider sends only an allowlisted synthetic identity", async () => {
   let calls = 0;
+  assert.throws(
+    () =>
+      new StediSandboxCoverageProvider("prod_synthetic", async () =>
+        assert.fail("Unexpected transport"),
+      ),
+  );
+  assert.equal(STEDI_SANDBOX_FIXTURE.memberId, "UHC123456");
+  assert.equal(STEDI_SANDBOX_FIXTURE.firstName, "Jane");
+  assert.equal(STEDI_SANDBOX_FIXTURE.dateOfBirth, "1971-01-01");
   const provider = new StediSandboxCoverageProvider(
-    "synthetic.key",
+    "test_synthetic.key",
     async (_url, options) => {
       calls++;
       const body = JSON.parse(options.body);

@@ -76,7 +76,8 @@ test("liveness is independent of database readiness; errors are safe", async (t)
   assert.equal(
     (
       await fetch(
-        origin + "/v1/organizations/00000000-0000-4000-8000-000000000001/ehr/healthie",
+        origin +
+          "/v1/organizations/00000000-0000-4000-8000-000000000001/ehr/healthie",
       )
     ).status,
     404,

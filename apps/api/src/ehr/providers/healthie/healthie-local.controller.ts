@@ -27,7 +27,8 @@ import { HealthieLocalService } from "./healthie-local.service";
 @UseGuards(SessionGuard, TenantAccessGuard)
 export class HealthieLocalController {
   constructor(
-    @Inject(HealthieLocalService) private readonly service: HealthieLocalService,
+    @Inject(HealthieLocalService)
+    private readonly service: HealthieLocalService,
   ) {}
 
   @Get()

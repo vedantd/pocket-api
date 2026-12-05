@@ -127,7 +127,9 @@ export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
     (nodeEnv !== "development" ||
       syntheticCloud ||
       env.HOST !== "127.0.0.1" ||
-      !["localhost", "127.0.0.1", "[::1]"].includes(new URL(databaseUrl).hostname))
+      !["localhost", "127.0.0.1", "[::1]"].includes(
+        new URL(databaseUrl).hostname,
+      ))
   ) {
     throw new Error("Healthie HTTP integration requires local development");
   }

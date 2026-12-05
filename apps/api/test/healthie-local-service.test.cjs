@@ -52,7 +52,9 @@ test("connection status discloses only local registration state", async () => {
 test("unbound tenant and mismatched credential are unavailable", async () => {
   const other = "00000000-0000-4000-8000-000000000004";
   const wrong = new HealthieLocalService(tenant([], other), env);
-  assert.deepEqual(await wrong.connect("actor", other), { kind: "UNAVAILABLE" });
+  assert.deepEqual(await wrong.connect("actor", other), {
+    kind: "UNAVAILABLE",
+  });
   const mismatched = new HealthieLocalService(
     tenant([{ connection_id: connection, credential_reference: other }]),
     env,
