@@ -16,9 +16,7 @@ export class OAuthTransactionService {
     const nonce = randomToken();
     const verifier = randomToken();
     await this.db.transaction(async (client) => {
-      await client.query(
-        "SELECT app.prune_oauth_transactions()",
-      );
+      await client.query("SELECT app.prune_oauth_transactions()");
       await client.query(
         `INSERT INTO app.oauth_transactions
          (state_hash, browser_hash, nonce, verifier, expires_at)
