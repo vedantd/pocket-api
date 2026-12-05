@@ -340,3 +340,219 @@ export async function readHealthieAppointmentPage(
       info.has_next_page && cursor(info.end_cursor) ? info.end_cursor : null,
   };
 }
+
+const patientQuery = `query ClearCheckPatientPolicies($patient: ID!) {
+  currentUser { id organization_id }
+  user(id: $patient, or_current_user: false, clear_notifs: false) {
+    id organization_id is_patient active first_name last_name dob
+    policies(active: false) {
+      id user_id num group_num holder_relationship holder_first holder_last
+      dob_to_use priority_type effective_start effective_end updated_at
+      insurance_plan_id insurance_plan { id payer_id payer_name }
+    }
+  }
+}`;
+
+export interface HealthiePolicyRecord {
+  externalId: string;
+  externalPatientId: string;
+  externalPlanId: string | null;
+  sourcePayerId: string | null;
+  sourcePayerName: string | null;
+  memberId: string | null;
+  groupNumber: string | null;
+  sourceRelationship: string | null;
+  subscriberFirstName: string | null;
+  subscriberLastName: string | null;
+  subscriberDateOfBirth: string | null;
+  sourcePriority: string | null;
+  effectiveStart: string | null;
+  effectiveEnd: string | null;
+  sourceUpdatedAt: string | null;
+}
+
+export interface HealthiePatientRecord {
+  externalId: string;
+  active: boolean;
+  firstName: string;
+  lastName: string;
+  dateOfBirth: string;
+}
+
+export type HealthiePatientPolicies =
+  | {
+      kind: "READ";
+      patient: HealthiePatientRecord;
+      policies: HealthiePolicyRecord[];
+    }
+  | HealthieFailure
+  | { kind: "REVIEW"; reason: "INVALID_INPUT" | "SCOPE_MISMATCH" };
+
+function validDate(value: unknown): value is string {
+  if (
+    typeof value !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(value) ||
+    value < "1900-01-01" ||
+    value > "9998-12-31"
+  ) {
+    return false;
+  }
+  const date = new Date(value + "T00:00:00Z");
+  return (
+    Number.isFinite(date.getTime()) &&
+    date.toISOString().slice(0, 10) === value
+  );
+}
+
+function boundedText(value: unknown, max: number): value is string {
+  return (
+    typeof value === "string" &&
+    value.length <= max &&
+    value.trim().length > 0 &&
+    !/[\u0000-\u001f\u007f]/.test(value)
+  );
+}
+
+function nullableText(value: unknown, max: number): value is string | null {
+  return value === null || boundedText(value, max) || value === "";
+}
+
+function nullableInstant(value: unknown): value is string | null {
+  return value === null || validInstant(value);
+}
+
+function parsePolicy(
+  value: unknown,
+  patientId: string,
+): HealthiePolicyRecord | undefined {
+  const policy = object(value);
+  if (
+    !policy ||
+    policy.user_id !== patientId ||
+    !identifier(policy.id) ||
+    !nullableText(policy.num, 100) ||
+    !nullableText(policy.group_num, 100) ||
+    !nullableText(policy.holder_relationship, 80) ||
+    !nullableText(policy.holder_first, 100) ||
+    !nullableText(policy.holder_last, 100) ||
+    !(policy.dob_to_use === null || validDate(policy.dob_to_use)) ||
+    !nullableText(policy.priority_type, 80) ||
+    !nullableInstant(policy.effective_start) ||
+    !nullableInstant(policy.effective_end) ||
+    !nullableInstant(policy.updated_at) ||
+    !(policy.insurance_plan_id === null || identifier(policy.insurance_plan_id))
+  ) {
+    return undefined;
+  }
+  if (
+    policy.effective_start &&
+    policy.effective_end &&
+    Date.parse(policy.effective_start) > Date.parse(policy.effective_end)
+  ) {
+    return undefined;
+  }
+  const plan = object(policy.insurance_plan);
+  if (
+    policy.insurance_plan !== null &&
+    (!plan ||
+      !identifier(plan.id) ||
+      plan.id !== policy.insurance_plan_id ||
+      !nullableText(plan.payer_id, 128) ||
+      !nullableText(plan.payer_name, 160))
+  ) {
+    return undefined;
+  }
+  return {
+    externalId: policy.id,
+    externalPatientId: patientId,
+    externalPlanId: policy.insurance_plan_id,
+    sourcePayerId: plan && nullableText(plan.payer_id, 128) ? plan.payer_id : null,
+    sourcePayerName:
+      plan && nullableText(plan.payer_name, 160) ? plan.payer_name : null,
+    memberId: policy.num,
+    groupNumber: policy.group_num,
+    sourceRelationship: policy.holder_relationship,
+    subscriberFirstName: policy.holder_first,
+    subscriberLastName: policy.holder_last,
+    subscriberDateOfBirth: policy.dob_to_use,
+    sourcePriority: policy.priority_type,
+    effectiveStart: policy.effective_start,
+    effectiveEnd: policy.effective_end,
+    sourceUpdatedAt: policy.updated_at,
+  };
+}
+
+// This is a bounded read of a single preselected synthetic patient.
+// Inactive policies and missing identifiers remain explicit for reconciliation.
+export async function readHealthiePatientPolicies(
+  config: HealthieSandboxConfig,
+  input: { expectedOrganizationId: string; syntheticPatientId: string },
+  transport: typeof fetch = fetch,
+  signal?: AbortSignal,
+): Promise<HealthiePatientPolicies> {
+  if (
+    !identifier(input.expectedOrganizationId) ||
+    !identifier(input.syntheticPatientId)
+  ) {
+    return { kind: "REVIEW", reason: "INVALID_INPUT" };
+  }
+  const identity = await probeHealthieSandbox(config, transport, signal);
+  if (identity.kind !== "CONNECTED") return identity;
+  if (identity.organizationId !== input.expectedOrganizationId) {
+    return { kind: "REVIEW", reason: "SCOPE_MISMATCH" };
+  }
+  const result = await executeRead(
+    config,
+    patientQuery,
+    { patient: input.syntheticPatientId },
+    transport,
+    signal,
+  );
+  if (result.kind !== "DATA") return result;
+  const account = object(result.data.currentUser);
+  const patient = object(result.data.user);
+  if (
+    account?.id !== identity.userId ||
+    account.organization_id !== input.expectedOrganizationId ||
+    patient?.id !== input.syntheticPatientId ||
+    patient.organization_id !== input.expectedOrganizationId
+  ) {
+    return { kind: "REVIEW", reason: "SCOPE_MISMATCH" };
+  }
+  if (
+    patient.is_patient !== true ||
+    typeof patient.active !== "boolean" ||
+    !boundedText(patient.first_name, 100) ||
+    !boundedText(patient.last_name, 100) ||
+    !validDate(patient.dob) ||
+    patient.dob > new Date().toISOString().slice(0, 10) ||
+    !Array.isArray(patient.policies) ||
+    patient.policies.length > 25
+  ) {
+    return { kind: "REVIEW", reason: "INVALID_RESPONSE" };
+  }
+  const policies: HealthiePolicyRecord[] = [];
+  const seen = new Set<string>();
+  for (const value of patient.policies) {
+    if (object(value)?.user_id !== input.syntheticPatientId) {
+      return { kind: "REVIEW", reason: "SCOPE_MISMATCH" };
+    }
+    const policy = parsePolicy(value, input.syntheticPatientId);
+    if (!policy || seen.has(policy.externalId)) {
+      return { kind: "REVIEW", reason: "INVALID_RESPONSE" };
+    }
+    seen.add(policy.externalId);
+    policies.push(policy);
+  }
+  return {
+    kind: "READ",
+    patient: {
+      externalId: input.syntheticPatientId,
+      active: patient.active,
+      firstName: patient.first_name,
+      lastName: patient.last_name,
+      dateOfBirth: patient.dob,
+    },
+    policies,
+  };
+}
