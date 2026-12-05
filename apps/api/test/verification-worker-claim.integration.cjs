@@ -5,7 +5,10 @@ const { resolve } = require("node:path");
 const { Database } = require("../dist/database/database");
 const { migrate } = require("../dist/database/migrate");
 const { assertRestrictedWorkerRole } = require("../dist/worker/runtime-role");
-const { claimVerification } = require("../dist/worker/claim-verification");
+const {
+  claimBenefitsVerification,
+  claimVerification,
+} = require("../dist/worker/claim-verification");
 const { processNextCoverage } = require("../dist/worker/process-next-coverage");
 const {
   MockCoverageProvider,
@@ -14,6 +17,7 @@ const {
   recoverVerificationLeases,
 } = require("../dist/worker/recover-verification-leases");
 const {
+  beginBenefitsDispatch,
   beginDispatch,
   completeBenefitsVerification,
   completeVerification,
@@ -667,4 +671,33 @@ test("restricted workers claim distinct jobs and atomically audit ownership", as
     [fixture.org, fixture.id],
   );
   assert.equal(event.rows[0].count, 1);
+
+  // The old coverage loop has left the oldest benefits job untouched.
+  await assert.rejects(claimBenefitsVerification(api), { code: "42501" });
+  const benefitClaim = await claimBenefitsVerification(worker);
+  assert.equal(benefitClaim.verificationId, benefits.id);
+  assert.equal(benefitClaim.attemptCount, 1);
+  const contextMatches = async (db, claim) => {
+    const checked = await db.query(
+      "SELECT app.benefits_snapshot_matches_context($1,$2,$3) AS accepted",
+      [claim.organizationId, claim.verificationId, claim.leaseToken],
+    );
+    return checked.rows[0].accepted;
+  };
+  assert.equal(await contextMatches(worker, benefitClaim), true);
+  await assert.rejects(contextMatches(api, benefitClaim), { code: "42501" });
+  const staleBenefitClaim = { ...benefitClaim, leaseToken: randomUUID() };
+  assert.equal(await contextMatches(worker, staleBenefitClaim), false);
+  assert.equal(await beginDispatch(worker, benefitClaim), false);
+  assert.equal(await beginBenefitsDispatch(worker, staleBenefitClaim), false);
+  await assert.rejects(beginBenefitsDispatch(api, benefitClaim), {
+    code: "42501",
+  });
+  assert.equal(await beginBenefitsDispatch(worker, benefitClaim), true);
+  assert.equal(await beginBenefitsDispatch(worker, benefitClaim), false);
+  assert.equal(await completeVerification(worker, benefitClaim, active), false);
+  assert.equal(
+    await completeBenefitsVerification(worker, benefitClaim, result),
+    true,
+  );
 });
