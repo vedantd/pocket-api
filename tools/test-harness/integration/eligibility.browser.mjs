@@ -231,7 +231,7 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
           await insurance.getByRole("button", { name: "Save insurance" }).click();
           await page.getByText("Insurance saved.", { exact: true }).waitFor();
           await page.getByRole("button", { name: "Continue to verification" }).click();
-          await page.getByRole("heading", { name: "New verification" }).waitFor();
+          await page.getByRole("button", { name: "New verification", exact: true }).waitFor();
           assert.equal(await page.getByRole("dialog").count(), 0);
 
           assert.equal(await page.getByRole("dialog").count(), 0);
@@ -315,8 +315,32 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
             .getByRole("button", { name: "Open Jordan Latest Sample" })
             .waitFor();
 
+          await page
+            .getByRole("navigation", { name: "Workspace", exact: true })
+            .getByRole("button", { name: "All checks", exact: true })
+            .click();
+          await page.getByRole("button", { name: "New check", exact: true }).click();
+          const newCheck = page.getByRole("dialog", { name: "New verification" });
+          await newCheck.getByLabel("Patient name").fill("Jordan Latest");
+          await newCheck.getByRole("button", { name: "Find patient" }).click();
+          await newCheck.getByRole("button", { name: /Jordan Latest Sample/ }).click();
+          await newCheck.getByLabel("Service date").fill("2026-12-05");
+          await page.screenshot({
+            path: resolve(screenshotDir, "new-check.png"),
+          });
+          await newCheck.getByRole("button", { name: "Submit check" }).click();
+          await page.getByRole("region", { name: "Verification detail" }).waitFor();
+          assert.equal(await page.getByRole("dialog").count(), 0);
+          await page.getByRole("button", { name: "Close result" }).click();
+          await page
+            .getByRole("navigation", { name: "Verification status" })
+            .getByRole("button", { name: "Queued", exact: true })
+            .click();
+          await page.getByRole("button", { name: /Jordan Latest Sample.*Queued/ }).waitFor();
+
           await page.setViewportSize({ width: 390, height: 844 });
           await page
+            .getByRole("navigation", { name: "Workspace", exact: true })
             .getByRole("button", { name: "All checks", exact: true })
             .click();
           await page
