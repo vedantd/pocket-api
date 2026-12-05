@@ -1,7 +1,8 @@
 import { validateDatabaseUrl } from "../config/database-url";
 import { Database } from "../database/database";
 import { MockCoverageProvider } from "./mock-coverage-provider";
-import { runCoverageWorker } from "./run-coverage-worker";
+import { MockBenefitsProvider } from "./mock-benefits-provider";
+import { runVerificationWorker } from "./run-verification-worker";
 import { assertRestrictedWorkerRole } from "./runtime-role";
 
 export function readWorkerEnvironment(env: NodeJS.ProcessEnv): string {
@@ -28,7 +29,12 @@ async function main(): Promise<void> {
   process.on("SIGINT", stop);
   try {
     await assertRestrictedWorkerRole(db);
-    await runCoverageWorker(db, new MockCoverageProvider(), controller.signal);
+    await runVerificationWorker(
+      db,
+      new MockCoverageProvider(),
+      new MockBenefitsProvider(),
+      controller.signal,
+    );
   } finally {
     process.off("SIGTERM", stop);
     process.off("SIGINT", stop);
