@@ -245,7 +245,11 @@ export function ClinicShell({
         </header>
         <div className="workspace-body">
           {activeView === "today" && (
-            <TodayWorkspace key={clinic.id} clinic={clinic} onNavigate={navigate} />
+            <TodayWorkspace
+              key={clinic.id}
+              clinic={clinic}
+              onNavigate={navigate}
+            />
           )}
           {requestView && (
             <VerificationWorkspace
