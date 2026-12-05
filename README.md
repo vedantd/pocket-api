@@ -87,6 +87,28 @@ clinic membership or roles. Continue to use only synthetic clinical data.
 See the [authentication security validation runbook](docs/auth-security-validation.md)
 for the test matrix, live Google smoke test and production limitations.
 
+## Stedi sandbox (optional)
+
+Configuration placeholders are in `apps/api/.env.example`. The local app and
+worker remain mock-only and never inherit Stedi credentials. For the isolated
+sandbox smoke test, create a free Stedi sandbox account and generate a test
+API key. Stedi selects test versus production by the key, not the hostname;
+the key format does not independently establish the environment.
+
+Export `STEDI_API_KEY` locally using your secret manager or hidden shell input.
+Only after checking that the key belongs to a sandbox account, run:
+
+```sh
+npm run build -w @clearcheck/api
+NODE_ENV=development STEDI_SANDBOX_CONFIRMED=true npm run stedi:probe -w @clearcheck/api
+```
+
+The probe sends one published synthetic request to the versioned eligibility
+endpoint, with no database access, no patient inputs, and no raw response
+logging. A successful probe establishes connectivity, not eligibility.
+Never use a production key or real patient data. The confirmation flag is
+operator attestation, not proof of key type. See [Stedi test mode](https://www.stedi.com/docs/healthcare/test-mode).
+
 ## Manual development
 
 Use Node.js 22 (see `.nvmrc`), npm 10 and Docker Compose. From the repository root:
@@ -118,7 +140,7 @@ In another terminal:
 NODE_ENV=development COVERAGE_PROVIDER=mock WORKER_DATABASE_URL='<restricted worker URL>' npm run worker:coverage -w @clearcheck/api
 ```
 
-The worker script retains its historical name but polls both coverage and benefits. It is disabled outside development/test mode. Stedi's standalone probe is not wired into the runtime.
+The worker script retains its historical name but polls both coverage and benefits. It is disabled outside development/test mode. The standalone Stedi probe is separate from the runtime.
 
 ## Validation
 
