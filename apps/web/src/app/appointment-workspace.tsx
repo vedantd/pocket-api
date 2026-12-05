@@ -44,22 +44,25 @@ function AppointmentActions({
   clinic: Clinic;
   appointment: Appointment;
   policies: Policy[];
-  onChanged: () => void;
+  onChanged: (appointment: Appointment) => void;
 }) {
   const [mode, setMode] = useState<"cancel" | "reschedule" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [blocked, setBlocked] = useState(false);
   const pending = useRef(false);
 
   async function mutate(operation: () => Promise<Appointment>) {
-    if (pending.current || clinic.role === "viewer") return;
+    if (pending.current || blocked || clinic.role === "viewer") return;
     pending.current = true;
     setBusy(true);
     setError("");
     try {
-      await operation();
-      onChanged();
+      const updated = await operation();
+      setMode(null);
+      onChanged(updated);
     } catch (failure) {
+      setBlocked(true);
       setError(
         failure instanceof ApiError && failure.status === 409
           ? "Appointment changed. Refresh before editing."
@@ -108,7 +111,7 @@ function AppointmentActions({
           <button
             className="operations-danger"
             type="button"
-            disabled={busy}
+            disabled={busy || blocked}
             onClick={() =>
               void mutate(() =>
                 cancelAppointment(
@@ -142,19 +145,20 @@ function AppointmentActions({
                 ))}
             </select>
           </label>
-          <button type="submit" disabled={busy}>
+          <button type="submit" disabled={busy || blocked}>
             Save new schedule
           </button>
         </form>
       ) : (
         <>
           <div className="operations-actions">
-            <button type="button" onClick={() => setMode("reschedule")}>
+            <button type="button" disabled={blocked} onClick={() => setMode("reschedule")}>
               Reschedule
             </button>
             <button
               className="operations-danger"
               type="button"
+              disabled={blocked}
               onClick={() => setMode("cancel")}
             >
               Cancel appointment
@@ -179,7 +183,7 @@ function AppointmentDetail({
 }: {
   clinic: Clinic;
   appointment: Appointment;
-  onChanged: () => void;
+  onChanged: (appointment: Appointment) => void;
   onClose: () => void;
 }) {
   const [context, setContext] = useState<{
@@ -271,20 +275,22 @@ function AppointmentResults({
   serviceDate,
   previous,
   next,
-  onChanged,
 }: {
   clinic: Clinic;
   cursor: string | null;
   serviceDate: string;
   previous: (() => void) | undefined;
   next: (id: string) => void;
-  onChanged: () => void;
 }) {
   const [page, setPage] = useState<AppointmentPage | null>(null);
   const [failed, setFailed] = useState(false);
   const [selected, setSelected] = useState<Appointment | null>(null);
+  const [notice, setNotice] = useState("");
+  const [reload, setReload] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reload requests a fresh list after a confirmed mutation.
   useEffect(() => {
     const controller = new AbortController();
+    setFailed(false);
     void listAppointments(clinic.id, cursor, controller.signal, serviceDate)
       .then((result) => {
         if (!controller.signal.aborted) setPage(result);
@@ -293,7 +299,7 @@ function AppointmentResults({
         if (!controller.signal.aborted) setFailed(true);
       });
     return () => controller.abort();
-  }, [clinic.id, cursor, serviceDate]);
+  }, [clinic.id, cursor, serviceDate, reload]);
 
   if (failed) {
     return <p role="alert">Appointments unavailable. Refresh to retry.</p>;
@@ -301,12 +307,17 @@ function AppointmentResults({
   if (!page) return <output>Loading appointments…</output>;
   return (
     <>
+      {notice && <output className="profile-notice">{notice}</output>}
       {selected && (
         <AppointmentDetail
-          key={selected.id}
+          key={selected.id + ":" + selected.revision}
           clinic={clinic}
           appointment={selected}
-          onChanged={onChanged}
+          onChanged={(updated) => {
+            setSelected(updated);
+            setNotice(updated.status === "cancelled" ? "Appointment cancelled." : "Appointment rescheduled.");
+            setReload((value) => value + 1);
+          }}
           onClose={() => setSelected(null)}
         />
       )}
@@ -317,7 +328,7 @@ function AppointmentResults({
         </div>
         {page.appointments.length === 0 ? (
           <p className="workspace-message">
-            No appointments yet. Use New appointment to schedule a visit.
+            {serviceDate ? "No visits on this date." : "No appointments yet. Use New appointment to schedule a visit."}
           </p>
         ) : (
           <div className="table-scroll">
@@ -443,6 +454,7 @@ export function AppointmentWorkspace({ clinic }: { clinic: Clinic }) {
           onClose={() => setCreating(false)}
           onCreated={(appointment) => {
             setCreating(false);
+            setServiceDate(appointment.serviceDate);
             setNotice(
               "Appointment scheduled: " + appointmentLabel(appointment),
             );
@@ -461,7 +473,6 @@ export function AppointmentWorkspace({ clinic }: { clinic: Clinic }) {
             : undefined
         }
         next={(value) => setCursors((items) => [...items, value])}
-        onChanged={refresh}
       />
     </div>
   );
