@@ -241,6 +241,7 @@ export function VerificationWorkspace({
   });
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [revision, setRevision] = useState(0);
+  const [filterReset, setFilterReset] = useState(0);
   const cursor = cursors.at(-1) ?? null;
   const [creating, setCreating] = useState(false);
 
@@ -334,7 +335,7 @@ export function VerificationWorkspace({
           </button>
         ))}
       </nav>
-      <form className="worklist-filters" onSubmit={apply}>
+      <form key={filterReset} className="worklist-filters" onSubmit={apply}>
         <div className="filter-field">
           <span>Search by</span>
           <SelectField
@@ -387,6 +388,7 @@ export function VerificationWorkspace({
               search: null,
             });
             setCursors([null]);
+            setFilterReset((value) => value + 1);
             setRevision((value) => value + 1);
             onSelect(result.id);
           }}
