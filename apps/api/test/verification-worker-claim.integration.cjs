@@ -92,8 +92,8 @@ test("restricted workers claim distinct jobs and atomically audit ownership", as
       await c.query(
         `INSERT INTO app.insurance_policies
          (organization_id,id,patient_id,payer_id,payer_name,member_id,relationship,priority)
-         VALUES ($1,$2,$3,'MOCK','Mock payer','TEST-1234','self',1)`,
-        [org, policy, patient],
+         VALUES ($1,$2,$3,'MOCK','Mock payer',$4,'self',1)`,
+        [org, policy, patient, options.memberId ?? "TEST-1234"],
       );
       await c.query(
         `INSERT INTO app.verifications
@@ -125,7 +125,7 @@ test("restricted workers claim distinct jobs and atomically audit ownership", as
             location: { id: org, name: "Main location" },
             patient: { id: patient, revision: 1, ...person },
             policy: {
-              id: policy,
+              id: options.wrongPolicy ? randomUUID() : policy,
               payerId: "MOCK",
               payerName: "Mock payer",
               memberId: options.memberId,
@@ -456,6 +456,21 @@ test("restricted workers claim distinct jobs and atomically audit ownership", as
     [malformed.org, malformed.id],
   );
   assert.deepEqual(malformedState.rows[0], {
+    failure_code: "INVALID_SNAPSHOT",
+    dispatch_started_at: null,
+  });
+
+  const mismatched = await seed("NORMAL", "1997-01-01T00:00:00Z", {
+    memberId: "TEST-ACTIVE",
+    wrongPolicy: true,
+  });
+  assert.equal(await processNextCoverage(worker, throwing), "FAILED");
+  assert.equal(calls, 0);
+  const mismatchState = await admin.query(
+    "SELECT failure_code,dispatch_started_at FROM app.verifications WHERE organization_id = $1 AND id = $2",
+    [mismatched.org, mismatched.id],
+  );
+  assert.deepEqual(mismatchState.rows[0], {
     failure_code: "INVALID_SNAPSHOT",
     dispatch_started_at: null,
   });
