@@ -14,6 +14,7 @@ import {
 } from "./healthie-context";
 import { prepareHealthieImportWithMapping } from "./healthie-import-plan";
 import type { HealthieWriteFence } from "./healthie-operation-store";
+import { reviewObservedAppointment } from "./healthie-source-review";
 
 // Internal sandbox import. No routes, credential lookup, external traffic,
 // outbound dispatch or update of existing clinical records. Optional local
@@ -42,6 +43,27 @@ export async function importHealthieVisit(
       "clinic:write",
       async (client) => {
         if (fence) await fence(client);
+        // Serialize source observations and first imports. A newer or
+        // conflicting observed appointment must not leave old checks active.
+        await client.query(
+          "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+          ["ehr-import:" + scope.connectionId],
+        );
+        if (
+          appointment.externalPatientId === patient.externalId &&
+          (await reviewObservedAppointment(
+            client,
+            actorId,
+            organizationId,
+            scope,
+            appointment,
+          ))
+        ) {
+          return {
+            kind: "REVIEW",
+            reason: "SOURCE_APPOINTMENT_REVIEW",
+          } as const;
+        }
         const plan = await prepareHealthieImportWithMapping(
           patient,
           policies,
@@ -58,12 +80,6 @@ export async function importHealthieVisit(
         );
         if (plan.kind !== "READY") return plan;
 
-        // Serialize both first imports and revision checks using the
-        // existing per-connection import lock.
-        await client.query(
-          "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
-          ["ehr-import:" + scope.connectionId],
-        );
         const revisions = [
           ["Coverage", plan.visit.policy.externalId, plan.revisions.policy],
           [

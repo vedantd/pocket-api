@@ -300,6 +300,106 @@ test("CC-HEALTHIE-STEDI-001: mapped clinical sync reaches real worker and tenant
         [clinic.id],
       );
       assert.equal(audit.rows[0].count, 2);
+
+      // A newer direct source observation cannot leave previously imported
+      // appointments actionable. Stale observations must not place holds.
+      const pending = { ...appointment, externalId: "502" };
+      assert.deepEqual(await sync(pending), {
+        kind: "COMPLETE",
+        total: 1,
+        imported: 1,
+        created: 1,
+        review: 0,
+      });
+      const queue = await owner.query(
+        `SELECT id,appointment_id FROM app.verifications
+         WHERE organization_id = $1 AND execution_state = 'QUEUED'`,
+        [clinic.id],
+      );
+      assert.equal(queue.rowCount, 1);
+      const { id, appointment_id: appointmentId } = queue.rows[0];
+      const base = "/v1/organizations/" + clinic.id;
+      const visitPath = base + "/appointments/" + appointmentId;
+      const checkPath = base + "/verifications/" + id;
+      const stale = {
+        ...pending,
+        sourceStatus: "Cancelled",
+        sourceUpdatedAt: "2026-11-30T12:00:00Z",
+      };
+      const review = {
+        kind: "COMPLETE",
+        total: 1,
+        imported: 0,
+        created: 0,
+        review: 1,
+      };
+      assert.deepEqual(await sync(stale), review);
+      assert.equal(
+        (await (await client.request(visitPath)).json()).status,
+        "scheduled",
+      );
+      const changed = {
+        ...pending,
+        scheduledAt: "2026-12-11T15:00:00Z",
+        sourceUpdatedAt: "2026-12-02T12:00:00Z",
+      };
+      assert.deepEqual(await sync(changed), review);
+      const held = await (await client.request(visitPath)).json();
+      assert.equal(held.status, "needs_review");
+      assert.equal(held.revision, 2);
+      assert.equal(held.scheduledAt, pending.scheduledAt.replace("Z", ".000Z"));
+      assert.deepEqual(await sync(changed), review);
+      assert.deepEqual(await sync(pending), review);
+      assert.deepEqual(await (await client.request(visitPath)).json(), held);
+      await client.request(base + "/verifications", {
+        method: "POST",
+        expected: 409,
+        headers: { "Idempotency-Key": randomUUID() },
+        body: {
+          appointmentId,
+          kind: "COVERAGE",
+          priority: "NORMAL",
+        },
+      });
+      let providerCalls = 0;
+      assert.equal(
+        await processNextCoverage(worker, {
+          name: "STEDI",
+          async verify() {
+            providerCalls++;
+            throw new Error("Held appointment reached provider");
+          },
+        }),
+        "NEEDS_REVIEW",
+      );
+      assert.equal(providerCalls, 0);
+      const blocked = await (await client.request(checkPath)).json();
+      assert.equal(blocked.failureCode, "CLINICAL_CONTEXT_CHANGED");
+      assert.equal(blocked.contextCurrent, false);
+      assert.equal(blocked.evidence, null);
+      const holds = await owner.query(
+        `SELECT count(*)::int AS count FROM app.audit_events
+         WHERE organization_id = $1 AND resource_id = $2
+           AND action = 'APPOINTMENT_SOURCE_REVIEW_REQUIRED'`,
+        [clinic.id, appointmentId],
+      );
+      assert.equal(holds.rows[0].count, 1);
+      // A completed result must also become historical, without rewriting
+      // its evidence or falsely labelling the source appointment cancelled.
+      assert.deepEqual(
+        await sync({
+          ...appointment,
+          sourceStatus: "Cancelled",
+          sourceUpdatedAt: "2026-12-02T12:00:00Z",
+        }),
+        review,
+      );
+      const historical = await (
+        await client.request(base + "/verifications/" + outcomes[0])
+      ).json();
+      assert.equal(historical.contextCurrent, false);
+      assert.equal(historical.coverageState, "ACTIVE");
+      assert.equal(historical.evidence.provider, "STEDI");
     } finally {
       await Promise.all([
         api.onApplicationShutdown(),
