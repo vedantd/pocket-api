@@ -12,6 +12,7 @@ import {
 import type { InvitableRole, Member, MemberPage } from "../lib/team";
 import "./workspace.css";
 import "./patient.css";
+import "./operations.css";
 
 function InviteForm({ clinic }: { clinic: Clinic }) {
   const pending = useRef(false);
@@ -60,8 +61,11 @@ function InviteForm({ clinic }: { clinic: Clinic }) {
   }
 
   return (
-    <form className="stack" onSubmit={submit}>
-      <h3>Invite synthetic team member</h3>
+    <form className="stack invite-form" onSubmit={submit}>
+      <div>
+        <h3>Invite synthetic team member</h3>
+        <p className="small">Assign access before sending an invitation.</p>
+      </div>
       <label>
         Email
         <input name="email" type="email" maxLength={254} required />
@@ -126,7 +130,7 @@ function MemberActions({
   }
 
   return (
-    <div className="stack">
+    <div className="stack member-actions">
       <label>
         New role
         <select
@@ -151,6 +155,7 @@ function MemberActions({
       {confirm ? (
         <>
           <button
+            className="operations-danger"
             type="button"
             disabled={busy}
             onClick={() =>
@@ -168,7 +173,12 @@ function MemberActions({
           </button>
         </>
       ) : (
-        <button type="button" disabled={busy} onClick={() => setConfirm(true)}>
+        <button
+          className="operations-danger"
+          type="button"
+          disabled={busy}
+          onClick={() => setConfirm(true)}
+        >
           Remove member
         </button>
       )}
@@ -210,6 +220,10 @@ function Members({
   if (!page) return <output>Loading members…</output>;
   return (
     <section className="worklist-card" aria-label="Clinic members">
+      <div className="worklist-title">
+        <h3>Clinic members</h3>
+        <span>{page.members.length} on this page</span>
+      </div>
       <div className="table-scroll">
         <table>
           <thead>
@@ -222,8 +236,22 @@ function Members({
           <tbody>
             {page.members.map((member) => (
               <tr key={member.userId}>
-                <td>{member.email}</td>
-                <td>{member.role}</td>
+                <td>
+                  <div className="member-identity">
+                    <span className="member-avatar" aria-hidden="true">
+                      {member.email.slice(0, 1).toUpperCase()}
+                    </span>
+                    <div>
+                      <strong>{member.email}</strong>
+                      {member.userId === actorId && <small>Your account</small>}
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <span className="operations-pill" data-state={member.role}>
+                    {member.role}
+                  </span>
+                </td>
                 <td>
                   <MemberActions
                     clinic={clinic}
@@ -280,6 +308,7 @@ export function TeamWorkspace({
         <div>
           <p className="eyebrow">ACCESS CONTROL</p>
           <h2>Team</h2>
+          <p className="small">Manage clinic memberships and access roles.</p>
         </div>
         <button type="button" onClick={refresh}>
           Refresh
