@@ -8,8 +8,8 @@ const entry = fileURLToPath(
 );
 
 export async function withWorkers(database, count, operation) {
-  if (count !== 1 && count !== 2) {
-    throw new Error("Harness supports one or two synthetic workers");
+  if (![1, 2, 4, 8].includes(count)) {
+    throw new Error("Harness supports 1, 2, 4 or 8 synthetic workers");
   }
   const workers = [];
   let result;
