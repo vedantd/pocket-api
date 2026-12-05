@@ -6,6 +6,7 @@ import { DatabaseModule } from "./database/database.module";
 import { EmailModule } from "./users/email.module";
 import { UsersModule } from "./users/users.module";
 import { OrganizationsModule } from "./organizations/organizations.module";
+import { PatientsModule } from "./patients/patients.module";
 import { HealthModule } from "./health/health.module";
 import type { Environment } from "./config/environment";
 
@@ -22,6 +23,7 @@ export class AppModule {
         UsersModule,
         AuthModule.register(config),
         OrganizationsModule,
+        PatientsModule,
       ],
     };
   }
