@@ -171,4 +171,43 @@ test("restricted HTTP patient endpoints enforce role, tenancy, dates and paginat
     patients: [],
     nextCursor: null,
   });
+  const correct = path(a) + "/" + patient.id + "/correct";
+  const change = {
+    firstName: "Corrected",
+    lastName: "Patient",
+    dateOfBirth: "1992-02-28",
+    revision: 1,
+  };
+  assert.equal(patient.revision, 1);
+  assert.equal(
+    (await request("POST", correct, viewer.cookie, change)).status,
+    403,
+  );
+  assert.equal(
+    (
+      await request(
+        "POST",
+        path(b) + "/" + patient.id + "/correct",
+        owner.cookie,
+        change,
+      )
+    ).status,
+    404,
+  );
+  const race = await Promise.all([
+    request("POST", correct, owner.cookie, change),
+    request("POST", correct, owner.cookie, change),
+  ]);
+  assert.deepEqual(race.map((r) => r.status).sort(), [200, 409]);
+  const updated = await race.find((r) => r.status === 200).json();
+  assert.equal(updated.revision, 2);
+  assert.equal(updated.firstName, "Corrected");
+  assert.equal(updated.dateOfBirth, "1992-02-28");
+  const corrections = await admin.query(
+    "SELECT actor_id,resource_id FROM app.audit_events WHERE organization_id = $1 AND action = 'PATIENT_CORRECTED'",
+    [a],
+  );
+  assert.deepEqual(corrections.rows, [
+    { actor_id: owner.id, resource_id: patient.id },
+  ]);
 });

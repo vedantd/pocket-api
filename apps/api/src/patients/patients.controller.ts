@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Inject,
   Param,
   ParseUUIDPipe,
@@ -18,7 +19,11 @@ import {
   TenantAccessGuard,
 } from "../organizations/tenant-access.guard";
 import type { TenantRequest } from "../organizations/tenant-access.guard";
-import { CreatePatientDto, ListPatientsDto } from "./patients.dto";
+import {
+  CorrectPatientDto,
+  CreatePatientDto,
+  ListPatientsDto,
+} from "./patients.dto";
 import { PatientsService } from "./patients.service";
 
 @ApiTags("patients")
@@ -48,6 +53,23 @@ export class PatientsController {
       req.actor.userId,
       req.tenant.organizationId,
       query.after,
+    );
+  }
+
+  @Post(":patientId/correct")
+  @HttpCode(200)
+  @RequirePermission("clinic:write")
+  correct(
+    @Req() req: TenantRequest,
+    @Param("patientId", new ParseUUIDPipe({ version: "4" })) patientId: string,
+    @Body() input: CorrectPatientDto,
+  ) {
+    if (!req.actor || !req.tenant) throw new UnauthorizedException();
+    return this.patients.correct(
+      req.actor.userId,
+      req.tenant.organizationId,
+      patientId,
+      input,
     );
   }
 

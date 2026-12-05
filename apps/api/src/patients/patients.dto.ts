@@ -2,11 +2,14 @@ import { ApiProperty } from "@nestjs/swagger";
 import { Transform } from "class-transformer";
 import {
   IsDateString,
+  IsInt,
   IsOptional,
   IsString,
   IsUUID,
   Length,
   Matches,
+  Max,
+  Min,
 } from "class-validator";
 
 export class CreatePatientDto {
@@ -30,6 +33,13 @@ export class CreatePatientDto {
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   @IsDateString({ strict: true })
   dateOfBirth!: string;
+}
+
+export class CorrectPatientDto extends CreatePatientDto {
+  @IsInt()
+  @Min(1)
+  @Max(2147483646)
+  revision!: number;
 }
 
 export class ListPatientsDto {
