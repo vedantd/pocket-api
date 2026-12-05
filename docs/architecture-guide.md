@@ -4,7 +4,7 @@
 
 ClearCheck demonstrates how an outpatient rehabilitation clinic can verify insurance before a visit, while preserving an auditable history and preventing cross-clinic access. This is a synthetic-only engineering demo, not a clinical decision system or a compliance certification.
 
-The diagrams describe the implemented boundaries at base commit `41b2d971`. They are logical views, not evidence of a deployed infrastructure environment. Source links point to the implementation; the API contract remains authoritative for request details.
+The diagrams describe the implemented boundaries reviewed at commit `0c4447ada4ee374f2f26f1e4cd0cc11ebd413de4`. They are logical views, not evidence of a deployed infrastructure environment. Source links point to the implementation; the API contract remains authoritative for request details.
 
 ## 1. System at a glance
 
@@ -95,11 +95,16 @@ sequenceDiagram
     A-->>C: 202 Accepted
     W->>D: Claim work with lease
     W->>D: Validate captured context
-    W->>D: Commit dispatch intent
-    Note over W,P: No open database transaction during I/O
-    W->>P: Bounded provider request
-    P-->>W: Evidence, rejection or uncertainty
-    W->>D: Lease-guarded terminal transition
+    W->>D: Lock and validate current clinical context
+    alt Clinical context changed
+        D-->>W: NEEDS_REVIEW, no dispatch
+    else Context current and lease valid
+        W->>D: Commit dispatch intent
+        Note over W,P: No open database transaction during I/O
+        W->>P: Bounded provider request
+        P-->>W: Evidence, rejection or uncertainty
+        W->>D: Lease-guarded terminal transition
+    end
     C->>A: Read verification detail
     A->>D: Read normalized result
     A-->>C: Execution state + coverage state
@@ -127,7 +132,9 @@ flowchart TD
     Q["QUEUED"] -->|"Claim with lease"| P["PROCESSING"]
     P --> V{"Snapshot valid?"}
     V -->|No| F["FAILED / UNKNOWN"]
-    V -->|Yes| I{"Dispatch intent committed?"}
+    V -->|Yes| S{"Current clinical context?"}
+    S -->|Changed| N
+    S -->|Valid| I{"Dispatch intent committed?"}
     I -->|No| R["No provider call; lease recovery"]
     I -->|Yes| X["Provider I/O · max 15s"]
     X -->|Evidence| C["COMPLETED"]
@@ -144,7 +151,7 @@ flowchart TD
     class F fail
 ```
 
-This diagram summarizes coverage execution and recovery policy; it does not claim exactly-once provider delivery. The worker uses a 60-second lease, requires 30 seconds of remaining lease time before dispatch and bounds provider I/O to at most 15 seconds. An expired or rejected lease cannot authorize a stale worker to finalize a result. After dispatch intent is committed, ambiguity is routed to review rather than blindly repeating the external call.
+This diagram summarizes coverage execution and recovery policy; it does not claim exactly-once provider delivery. The worker uses a 60-second lease, requires 30 seconds of remaining lease time before dispatch and bounds provider I/O to at most 15 seconds. An expired or rejected lease cannot authorize a stale worker to finalize a result. Before committing dispatch intent, the worker checks current patient revision, policy status and source-review flags, and linked appointment status/revision under database locks. A changed context goes to review without a provider call. Changes after intent may still occur; historical-result labeling remains necessary. After dispatch intent is committed, ambiguity is routed to review rather than blindly repeating the external call.
 
 Coverage and benefits processors alternate preference, probing the other queue when idle. This avoids one work kind monopolizing a single worker. See [coverage processing](../apps/api/src/worker/process-next-coverage.ts), [fair scheduling](../apps/api/src/worker/run-verification-worker.ts) and [lease recovery](../apps/api/src/worker/recover-verification-leases.ts).
 
@@ -158,14 +165,21 @@ flowchart LR
     D --> V["Verification submission"]
     V --> W["Eligibility worker"]
     W --> P["Mock or gated Stedi"]
-    H["Healthie sandbox transport"] -.->|"Separate connectivity probe"| S["Healthie staging API"]
+    S["Healthie staging API"] -->|"Approved bounded read"| H["Healthie sandbox transport"]
+    H --> O["Shared operation lease + observed mappings"]
+    O --> C{"Linked source conflict?"}
+    C -->|No| N
+    C -->|Yes| R["Durable clinical review hold"]
+    R --> D
     classDef domain fill:#e0f2fe,stroke:#0369a1,color:#0c4a6e
     classDef external fill:#ede9fe,stroke:#7c3aed,color:#4c1d95
-    class N,I,V,W domain
+    class N,I,V,W,O,C,R domain
     class F,P,H,S external
 ```
 
-Clinical ingestion supplies domain records; eligibility evaluates a captured visit or ad hoc context against payer evidence. The synthetic FHIR importer normalizes before persistence. Healthie has a dedicated sandbox transport and connectivity probe; this diagram deliberately does not represent a live Healthie-to-clinic synchronization as implemented or validated.
+Clinical ingestion supplies domain records; eligibility evaluates a captured visit or ad hoc context against payer evidence. The synthetic FHIR importer normalizes before persistence. Healthie has a dedicated sandbox transport, bounded approved-fixture reader, explicit mapping confirmation and local synchronization. Its combined lifecycle is validated with injected provider responses; authenticated clinical reads and dated Stedi acceptance remain separate unverified checkpoints.
+
+The coordinator stores a bounded per-connection lease, read cooldown and single-use mapping preview in PostgreSQL. Each clinical import or mapping write checks its fencing token in the transaction. An observed nonstale source conflict can place linked records on hold without overwriting clinical identity or historical evidence. An owner may retire a held appointment locally; missing/deleted source records and patient/policy hold resolution remain limitations. See [operation coordinator](healthie-operation-coordinator.md), [clinical source review](healthie-clinical-source-review.md) and [dispatch barrier](clinical-dispatch-barrier.md).
 
 Provider transport should not own tenancy, persistence or eligibility decisions. Adding another EHR should reuse the normalized import boundary rather than duplicate clinical writes inside its SDK/client. See [FHIR entrypoint](../apps/api/src/ehr/import-r4-visit.ts), [synthetic EHR service](../apps/api/src/ehr/ehr-demo.service.ts) and [Healthie transport](../apps/api/src/ehr/providers/healthie/healthie.client.ts).
 
@@ -184,7 +198,7 @@ The following are interpretations of the implementation, not historical ADRs or 
 
 ## 7. Deployment and scale: boundaries before orchestration
 
-The API and worker have separate process entrypoints and database pool settings, making independent scaling a reasonable next step. The worker source permits an explicitly gated synthetic-cloud configuration with mock coverage only. This does not establish that any Kubernetes or AWS environment is deployed, load-tested or suitable for PHI.
+The API and worker have separate process entrypoints and database pool settings. Independent worker scaling has been demonstrated in a disposable kind cluster with KEDA: desired replicas increased from one to three, 500 synthetic jobs drained with one claim each, and the worker returned to one replica. See the [actual CI run](https://github.com/vedantd/pocket-api/actions/runs/47579441334). This is not production throughput or exactly-once external delivery evidence. The worker source permits an explicitly gated synthetic-cloud configuration with mock coverage only. This does not establish a deployed AWS environment, production load capacity or suitability for PHI.
 
 A deployment should budget database connections across API replicas, worker replicas, migrations and operations; measure queue age, claim latency and provider error rate before choosing replica counts. Preserve restricted database roles, bounded provider concurrency, readiness probes, graceful shutdown and lease recovery. A larger worker fleet must not create unbounded provider traffic.
 
