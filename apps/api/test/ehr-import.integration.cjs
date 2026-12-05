@@ -174,7 +174,7 @@ test("EHR import is atomic, replayable and tenant scoped", async (t) => {
       4,
     );
     const events = await c.query(
-      "SELECT action FROM app.audit_events ORDER BY action",
+      "SELECT action FROM app.read_audit_history(NULL) ORDER BY action",
     );
     assert.deepEqual(
       events.rows.map((row) => row.action),
