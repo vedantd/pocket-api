@@ -186,7 +186,11 @@ test("restricted workers claim distinct jobs and atomically audit ownership", as
   );
   assert.deepEqual(
     events.rows.map((row) => row.action),
-    ["VERIFICATION_CLAIMED", "VERIFICATION_DISPATCH_STARTED", "VERIFICATION_COMPLETED"],
+    [
+      "VERIFICATION_CLAIMED",
+      "VERIFICATION_DISPATCH_STARTED",
+      "VERIFICATION_COMPLETED",
+    ],
   );
   const invalid = {
     execution: "FAILED",
