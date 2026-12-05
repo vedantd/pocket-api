@@ -141,6 +141,7 @@ export function PatientChecks({
                 patient={patient}
                 policies={policies}
                 onLockChange={setScheduleLocked}
+                showHeading={false}
               />
             </FocusedDialog>
           )}
