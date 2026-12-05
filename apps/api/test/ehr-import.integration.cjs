@@ -164,9 +164,13 @@ test("EHR import is atomic, replayable and tenant scoped", async (t) => {
       (await c.query("SELECT id FROM app.insurance_policies")).rowCount,
       1,
     );
-    assert.equal((await c.query("SELECT id FROM app.appointments")).rowCount, 2);
     assert.equal(
-      (await c.query("SELECT external_id FROM app.ehr_resource_links")).rowCount,
+      (await c.query("SELECT id FROM app.appointments")).rowCount,
+      2,
+    );
+    assert.equal(
+      (await c.query("SELECT external_id FROM app.ehr_resource_links"))
+        .rowCount,
       4,
     );
     const events = await c.query(
