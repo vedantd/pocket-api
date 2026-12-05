@@ -249,7 +249,10 @@ export function VerificationWorkspace({ clinic }: { clinic: Clinic }) {
             filters={query.filters}
             search={query.search}
           />
-          <button type="button" onClick={() => setRevision((value) => value + 1)}>
+          <button
+            type="button"
+            onClick={() => setRevision((value) => value + 1)}
+          >
             Refresh
           </button>
         </div>
