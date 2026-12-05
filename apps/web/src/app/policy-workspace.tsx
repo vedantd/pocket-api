@@ -344,7 +344,11 @@ function PolicyPage({
                       className="policy-state"
                       data-enabled={policy.enabled}
                     >
-                      {policy.enabled ? "Enabled" : "Disabled"}
+                      {!policy.enabled
+                        ? "Disabled"
+                        : policy.sourceReviewRequired
+                          ? "Source needs review"
+                          : "Enabled"}
                     </span>
                   </td>
                   {clinic.role !== "viewer" && (

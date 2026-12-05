@@ -31,6 +31,7 @@ export function verificationCsv(
     "requested_at_utc",
     "finished_at_utc",
     "failure_code",
+    "local_context_at_export",
   ];
   return (
     [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n") +

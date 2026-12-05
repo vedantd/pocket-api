@@ -14,6 +14,7 @@ import { VerificationsModule } from "./verifications/verifications.module";
 import { LocationsModule } from "./locations/locations.module";
 import { HealthModule } from "./health/health.module";
 import { EhrDemoModule } from "./ehr/ehr-demo.module";
+import { HealthieLocalModule } from "./ehr/providers/healthie/healthie-local.module";
 import type { Environment } from "./config/environment";
 
 @Module({})
@@ -36,6 +37,9 @@ export class AppModule {
         VerificationsModule,
         AuditHistoryModule,
         ...(config.nodeEnv !== "production" ? [EhrDemoModule] : []),
+        ...(config.nodeEnv === "development" && config.healthieLocalHttpEnabled
+          ? [HealthieLocalModule]
+          : []),
       ],
     };
   }

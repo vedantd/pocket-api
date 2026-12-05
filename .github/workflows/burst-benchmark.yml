@@ -1,0 +1,61 @@
+name: Verification burst benchmark
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - '.github/workflows/burst-benchmark.yml'
+      - 'tools/test-harness/integration/burst.integration.mjs'
+      - 'tools/test-harness/src/environment/worker.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: burst-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  burst:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        workers: [1, 2, 4, 8]
+    env:
+      CLEARCHECK_BURST_JOBS: "500"
+      CLEARCHECK_BURST_WORKERS: ${{ matrix.workers }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npm run build -w @clearcheck/api
+      - name: Run synthetic burst and collect aggregate evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test tools/test-harness/integration/burst.integration.mjs | tee burst.log
+          node --input-type=module <<'JS'
+          import { readFileSync, writeFileSync } from "node:fs";
+          const lines = readFileSync("burst.log", "utf8").split("\n");
+          const result = lines.find(line => line.startsWith("# {") && line.includes('"submissionP95Ms"'));
+          if (!result) throw new Error("Missing benchmark evidence");
+          const data = JSON.parse(result.slice(2));
+          if (data.jobs !== 500 || data.replicas !== Number(process.env.CLEARCHECK_BURST_WORKERS)) throw new Error("Unexpected benchmark configuration");
+          writeFileSync("burst-summary.json", JSON.stringify(data, null, 2) + "\n");
+          JS
+          {
+            echo '### Synthetic 500-job verification burst'
+            echo 'Independent CI runner; mock provider; not a Kubernetes or clearinghouse benchmark.'
+            echo '```json'
+            cat burst-summary.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: burst-workers-${{ matrix.workers }}
+          path: burst-summary.json
+          if-no-files-found: error
+          retention-days: 7

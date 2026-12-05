@@ -9,8 +9,8 @@ import type {
 import { validateCoverageResult } from "./validate-coverage-result";
 import { validateVerificationSnapshot } from "./validate-verification-snapshot";
 import {
-  beginDispatch,
   completeVerification,
+  prepareDispatch,
   finishVerification,
 } from "./verification-transitions";
 
@@ -93,7 +93,8 @@ export async function processNextCoverage(
 
   // The database enforces 30s headroom on a 60s lease. If intent cannot
   // be committed, never call the provider, including ambiguous DB errors.
-  if (!(await beginDispatch(db, claim))) return "LEASE_NOT_ACCEPTED";
+  const dispatch = await prepareDispatch(db, claim, "COVERAGE");
+  if (dispatch !== "DISPATCH") return dispatch;
 
   const result = await boundedVerify(
     provider,

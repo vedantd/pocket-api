@@ -10,6 +10,7 @@ export interface Patient extends PatientInput {
   id: string;
   createdAt: string;
   revision: number;
+  sourceReviewRequired?: boolean;
 }
 
 export interface PatientPage {
@@ -48,6 +49,7 @@ export interface Policy {
   relationship: Relationship;
   priority: number;
   enabled: boolean;
+  sourceReviewRequired?: boolean;
   createdAt: string;
 }
 

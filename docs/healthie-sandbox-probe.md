@@ -53,3 +53,16 @@ then implement pinned read-only resource queries and mapping tests.
 The eventual connection must verify the expected external organization
 identity and store credential references rather than plaintext keys.
 Never commit the key or use real patient records.
+
+## Trusted-main CI checkpoint
+
+The Healthie sandbox connectivity workflow runs once when its definition lands
+on main, or by manual dispatch on main. It uses the repository sandbox secrets
+`HEALTHIE_API_KEY` and optional `HEALTHIE_AUTHORIZATION_SHARD` only in the probe
+step; an absent optional secret is unset before execution. It makes one bounded
+identity request, logs only a status, and does not enumerate patients. Do not
+rerun an unchanged failed checkpoint without investigating the reason.
+
+Clinical read validation remains blocked until an explicitly synthetic patient
+ID, expected organization ID and bounded appointment window are available.
+A successful connectivity probe is not evidence of clinical synchronization.

@@ -20,11 +20,12 @@ interface PolicyRow {
   relationship: string;
   priority: number;
   enabled: boolean;
+  source_review_required: boolean;
   created_at: Date;
 }
 
 // Never retrieve raw member/group identifiers in browser-facing queries.
-const fields = `id, patient_id, payer_id, payer_name, relationship, priority, enabled, created_at,
+const fields = `id, patient_id, payer_id, payer_name, relationship, priority, enabled, source_review_required, created_at,
   CASE WHEN length(member_id) > 4 THEN '****' || right(member_id,4) ELSE '****' END AS masked_member_id,
   CASE WHEN group_number IS NULL THEN NULL WHEN length(group_number) > 4 THEN '****' || right(group_number,4)
     ELSE '****' END AS masked_group_number`;
@@ -39,6 +40,7 @@ const summary = (row: PolicyRow) => ({
   relationship: row.relationship,
   priority: row.priority,
   enabled: row.enabled,
+  ...(row.source_review_required ? { sourceReviewRequired: true } : {}),
   createdAt: row.created_at.toISOString(),
 });
 
