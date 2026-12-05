@@ -8,6 +8,7 @@ import {
 } from "@nestjs/common";
 import { recordAudit } from "../audit/record-audit";
 import { TenantDatabase } from "../database/tenant-database";
+import { verificationCsv } from "./verification-csv";
 import { canonicalSubmission } from "./verification-input";
 import type { VerificationSnapshotV1 } from "./verification-input";
 import type {
@@ -114,6 +115,15 @@ const response = (row: CheckRow) => ({
 });
 
 // Both page and aggregate queries use the same filter and join contract.
+const worklistSelect = `SELECT v.id,v.execution_state,v.coverage_state,v.requested_at,
+             v.kind,v.priority,v.patient_id,v.policy_id,v.location_id,v.parent_id,
+             v.appointment_id,v.patient_revision,v.service_type,v.finished_at,
+             v.failure_code,to_char(v.service_date,'YYYY-MM-DD') AS service_date,
+             p.first_name AS patient_first_name,p.last_name AS patient_last_name,
+             p.revision AS current_patient_revision,i.payer_name,
+             CASE WHEN length(i.member_id) <= 4 THEN '****'
+                  ELSE '****' || right(i.member_id,4) END AS masked_member_id,
+             l.name AS location_name`;
 const worklistFrom = `
            FROM app.verifications v
            JOIN app.patients p
@@ -213,15 +223,7 @@ export class VerificationsService {
         // Look up the cursor in the same tenant, using exact PostgreSQL
         // timestamp precision rather than rounding through JavaScript Dates.
         const result = await client.query<WorklistRow>(
-          `SELECT v.id,v.execution_state,v.coverage_state,v.requested_at,
-             v.kind,v.priority,v.patient_id,v.policy_id,v.location_id,v.parent_id,
-             v.appointment_id,v.patient_revision,v.service_type,v.finished_at,
-             v.failure_code,to_char(v.service_date,'YYYY-MM-DD') AS service_date,
-             p.first_name AS patient_first_name,p.last_name AS patient_last_name,
-             p.revision AS current_patient_revision,i.payer_name,
-             CASE WHEN length(i.member_id) <= 4 THEN '****'
-                  ELSE '****' || right(i.member_id,4) END AS masked_member_id,
-             l.name AS location_name
+          `${worklistSelect}
            ${worklistFrom}
            ${worklistWhere}
              AND ($12::uuid IS NULL OR (v.requested_at,v.id) < (
@@ -255,6 +257,67 @@ export class VerificationsService {
           nextCursor:
             result.rows.length > 50 ? (rows.at(-1)?.id ?? null) : null,
         };
+      },
+    );
+  }
+
+  async exportCsv(
+    actorId: string,
+    organizationId: string,
+    filters: ListVerificationsDto,
+    searchBy?: SearchVerificationsDto["searchBy"],
+    rawQuery?: string,
+  ) {
+    if (filters.after) {
+      throw new BadRequestException("Exports do not accept cursors");
+    }
+    const params = worklistParams(organizationId, filters, searchBy, rawQuery);
+    return this.tenant.run(
+      actorId,
+      organizationId,
+      "eligibility:export",
+      async (client) => {
+        const result = await client.query<WorklistRow>(
+          `${worklistSelect}
+           ${worklistFrom}
+           ${worklistWhere}
+           ORDER BY v.requested_at DESC,v.id DESC LIMIT 1001`,
+          params,
+        );
+        if (result.rows.length > 1000) {
+          throw new BadRequestException(
+            "Narrow filters to at most 1000 checks",
+          );
+        }
+        const csv = verificationCsv(
+          result.rows.map((row) => [
+            row.id,
+            row.parent_id,
+            row.patient_first_name + " " + row.patient_last_name,
+            row.masked_member_id,
+            row.payer_name,
+            row.location_name,
+            row.kind,
+            row.priority,
+            row.execution_state,
+            row.coverage_state,
+            row.service_date,
+            row.service_type,
+            row.patient_revision,
+            row.current_patient_revision,
+            row.requested_at.toISOString(),
+            row.finished_at?.toISOString() ?? null,
+            row.failure_code,
+          ]),
+        );
+        const exportId = randomUUID();
+        await recordAudit(client, {
+          organizationId,
+          actorId,
+          action: "VERIFICATION_EXPORTED",
+          resourceId: exportId,
+        });
+        return { csv, exportId };
       },
     );
   }

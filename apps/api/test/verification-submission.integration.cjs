@@ -554,4 +554,119 @@ test("restricted verification submissions are idempotent, isolated and atomic", 
     404,
   );
   assert.equal((await request("GET", benefitsPath, null)).status, 401);
+
+  const exportPath = endpoint(a) + "/export";
+  const deniedExport = await request("POST", exportPath, viewer.cookie, {});
+  assert.equal(deniedExport.status, 403);
+  const downloaded = await request("POST", exportPath, owner.cookie, {
+    kind: "BENEFITS",
+  });
+  assert.equal(downloaded.status, 200);
+  assert.match(downloaded.headers.get("content-type"), /^text\/csv/);
+  assert.match(downloaded.headers.get("cache-control"), /no-store/);
+  const attachment = downloaded.headers.get("content-disposition");
+  const exportId = /verifications-([0-9a-f-]+)\.csv/.exec(attachment)[1];
+  const csv = await downloaded.text();
+  assert.equal(csv.split("\r\n").length, 3);
+  assert.ok(csv.includes(first.id));
+  assert.ok(csv.includes("****TIVE"));
+  assert.equal(csv.includes("TEST-ACTIVE"), false);
+  assert.equal(csv.includes(coverageCheck.id), false);
+  const auditExport = await admin.query(
+    `SELECT actor_id,action FROM app.audit_events
+      WHERE organization_id = $1 AND resource_id = $2`,
+    [a, exportId],
+  );
+  assert.deepEqual(auditExport.rows, [
+    { actor_id: owner.id, action: "VERIFICATION_EXPORTED" },
+  ]);
+  const searchExport = await request(
+    "POST",
+    endpoint(a) + "/search/export",
+    owner.cookie,
+    { searchBy: "MEMBER_ID", query: "TEST-ACTIVE", kind: "BENEFITS" },
+  );
+  assert.equal(searchExport.status, 200);
+  assert.equal(await searchExport.text(), csv);
+  const empty = await request(
+    "POST",
+    endpoint(b) + "/export",
+    owner.cookie,
+    {},
+  );
+  assert.equal(empty.status, 200);
+  assert.equal((await empty.text()).split("\r\n").length, 2);
+  assert.equal(
+    (
+      await request("POST", exportPath, owner.cookie, {
+        after: coverageCheck.id,
+      })
+    ).status,
+    400,
+  );
+
+  // Never release an export if its audit event cannot be committed.
+  await admin.query(
+    "REVOKE INSERT (organization_id,actor_id,action,resource_id) ON app.audit_events FROM clearcheck_api",
+  );
+  try {
+    const failedExport = await request("POST", exportPath, owner.cookie, {});
+    assert.equal(failedExport.status, 500);
+    assert.equal(
+      (failedExport.headers.get("content-type") ?? "").includes("text/csv"),
+      false,
+    );
+  } finally {
+    await admin.query(
+      "GRANT INSERT (organization_id,actor_id,action,resource_id) ON app.audit_events TO clearcheck_api",
+    );
+  }
+  const exportCount = await admin.query(
+    "SELECT count(*)::int AS count FROM app.audit_events WHERE organization_id = $1 AND action = 'VERIFICATION_EXPORTED'",
+    [a],
+  );
+  assert.equal(exportCount.rows[0].count, 2);
+
+  // Terminal fixtures avoid the in-flight uniqueness constraint. Use a
+  // single INSERT to exercise the boundary without 1000 HTTP mutations.
+  await admin.query(
+    `INSERT INTO app.verifications
+       (organization_id,patient_id,policy_id,location_id,requested_by,
+        kind,priority,patient_revision,service_date,execution_state,requested_at,finished_at)
+     SELECT organization_id,patient_id,policy_id,location_id,requested_by,
+        'COVERAGE','NORMAL',patient_revision,service_date,'FAILED',
+        '2001-01-01T00:00:00.123456Z'::timestamptz,clock_timestamp()
+     FROM app.verifications CROSS JOIN generate_series(1,1001)
+     WHERE organization_id = $1 AND id = $2`,
+    [a, coverageCheck.id],
+  );
+  const oversized = await request("POST", exportPath, owner.cookie, {});
+  assert.equal(oversized.status, 400);
+  assert.equal(
+    (oversized.headers.get("content-type") ?? "").includes("text/csv"),
+    false,
+  );
+  const afterOversized = await admin.query(
+    "SELECT count(*)::int AS count FROM app.audit_events WHERE organization_id = $1 AND action = 'VERIFICATION_EXPORTED'",
+    [a],
+  );
+  assert.equal(afterOversized.rows[0].count, 2);
+
+  // All 1001 fixtures have the same microsecond-precision timestamp.
+  // Traverse the complete keyset without omissions or duplicate rows.
+  const fixedFilter = "?from=2001-01-01&through=2001-01-01";
+  const seen = new Set();
+  let cursor = null;
+  for (let page = 0; page < 21; page++) {
+    const suffix = cursor ? fixedFilter + "&after=" + cursor : fixedFilter;
+    const resultPage = await list(suffix);
+    for (const row of resultPage.verifications) {
+      assert.equal(seen.has(row.id), false);
+      seen.add(row.id);
+    }
+    cursor = resultPage.nextCursor;
+    if (cursor === null) break;
+  }
+  assert.equal(cursor, null);
+  assert.equal(seen.size, 1001);
 });

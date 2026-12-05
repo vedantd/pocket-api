@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   Headers,
   HttpCode,
   Inject,
@@ -11,6 +12,7 @@ import {
   Post,
   Query,
   Req,
+  StreamableFile,
   UnauthorizedException,
   UseGuards,
 } from "@nestjs/common";
@@ -93,6 +95,48 @@ export class VerificationsController {
       filters.searchBy,
       filters.query,
     );
+  }
+
+  @Post("export")
+  @HttpCode(200)
+  @Header("Cache-Control", "no-store")
+  @RequirePermission("eligibility:export")
+  async export(
+    @Req() req: TenantRequest,
+    @Body() filters: ListVerificationsDto,
+  ) {
+    if (!req.actor || !req.tenant) throw new UnauthorizedException();
+    const result = await this.verifications.exportCsv(
+      req.actor.userId,
+      req.tenant.organizationId,
+      filters,
+    );
+    return new StreamableFile(Buffer.from(result.csv, "utf8"), {
+      type: "text/csv; charset=utf-8",
+      disposition: `attachment; filename="verifications-${result.exportId}.csv"`,
+    });
+  }
+
+  @Post("search/export")
+  @HttpCode(200)
+  @Header("Cache-Control", "no-store")
+  @RequirePermission("eligibility:export")
+  async searchExport(
+    @Req() req: TenantRequest,
+    @Body() filters: SearchVerificationsDto,
+  ) {
+    if (!req.actor || !req.tenant) throw new UnauthorizedException();
+    const result = await this.verifications.exportCsv(
+      req.actor.userId,
+      req.tenant.organizationId,
+      filters,
+      filters.searchBy,
+      filters.query,
+    );
+    return new StreamableFile(Buffer.from(result.csv, "utf8"), {
+      type: "text/csv; charset=utf-8",
+      disposition: `attachment; filename="verifications-${result.exportId}.csv"`,
+    });
   }
 
   @Get(":verificationId")
