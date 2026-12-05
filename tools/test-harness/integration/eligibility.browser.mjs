@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { mkdir } from "node:fs/promises";
+import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { test } from "node:test";
 import { chromium } from "playwright";
@@ -81,7 +83,6 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
           await page.getByLabel("Clinic name").fill("Synthetic browser clinic");
           await page.getByLabel("Synthetic NPI").fill("1234567893");
           await page.getByRole("button", { name: "Create clinic" }).click();
-          await page.getByRole("button", { name: "Open workspace" }).click();
           await page
             .getByRole("heading", { name: "Verifications", exact: true })
             .waitFor();
@@ -159,20 +160,41 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
           );
           await detail.getByRole("button", { name: "Close result" }).click();
 
+          const screenshotDir = resolve(
+            "test-results",
+            "workspace-screenshots",
+          );
+          await mkdir(screenshotDir, { recursive: true });
+          await page.screenshot({
+            path: resolve(screenshotDir, "desktop.png"),
+          });
           for (const [nav, heading] of [
             ["Patients", "Patient directory"],
             ["Appointments", "Scheduled visits"],
             ["Team", "Clinic members"],
             ["Audit history", "Activity log"],
           ]) {
+            if (nav === "Team") {
+              await page
+                .getByRole("button", { name: "Settings", exact: true })
+                .click();
+            }
             await page.getByRole("button", { name: nav, exact: true }).click();
             await page
               .getByRole("heading", { name: heading, exact: true })
               .waitFor();
           }
+          await page.goBack();
+          await page.getByRole("heading", { name: "Clinic members" }).waitFor();
+          await page.reload();
+          await page.getByRole("heading", { name: "Clinic members" }).waitFor();
+          await page.goForward();
+          await page.getByRole("heading", { name: "Activity log" }).waitFor();
+          await page.getByRole("button", { name: "Collapse sidebar" }).click();
+          await page.getByRole("button", { name: "Expand sidebar" }).click();
           await page.setViewportSize({ width: 390, height: 844 });
           await page
-            .getByRole("button", { name: "Verifications", exact: true })
+            .getByRole("button", { name: "All checks", exact: true })
             .click();
           await page
             .getByRole("heading", { name: "Verification worklist" })
@@ -181,6 +203,7 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
             () => document.documentElement.scrollWidth <= window.innerWidth + 1,
           );
           assert.ok(fits, "Mobile workspace must not overflow the viewport");
+          await page.screenshot({ path: resolve(screenshotDir, "mobile.png") });
 
           await register(otherPage, api.mailbox);
           const otherClinics = await (

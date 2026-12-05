@@ -71,3 +71,11 @@ jobs:
           NODE_ENV: production
           API_INTERNAL_ORIGIN: http://127.0.0.1:3001
       - run: npm --prefix tools/test-harness run test:browser
+      - name: Upload synthetic workspace screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: workspace-screenshots
+          path: tools/test-harness/test-results/workspace-screenshots/*.png
+          if-no-files-found: ignore
+          retention-days: 7
