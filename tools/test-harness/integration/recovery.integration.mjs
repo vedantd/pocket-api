@@ -85,10 +85,15 @@ test("CC-RECOVERY-001: expired leases fence stale workers and uncertain dispatch
         }),
         false,
       );
-      assert.equal(
-        await processNextCoverage(db, new MockCoverageProvider()),
-        "COMPLETED",
-      );
+      // Recovery schedules a first retry five seconds in the future.
+      // Respect the real backoff instead of rewriting available_at.
+      const deadline = performance.now() + 15000;
+      let result = "IDLE";
+      while (result === "IDLE" && performance.now() < deadline) {
+        result = await processNextCoverage(db, new MockCoverageProvider());
+        if (result === "IDLE") await delay(250);
+      }
+      assert.equal(result, "COMPLETED");
       const retried = await (
         await client.request(base + "/verifications/" + before.id)
       ).json();
