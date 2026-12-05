@@ -58,3 +58,17 @@
     margin-left: 0;
   }
 }
+
+.integration-mapping-fields {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  margin: 12px 0;
+}
+
+.integration-mapping-fields > div,
+.integration-mapping-fields > label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}

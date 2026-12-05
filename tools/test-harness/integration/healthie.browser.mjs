@@ -136,6 +136,48 @@ test("CC-BROWSER-004: integration interactions preserve confirmed and uncertain 
           const sync = section.getByRole("button", {
             name: "Sync appointments",
           });
+          const previewId = randomUUID();
+          let confirmations = 0;
+          await page.route(webOrigin + path + "/mapping-preview", (route) => {
+            assert.deepEqual(route.request().postDataJSON(), {});
+            return route.fulfill({
+              json: {
+                kind: "PREVIEW",
+                previewId,
+                payer: { externalPlanId: "plan", sourcePayerId: "payer" },
+                appointmentTypes: ["therapy"],
+              },
+            });
+          });
+          await page.route(webOrigin + path + "/mapping-confirm", (route) => {
+            confirmations++;
+            assert.deepEqual(route.request().postDataJSON(), {
+              previewId,
+              eligibilityProvider: "mock",
+              externalAppointmentTypeId: "therapy",
+              serviceType: "PT",
+              timeZone: "America/New_York",
+            });
+            return route.fulfill({ json: { kind: "CONFIRMED" } });
+          });
+          await section.getByRole("button", { name: "Discover mappings" }).click();
+          const confirm = section.getByRole("button", { name: "Confirm mappings" });
+          await confirm.waitFor();
+          assert.equal(await confirm.isDisabled(), true);
+          assert.equal(await sync.isDisabled(), true);
+          assert.equal(await refresh.isDisabled(), true);
+          for (const [label, option] of [
+            ["Eligibility provider", "Mock coverage"],
+            ["Appointment type", "therapy"],
+            ["Therapy discipline", "Physical therapy"],
+          ]) {
+            await section.getByRole("combobox", { name: label }).click();
+            await page.getByRole("option", { name: option, exact: true }).click();
+          }
+          await section.getByLabel("Clinic time zone").fill("America/New_York");
+          await confirm.click();
+          await section.getByText(/Mappings confirmed/).waitFor();
+          assert.equal(confirmations, 1);
           await sync.click();
           await dispatched;
           try {
