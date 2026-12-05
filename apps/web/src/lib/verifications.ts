@@ -1,4 +1,4 @@
-import { apiRequest, clinicPath } from "./api";
+import { apiRequest, clinicPath } from "./api.ts";
 
 export type ExecutionState =
   | "QUEUED"
