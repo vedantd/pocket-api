@@ -115,7 +115,8 @@
   flex-wrap: wrap;
 }
 
-.clinic-shell[data-collapsed="true"] :is(
+.clinic-shell[data-collapsed="true"]
+  :is(
     .brand-name,
     .clinic-picker,
     .clinic-role,
