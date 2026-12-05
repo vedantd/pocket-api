@@ -120,3 +120,29 @@ export function completeRegistration(token: string, password: string) {
     body: { token, password },
   });
 }
+
+export async function googleSignInEnabled(signal?: AbortSignal) {
+  const result = await apiRequest<{ enabled: boolean }>(
+    "/v1/auth/google/status",
+    signal ? { signal } : {},
+  );
+  return result.enabled === true;
+}
+
+export async function startGoogleSignIn() {
+  const result = await apiRequest<{ authorizationUrl: string }>(
+    "/v1/auth/google/start",
+    { method: "POST" },
+  );
+  const url = new URL(result.authorizationUrl);
+  if (
+    url.origin !== "https://accounts.google.com" ||
+    url.pathname !== "/o/oauth2/v2/auth" ||
+    url.username ||
+    url.password ||
+    url.hash
+  ) {
+    throw new Error("Invalid Google authorization destination");
+  }
+  return url.href;
+}
