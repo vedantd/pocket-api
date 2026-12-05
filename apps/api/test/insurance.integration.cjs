@@ -110,14 +110,8 @@ test("restricted insurance HTTP endpoints mask identifiers and serialize priorit
     (await request("POST", policies(a), viewer.cookie, input)).status,
     403,
   );
-  assert.equal(
-    (await request("GET", policies(b), owner.cookie)).status,
-    404,
-  );
-  assert.equal(
-    (await request("GET", policies(b), viewer.cookie)).status,
-    403,
-  );
+  assert.equal((await request("GET", policies(b), owner.cookie)).status, 404);
+  assert.equal((await request("GET", policies(b), viewer.cookie)).status, 403);
   const child = { ...input, priority: 2, relationship: "child" };
   assert.equal(
     (await request("POST", policies(a), owner.cookie, child)).status,
