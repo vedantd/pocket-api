@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
+import { AccountSecurity } from "./account-security";
 import { EntryFrame } from "./entry-frame";
 import {
   ApiError,
@@ -64,6 +65,8 @@ export function SessionWorkspace() {
   const [creating, setCreating] = useState(false);
   const [opened, setOpened] = useState(false);
   const [googleEnabled, setGoogleEnabled] = useState(false);
+  const [securityOpen, setSecurityOpen] = useState(false);
+  const [linkReady, setLinkReady] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -78,10 +81,17 @@ export function SessionWorkspace() {
         if (!controller.signal.aborted) setGoogleEnabled(false);
       });
     const url = new URL(window.location.href);
-    if (url.searchParams.get("auth") === "google-error") {
+    const authResult = url.searchParams.get("auth");
+    if (authResult === "google-link-ready") {
+      setLinkReady(true);
+      setSecurityOpen(true);
+    }
+    if (authResult === "google-error") {
       setError(
         "Google sign-in was unsuccessful. Try again or use your original sign-in method.",
       );
+    }
+    if (authResult === "google-error" || authResult === "google-link-ready") {
       url.searchParams.delete("auth");
       window.history.replaceState(
         null,
@@ -197,6 +207,8 @@ export function SessionWorkspace() {
       setOpened(false);
       setEmail("");
       changeScreen("login");
+      setSecurityOpen(false);
+      setLinkReady(false);
       setSession({ state: "anonymous" });
     });
   }
@@ -363,6 +375,21 @@ export function SessionWorkspace() {
     );
   }
 
+  if (securityOpen) {
+    return (
+      <AccountSecurity
+        email={session.actor.email}
+        googleEnabled={googleEnabled}
+        linkReady={linkReady}
+        onDismissLink={() => setLinkReady(false)}
+        onClose={() => {
+          setSecurityOpen(false);
+          setLinkReady(false);
+          setOpened(false);
+        }}
+      />
+    );
+  }
   const clinic = session.clinics.find((item) => item.id === selected);
   if (clinic && opened) {
     return (
@@ -375,6 +402,7 @@ export function SessionWorkspace() {
           busy={busy}
           onSwitch={setSelected}
           onManage={() => setOpened(false)}
+          onSecurity={() => setSecurityOpen(true)}
           onRefresh={() => void refresh()}
           onLogout={signOut}
         />
@@ -388,6 +416,14 @@ export function SessionWorkspace() {
         <h2>{clinic ? clinic.name : "Choose a clinic"}</h2>
         <p className="small">Signed in as {session.actor.email}</p>
         {feedback}
+        <button
+          className="secondary"
+          type="button"
+          disabled={busy}
+          onClick={() => setSecurityOpen(true)}
+        >
+          Account security
+        </button>
         {session.clinics.length > 0 && (
           <label>
             Clinic

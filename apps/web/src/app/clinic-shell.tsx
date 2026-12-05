@@ -17,6 +17,7 @@ interface Props {
   busy: boolean;
   onSwitch: (id: string) => void;
   onManage: () => void;
+  onSecurity: () => void;
   onRefresh: () => void;
   onLogout: () => void;
 }
@@ -28,6 +29,7 @@ export function ClinicShell({
   busy,
   onSwitch,
   onManage,
+  onSecurity,
   onRefresh,
   onLogout,
 }: Props) {
@@ -118,6 +120,9 @@ export function ClinicShell({
             </div>
           </div>
           <p className="demo-indicator">Synthetic demo only</p>
+          <button type="button" onClick={onSecurity} disabled={busy}>
+            Account security
+          </button>
           <button type="button" onClick={onRefresh} disabled={busy}>
             <NavigationIcon name="refresh" />
             Refresh access
