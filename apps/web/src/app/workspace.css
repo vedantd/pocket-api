@@ -292,3 +292,22 @@
     font-size: 28px;
   }
 }
+
+.compact-metrics {
+  gap: 8px;
+}
+
+.compact-metrics .metric-card {
+  padding: 10px 12px;
+  box-shadow: none;
+  border-radius: 8px;
+  gap: 3px;
+}
+
+.compact-metrics .metric-card strong {
+  font-size: 24px;
+}
+
+.compact-metrics .metric-hint {
+  display: none;
+}
