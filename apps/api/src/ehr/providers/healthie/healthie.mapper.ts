@@ -2,6 +2,7 @@ import type {
   NormalizedVisit,
   TherapyService,
 } from "../../domain/canonical-visit";
+import { canonicalSourceRevision } from "../../domain/source-revision";
 import type {
   HealthieAppointmentRecord,
   HealthiePatientRecord,
@@ -43,6 +44,7 @@ export function normalizeHealthieVisit(
   if (
     !id(appointment.externalId) ||
     appointment.externalPatientId !== patient.externalId ||
+    canonicalSourceRevision(appointment.scheduledAt) === null ||
     !Number.isFinite(instant) ||
     !Number.isFinite(now.getTime()) ||
     instant <= now.getTime() ||

@@ -152,6 +152,12 @@ test("malformed patient and insurance context is rejected", async () => {
       p.policies[0].effective_end = "2025-01-01T00:00:00Z";
     },
     (p) => {
+      p.policies[0].effective_start = "2026-02-30T00:00:00Z";
+    },
+    (p) => {
+      p.policies[0].updated_at = "2026-11-31T12:00:00Z";
+    },
+    (p) => {
       p.policies.push(p.policies[0]);
     },
     (p) => {

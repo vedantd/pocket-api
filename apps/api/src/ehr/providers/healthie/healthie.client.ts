@@ -1,3 +1,5 @@
+import { canonicalSourceRevision } from "../../domain/source-revision";
+
 // Healthie-specific transport. No persistence, tenant lookup, or eligibility logic.
 export const HEALTHIE_SANDBOX_URL =
   "https://staging-api.gethealthie.com/graphql";
@@ -193,7 +195,7 @@ const appointmentsQuery = `query ClearCheckAppointmentPage(
   ) {
     nodes {
       id organization_id appointment_category appointment_type_id
-      user_id date updated_at confirmed client_confirmed
+      user_id date updated_at deleted_at confirmed client_confirmed
       pm_status(check_for_client_cancel: true)
     }
     page_info { has_next_page end_cursor }
@@ -229,13 +231,7 @@ export type HealthieAppointmentPage =
   | { kind: "REVIEW"; reason: "INVALID_INPUT" | "SCOPE_MISMATCH" };
 
 function validInstant(value: unknown): value is string {
-  return (
-    typeof value === "string" &&
-    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/.test(
-      value,
-    ) &&
-    Number.isFinite(Date.parse(value))
-  );
+  return typeof value === "string" && canonicalSourceRevision(value) !== null;
 }
 
 function cursor(value: unknown): value is string {
@@ -321,6 +317,7 @@ export async function readHealthieAppointmentPage(
       Date.parse(node.date) < Date.parse(input.start) ||
       Date.parse(node.date) > Date.parse(input.end) ||
       !validInstant(node.updated_at) ||
+      node.deleted_at !== null ||
       (node.confirmed !== null && typeof node.confirmed !== "boolean") ||
       (node.client_confirmed !== null &&
         typeof node.client_confirmed !== "boolean") ||

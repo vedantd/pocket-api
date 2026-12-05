@@ -146,6 +146,18 @@ test("import preparation fails closed for unsupported or unversioned data", asyn
     ],
     [
       [policy],
+      { ...appointment, scheduledAt: "2026-12-32T15:00:00Z" },
+      tenant(),
+      "APPOINTMENT_UNSUPPORTED",
+    ],
+    [
+      [policy],
+      { ...appointment, scheduledAt: "2026-12-08T24:00:00Z" },
+      tenant(),
+      "APPOINTMENT_UNSUPPORTED",
+    ],
+    [
+      [policy],
       { ...appointment, sourceStatus: "Cancelled" },
       tenant(),
       "APPOINTMENT_UNSUPPORTED",
