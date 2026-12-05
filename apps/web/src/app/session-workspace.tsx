@@ -444,7 +444,14 @@ export function SessionWorkspace() {
           actor={session.actor}
           clinic={activeClinic}
           view={route.view}
-          onNavigate={(view) => navigate({ clinicId: activeClinic.id, view })}
+          recordId={route.recordId ?? null}
+          onNavigate={(view, recordId) =>
+            navigate({
+              clinicId: activeClinic.id,
+              view,
+              ...(recordId ? { recordId } : {}),
+            })
+          }
           clinics={session.clinics}
           busy={busy}
           onSwitch={(clinicId) => {
