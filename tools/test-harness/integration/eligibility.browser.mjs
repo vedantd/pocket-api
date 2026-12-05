@@ -212,26 +212,50 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
           await page
             .getByRole("heading", { name: "Insurance policies" })
             .waitFor();
-          await page.getByRole("button", { name: "Add insurance", exact: true }).click();
+          await page
+            .getByRole("button", { name: "Add insurance", exact: true })
+            .click();
           const insurance = page.getByRole("dialog", { name: "Add insurance" });
           await insurance.getByLabel("Insurance payer").selectOption("uhc");
-          await insurance.getByLabel("Member ID", { exact: true }).fill("UHC202649");
-          await insurance.getByLabel("Patient relationship to policyholder").selectOption("child");
-          await insurance.getByLabel("Policyholder first name").fill("Synthetic");
-          await insurance.getByLabel("Policyholder last name").fill("Subscriber");
-          await insurance.getByLabel("Policyholder date of birth").fill("1970-01-01");
+          await insurance
+            .getByLabel("Member ID", { exact: true })
+            .fill("UHC202649");
+          await insurance
+            .getByLabel("Patient relationship to policyholder")
+            .selectOption("child");
+          await insurance
+            .getByLabel("Policyholder first name")
+            .fill("Synthetic");
+          await insurance
+            .getByLabel("Policyholder last name")
+            .fill("Subscriber");
+          await insurance
+            .getByLabel("Policyholder date of birth")
+            .fill("1970-01-01");
           await page.screenshot({
             path: resolve(screenshotDir, "insurance-intake.png"),
           });
-          await insurance.getByRole("button", { name: "Cancel", exact: true }).click();
+          await insurance
+            .getByRole("button", { name: "Cancel", exact: true })
+            .click();
           await page.getByText("No insurance policies recorded.").waitFor();
-          await page.getByRole("button", { name: "Add insurance", exact: true }).click();
+          await page
+            .getByRole("button", { name: "Add insurance", exact: true })
+            .click();
           await insurance.getByLabel("Insurance payer").selectOption("mock");
-          await insurance.getByLabel("Member ID", { exact: true }).selectOption("TEST-ACTIVE");
-          await insurance.getByRole("button", { name: "Save insurance" }).click();
+          await insurance
+            .getByLabel("Member ID", { exact: true })
+            .selectOption("TEST-ACTIVE");
+          await insurance
+            .getByRole("button", { name: "Save insurance" })
+            .click();
           await page.getByText("Insurance saved.", { exact: true }).waitFor();
-          await page.getByRole("button", { name: "Continue to verification" }).click();
-          await page.getByRole("button", { name: "New verification", exact: true }).waitFor();
+          await page
+            .getByRole("button", { name: "Continue to verification" })
+            .click();
+          await page
+            .getByRole("button", { name: "New verification", exact: true })
+            .waitFor();
           assert.equal(await page.getByRole("dialog").count(), 0);
 
           assert.equal(await page.getByRole("dialog").count(), 0);
@@ -319,24 +343,34 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
             .getByRole("navigation", { name: "Workspace", exact: true })
             .getByRole("button", { name: "All checks", exact: true })
             .click();
-          await page.getByRole("button", { name: "New check", exact: true }).click();
-          const newCheck = page.getByRole("dialog", { name: "New verification" });
+          await page
+            .getByRole("button", { name: "New check", exact: true })
+            .click();
+          const newCheck = page.getByRole("dialog", {
+            name: "New verification",
+          });
           await newCheck.getByLabel("Patient name").fill("Jordan Latest");
           await newCheck.getByRole("button", { name: "Find patient" }).click();
-          await newCheck.getByRole("button", { name: /Jordan Latest Sample/ }).click();
+          await newCheck
+            .getByRole("button", { name: /Jordan Latest Sample/ })
+            .click();
           await newCheck.getByLabel("Service date").fill("2026-12-05");
           await page.screenshot({
             path: resolve(screenshotDir, "new-check.png"),
           });
           await newCheck.getByRole("button", { name: "Submit check" }).click();
-          await page.getByRole("region", { name: "Verification detail" }).waitFor();
+          await page
+            .getByRole("region", { name: "Verification detail" })
+            .waitFor();
           assert.equal(await page.getByRole("dialog").count(), 0);
           await page.getByRole("button", { name: "Close result" }).click();
           await page
             .getByRole("navigation", { name: "Verification status" })
             .getByRole("button", { name: "Queued", exact: true })
             .click();
-          await page.getByRole("button", { name: /Jordan Latest Sample.*Queued/ }).waitFor();
+          await page
+            .getByRole("button", { name: /Jordan Latest Sample.*Queued/ })
+            .waitFor();
 
           await page.setViewportSize({ width: 390, height: 844 });
           await page
