@@ -6,7 +6,7 @@ An independent, synthetic-data insurance eligibility verification SaaS demo for 
 
 > Synthetic data only. This is not a HIPAA-compliance claim or an implementation of Pocket's private code. A completed eligibility check does not guarantee reimbursement.
 
-[Quick start](#local-development) · [Architecture](docs/architecture-guide.md) · [API contract](docs/backend-integration.md) · [Security validation](docs/auth-security-validation.md) · [Testing](#validation)
+[Quick start](#local-development) · [Demo walkthrough](docs/demo-walkthrough.md) · [Architecture](docs/architecture-guide.md) · [Testing](docs/testing-release.md) · [Operations](docs/deployment-operations.md)
 
 ## The workflow
 
@@ -34,6 +34,19 @@ flowchart LR
 | Quality | Unit tests, restricted-role PostgreSQL integration tests, browser harness and CI quality gates |
 
 The design keeps provider I/O off the HTTP request path and separates execution status from actual coverage. Uncertain evidence remains unknown or needs review rather than being reported as inactive. Read the [architecture and engineering guide](docs/architecture-guide.md) for system topology, request sequences, worker recovery, EHR boundaries and design trade-offs.
+
+## Engineering documentation
+
+| Guide | Start here for |
+| --- | --- |
+| [Demo walkthrough](docs/demo-walkthrough.md) | A synthetic end-to-end product tour |
+| [Architecture](docs/architecture-guide.md) | Component, authorization, verification and worker diagrams |
+| [Data model](docs/data-model.md) | Entity relationships, snapshots, idempotency and migrations |
+| [Architecture decisions](docs/architecture-decisions.md) | Alternatives, trade-offs and when to revisit decisions |
+| [API contract](docs/backend-integration.md) | Endpoint semantics, role boundaries and result states |
+| [Security validation](docs/auth-security-validation.md) | Authentication, tenant isolation and release gates |
+| [Testing and release](docs/testing-release.md) | CI, browser harness, integration tests and screenshot evidence |
+| [Deployment and operations](docs/deployment-operations.md) | Kubernetes, AWS target, scaling and recovery runbooks |
 
 ## Workspace
 
