@@ -22,9 +22,7 @@ import { EhrDemoService } from "./ehr-demo.service";
 @Controller({ path: "organizations/:organizationId/ehr/demo", version: "1" })
 @UseGuards(SessionGuard, TenantAccessGuard)
 export class EhrDemoController {
-  constructor(
-    @Inject(EhrDemoService) private readonly demo: EhrDemoService,
-  ) {}
+  constructor(@Inject(EhrDemoService) private readonly demo: EhrDemoService) {}
 
   @Post("sync")
   @HttpCode(200)
