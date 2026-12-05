@@ -3,7 +3,9 @@
 After the connectivity probe succeeds, create a synthetic patient, insurance
 policy and individual appointment in Healthie's sandbox. Identify the sandbox
 organization and patient IDs from your sandbox account. From the repository
-root, using the existing ignored apps/api/.env (see healthie-sandbox-probe.md):
+root, using the existing ignored apps/api/.env (see healthie-sandbox-probe.md).
+Set the matching fixture attestation and synthetic IDs as described in
+[Approved synthetic fixture](healthie-approved-fixture.md) before running:
 
 ```sh
 npm run build -w @clearcheck/api

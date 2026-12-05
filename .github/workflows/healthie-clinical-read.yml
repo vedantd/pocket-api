@@ -1,0 +1,62 @@
+name: Healthie synthetic clinical read
+on:
+  workflow_dispatch:
+    inputs:
+      organization_id:
+        description: Verified sandbox organization ID
+        required: true
+        type: string
+      patient_id:
+        description: Operator-created synthetic patient ID
+        required: true
+        type: string
+      start:
+        description: Start of appointment window (UTC, YYYY-MM-DDTHH:MM:SSZ)
+        required: true
+        type: string
+      end:
+        description: End of appointment window (UTC, YYYY-MM-DDTHH:MM:SSZ)
+        required: true
+        type: string
+      synthetic_confirmed:
+        description: Confirm the sandbox and patient contain synthetic data only
+        required: true
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: healthie-sandbox-connectivity
+  cancel-in-progress: false
+jobs:
+  read:
+    if: github.ref == 'refs/heads/main' && inputs.synthetic_confirmed == true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npm run build -w @clearcheck/api
+      - name: Read only approved synthetic fixture
+        env:
+          NODE_ENV: development
+          HEALTHIE_SANDBOX_CONFIRMED: 'true'
+          HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED: ${{ inputs.synthetic_confirmed }}
+          HEALTHIE_SYNTHETIC_ORGANIZATION_ID: ${{ inputs.organization_id }}
+          HEALTHIE_SYNTHETIC_PATIENT_ID: ${{ inputs.patient_id }}
+          WINDOW_START: ${{ inputs.start }}
+          WINDOW_END: ${{ inputs.end }}
+          HEALTHIE_API_KEY: ${{ secrets.HEALTHIE_API_KEY }}
+          HEALTHIE_AUTHORIZATION_SHARD: ${{ secrets.HEALTHIE_AUTHORIZATION_SHARD }}
+        run: |
+          if [ -z "$HEALTHIE_AUTHORIZATION_SHARD" ]; then
+            unset HEALTHIE_AUTHORIZATION_SHARD
+          fi
+          node apps/api/dist/ehr/providers/healthie/healthie-read-check.cli.js \
+            "$HEALTHIE_SYNTHETIC_ORGANIZATION_ID" "$HEALTHIE_SYNTHETIC_PATIENT_ID" \
+            "$WINDOW_START" "$WINDOW_END"

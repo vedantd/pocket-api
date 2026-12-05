@@ -20,3 +20,18 @@ by this repository; the successful identity probe (run 47554460256) did not
 inspect patients. Clinical reads remain unverified until an approved fixture
 is available. This helper can be reused by the later internal synchronization
 entrypoint; no live traffic or persistence is introduced here.
+
+## Trusted-main clinical checkpoint
+
+The Healthie synthetic clinical read workflow accepts the explicitly approved
+sandbox organization, patient, UTC start/end and synthetic-data attestation
+as manual dispatch inputs. Use main only. Existing sandbox credentials are
+available exclusively to the read step. Input strings are passed through
+quoted environment variables rather than interpolated into a shell program.
+No automatic run, retries, clinical writes, or Stedi calls are configured.
+
+Dispatch metadata can contain the supplied synthetic IDs: do not enter
+real patient IDs or credentials in the inputs. The diagnostic prints counts,
+not clinical content. A successful workflow with zero policies or zero
+appointments is not a validated complete clinical fixture. Require an active
+patient, at least one policy and at least one appointment for this milestone.
