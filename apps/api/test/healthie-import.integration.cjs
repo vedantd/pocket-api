@@ -311,7 +311,9 @@ test("Healthie clinical import commits source history atomically and rejects sta
       (
         await run(b, (c) =>
           c.query(
-            "SELECT organization_id FROM app." + table + " WHERE organization_id = $1",
+            "SELECT organization_id FROM app." +
+              table +
+              " WHERE organization_id = $1",
             [b],
           ),
         )
