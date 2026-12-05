@@ -6,6 +6,11 @@ const { Database } = require("../dist/database/database");
 const { migrate } = require("../dist/database/migrate");
 const { TenantDatabase } = require("../dist/database/tenant-database");
 
+const {
+  readHealthieConnectionScope,
+  resolveHealthieVisitMapping,
+} = require("../dist/ehr/providers/healthie/healthie-context");
+
 const url = process.env.TEST_DATABASE_URL;
 if (!url) throw new Error("TEST_DATABASE_URL is required");
 
@@ -111,6 +116,84 @@ test("EHR configurations and mappings are scoped, immutable and constrained", as
   await assert.rejects(service(a, second), { code: "23503" });
   await assert.rejects(payer(a, first, "stedi", "MOCK"), { code: "23514" });
   await assert.rejects(service(a, first, "UNKNOWN"), { code: "23514" });
+
+  const scope = await readHealthieConnectionScope(tenant, actor, a, first);
+  assert.deepEqual(scope, {
+    connectionId: first,
+    externalOrganizationId: external,
+    credentialReference: credential,
+  });
+  const mappingInput = {
+    externalPlanId: "plan-1",
+    sourcePayerId: "payer-1",
+    externalAppointmentTypeId: "type-1",
+  };
+  const mapped = await resolveHealthieVisitMapping(
+    tenant,
+    actor,
+    a,
+    scope,
+    mappingInput,
+  );
+  assert.deepEqual(mapped, {
+    kind: "MAPPED",
+    eligibilityProvider: "mock",
+    mapping: {
+      ...mappingInput,
+      payerId: "MOCK",
+      payerName: "Synthetic payer",
+      serviceType: "PT",
+      timeZone: "America/New_York",
+    },
+  });
+  for (const [patch, reason] of [
+    [{ externalPlanId: "wrong" }, "PAYER_UNMAPPED"],
+    [{ sourcePayerId: "wrong" }, "PAYER_UNMAPPED"],
+    [{ externalAppointmentTypeId: "wrong" }, "SERVICE_UNMAPPED"],
+  ]) {
+    assert.deepEqual(
+      await resolveHealthieVisitMapping(tenant, actor, a, scope, {
+        ...mappingInput,
+        ...patch,
+      }),
+      { kind: "REVIEW", reason },
+    );
+  }
+  await assert.rejects(
+    readHealthieConnectionScope(tenant, actor, a, second),
+    (error) => error.getStatus() === 404,
+  );
+  await assert.rejects(
+    resolveHealthieVisitMapping(tenant, actor, b, scope, mappingInput),
+    (error) => error.getStatus() === 404,
+  );
+  await assert.rejects(
+    resolveHealthieVisitMapping(
+      tenant,
+      actor,
+      a,
+      { ...scope, credentialReference: randomUUID() },
+      mappingInput,
+    ),
+    (error) => error.getStatus() === 404,
+  );
+  const viewer = randomUUID();
+  await admin.query(
+    "INSERT INTO app.users (id,email,password_hash,email_verified_at) VALUES ($1,$2,'synthetic',now())",
+    [viewer, viewer + "@example.invalid"],
+  );
+  await admin.query(
+    "INSERT INTO app.organization_memberships (organization_id,user_id,role) VALUES ($1,$2,'viewer')",
+    [a, viewer],
+  );
+  await assert.rejects(
+    readHealthieConnectionScope(tenant, viewer, a, first),
+    (error) => error.getStatus() === 403,
+  );
+  await assert.rejects(
+    resolveHealthieVisitMapping(tenant, viewer, a, scope, mappingInput),
+    (error) => error.getStatus() === 403,
+  );
 
   for (const table of [
     "ehr_connection_configurations",
