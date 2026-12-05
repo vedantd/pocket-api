@@ -59,10 +59,9 @@ test("sync readiness exposes only a state and performs no provider requests", as
     ),
     { kind: "DISABLED" },
   );
-  assert.deepEqual(
-    await service(env, "AVAILABLE").sync("actor", "clinic"),
-    { kind: "UNAVAILABLE" },
-  );
+  assert.deepEqual(await service(env, "AVAILABLE").sync("actor", "clinic"), {
+    kind: "UNAVAILABLE",
+  });
 });
 
 test("unapproved fixture or window cannot enter the sync command", async () => {
