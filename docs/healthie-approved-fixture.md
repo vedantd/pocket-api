@@ -23,15 +23,23 @@ entrypoint; no live traffic or persistence is introduced here.
 
 ## Trusted-main clinical checkpoint
 
-The Healthie synthetic clinical read workflow accepts the explicitly approved
-sandbox organization, patient, UTC start/end and synthetic-data attestation
-as manual dispatch inputs. Use main only. Existing sandbox credentials are
-available exclusively to the read step. Input strings are passed through
-quoted environment variables rather than interpolated into a shell program.
-No automatic run, retries, clinical writes, or Stedi calls are configured.
+For a public repository, store the approved synthetic organization and
+patient IDs in GitHub Actions repository secrets named
+HEALTHIE_SYNTHETIC_ORGANIZATION_ID and HEALTHIE_SYNTHETIC_PATIENT_ID.
+Do not enter them as workflow inputs, commit them, or configure real data.
+The existing HEALTHIE_API_KEY and optional HEALTHIE_AUTHORIZATION_SHARD
+remain secret. Only the read step receives these values.
 
-Dispatch metadata can contain the supplied synthetic IDs: do not enter
-real patient IDs or credentials in the inputs. The diagnostic prints counts,
-not clinical content. A successful workflow with zero policies or zero
-appointments is not a validated complete clinical fixture. Require an active
-patient, at least one policy and at least one appointment for this milestone.
+The Healthie synthetic clinical read workflow is manual, main-only, and
+requires explicit synthetic-data attestation. Provide a UTC-second start/end
+window and, for the default combined import preflight, the intended local
+service date and IANA clinic time zone. The combined check makes no Stedi
+request, persists no record and prints only a bounded result and count.
+Disable combined_stedi_preflight only to run the generic clinical read.
+All inputs are quoted environment values, not shell interpolations.
+
+No automatic run or retry is configured. Missing fixture secrets fail
+before provider access. Successful generic reads require an active patient,
+at least one policy and at least one appointment; combined preflight also
+requires supported mapped synthetic identity and a matching local service
+date. No successful provider acceptance is implied by this workflow change.

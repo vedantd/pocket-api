@@ -58,3 +58,17 @@ See [approved fixture instructions](healthie-approved-fixture.md),
 [deployment operations](deployment-operations.md). Never publish secrets or
 real patient data. A held or ambiguous clinical result is not evidence of
 active coverage.
+
+## Local acceptance and developer launcher follow-up
+
+PR #232 head `78782704f45498be4f84992cb98239bc6f3c84d7` was merged as
+`0a0430ef1242b9a6c00f09fe6c6e5ceb1fe190c3` after all five CI gates
+passed, including [18 database and four browser scenarios](https://github.com/vedantd/pocket-api/actions/runs/47582295951).
+The operator's independent local acceptance report found no confirmed P0/P1
+mock-path defects and recorded 159 API tests and eight local environment
+regressions passing. The local stack was started before a style-only commit;
+CI tested the final PR head. Some clinical actions were exercised through the
+API rather than the browser. Role-matrix UI, CSV download, audit history and
+appointment mutation acceptance remain incomplete. Authenticated provider
+acceptance and AWS deployment remain unverified. No private fixture identifiers
+or local screenshots are published in this record.

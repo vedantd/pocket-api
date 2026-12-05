@@ -1,0 +1,86 @@
+name: Publish reviewed synthetic demo images
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: aws-demo-publish
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository == 'vedantd/pocket-api' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .nvmrc
+      - name: Check production dependency advisories
+        run: |
+          npm ci --ignore-scripts
+          npm audit --omit=dev --audit-level=high
+      - name: Build immutable image candidates without AWS identity
+        run: |
+          set -euo pipefail
+          docker build -f apps/api/Dockerfile -t clearcheck-api:candidate .
+          docker build -f apps/web/Dockerfile -t clearcheck-web:candidate .
+          mkdir -p "$RUNNER_TEMP/candidates"
+          cd "$RUNNER_TEMP/candidates"
+          docker save clearcheck-api:candidate clearcheck-web:candidate | gzip -1 > images.tar.gz
+          printf '%s\n' "$GITHUB_SHA" > commit.txt
+          sha256sum images.tar.gz commit.txt > SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: synthetic-image-candidates
+          path: ${{ runner.temp }}/candidates/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+  publish:
+    if: github.repository == 'vedantd/pocket-api' && github.ref == 'refs/heads/main'
+    needs: build
+    environment: aws-demo-publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.DEMO_AWS_REGION }}
+      DEMO_REPOSITORY_PREFIX: ${{ vars.DEMO_REPOSITORY_PREFIX }}
+      EXPECTED_ACCOUNT: ${{ vars.DEMO_AWS_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: synthetic-image-candidates
+          path: ${{ runner.temp }}/candidates
+      - name: Verify and load candidates without executing image code
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/candidates"
+          sha256sum --check SHA256SUMS
+          test "$(cat commit.txt)" = "$GITHUB_SHA"
+          docker load --input images.tar.gz
+          docker image inspect clearcheck-api:candidate clearcheck-web:candidate >/dev/null
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          role-to-assume: ${{ vars.DEMO_PUBLISH_ROLE_ARN }}
+          aws-region: ${{ vars.DEMO_AWS_REGION }}
+          allowed-account-ids: ${{ vars.DEMO_AWS_ACCOUNT_ID }}
+          role-duration-seconds: 1800
+      - name: Publish, scan and record digest-only release
+        run: bash infra/terraform/publish-images.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: approved-image-digests
+          path: image-digests.txt
+          if-no-files-found: error
+          retention-days: 7

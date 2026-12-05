@@ -18,5 +18,7 @@ not an identity, record, credential or raw provider response.
 
 A successful result does not prove the local clinic NPI, persisted owner
 mapping, payer acceptance, or worker configuration. Those remain separate
-checkpoints. The generic manual workflow is unchanged; combined acceptance
-can be run locally using the existing CLI and explicitly set environment.
+checkpoints. The manual trusted-main workflow defaults to combined preflight and takes
+fixture identifiers from Actions secrets rather than public dispatch inputs.
+Combined acceptance can also be run locally using the existing CLI and
+explicitly set environment.
