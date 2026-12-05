@@ -1,0 +1,162 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
+import { test } from "node:test";
+import { chromium } from "playwright";
+import { withApi } from "../src/environment/api.mjs";
+import { webOrigin, withWeb } from "../src/environment/web.mjs";
+import { withWorkers } from "../src/environment/worker.mjs";
+import { createPatientPolicy } from "../src/fixtures/client.mjs";
+
+async function register(page, mailbox) {
+  const email = "browser-" + randomUUID() + "@example.invalid";
+  const password = "Synthetic-" + randomUUID();
+  await page.goto(webOrigin);
+  await page.getByRole("button", { name: "Create an account" }).click();
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByRole("button", { name: "Send verification code" }).click();
+  await page.getByRole("heading", { name: "Verify your email" }).waitFor();
+  const token = mailbox.takeTestToken(email, "registration");
+  if (!token) throw new Error("Synthetic registration token missing");
+  await page.getByLabel("Registration code").fill(token);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Complete registration" }).click();
+  await page.getByRole("heading", { name: "Sign in" }).waitFor();
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.getByRole("heading", { name: "Choose a clinic" }).waitFor();
+}
+
+async function request(context, path, options = {}) {
+  const response = await context.request.fetch(webOrigin + path, {
+    method: options.method ?? "GET",
+    data: options.body,
+    headers: { Origin: webOrigin, ...options.headers },
+    maxRedirects: 0,
+    timeout: 8000,
+  });
+  assert.equal(response.status(), options.expected ?? 200);
+  return response;
+}
+
+async function isolatedContext(browser) {
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    serviceWorkers: "block",
+  });
+  await context.route("**/*", (route) =>
+    new URL(route.request().url()).origin === webOrigin
+      ? route.continue()
+      : route.abort(),
+  );
+  context.setDefaultTimeout(10000);
+  return context;
+}
+
+test("CC-BROWSER-001: real registration, result semantics and tenant separation", async () => {
+  if (
+    process.env.CI !== "true" ||
+    process.env.CLEARCHECK_BROWSER !== "disposable-ci-only"
+  ) {
+    throw new Error("Browser harness requires disposable CI");
+  }
+  await withApi(async (api) => {
+    await withWeb(async () => {
+      const browser = await chromium.launch({ headless: true });
+      try {
+        const owner = await isolatedContext(browser);
+        const outsider = await isolatedContext(browser);
+        const page = await owner.newPage();
+        const otherPage = await outsider.newPage();
+        let pageErrors = 0;
+        page.on("pageerror", () => { pageErrors++; });
+        otherPage.on("pageerror", () => { pageErrors++; });
+        await register(page, api.mailbox);
+        await page.getByLabel("Clinic name").fill("Synthetic browser clinic");
+        await page.getByLabel("Synthetic NPI").fill("1234567893");
+        await page.getByRole("button", { name: "Create clinic" }).click();
+        await page.getByRole("button", { name: "Open workspace" }).click();
+        await page.getByRole("heading", { name: "Verifications", exact: true }).waitFor();
+        const clinics = await (await request(owner, "/v1/organizations")).json();
+        assert.equal(clinics.length, 1);
+        const base = "/v1/organizations/" + clinics[0].id;
+        const client = { request: (path, options) => request(owner, path, options) };
+        const checks = [];
+        for (const member of ["TEST-ACTIVE", "TEST-UNCERTAIN"]) {
+          const { patient, policy } = await createPatientPolicy(client, base, member);
+          const submitted = await request(owner, base + "/verifications", {
+            method: "POST",
+            expected: 202,
+            headers: { "Idempotency-Key": randomUUID() },
+            body: {
+              kind: "BENEFITS",
+              priority: "NORMAL",
+              patientId: patient.id,
+              policyId: policy.id,
+              serviceDate: "2026-12-05",
+              serviceType: "PT",
+            },
+          });
+          checks.push((await submitted.json()).id);
+        }
+        await withWorkers(api.database, 1, async (assertAlive) => {
+          const deadline = performance.now() + 45000;
+          while (performance.now() < deadline) {
+            assertAlive();
+            const details = await Promise.all(checks.map(async (id) =>
+              (await request(owner, base + "/verifications/" + id)).json(),
+            ));
+            if (
+              details[0].executionState === "COMPLETED" &&
+              details[1].executionState === "NEEDS_REVIEW"
+            ) return;
+            await delay(500);
+          }
+          throw new Error("Browser fixture results did not settle");
+        });
+        await page.getByRole("button", { name: "Refresh", exact: true }).click();
+        const active = page.getByRole("button", { name: /Benefits check.*Active coverage/ });
+        const uncertain = page.getByRole("button", { name: /Benefits check.*Needs review/ });
+        await active.click();
+        const detail = page.getByRole("region", { name: "Verification detail" });
+        await detail.getByText("COPAY", { exact: true }).waitFor();
+        await detail.getByRole("button", { name: "Close result" }).click();
+        await uncertain.click();
+        await detail.getByText("No normalized coverage evidence available.").waitFor();
+        await detail.getByText("Benefits unavailable.").waitFor();
+        assert.equal(await detail.getByText("Active coverage", { exact: true }).count(), 0);
+        await detail.getByRole("button", { name: "Close result" }).click();
+
+        for (const [nav, heading] of [
+          ["Patients", "Patient directory"],
+          ["Appointments", "Scheduled visits"],
+          ["Team", "Clinic members"],
+          ["Audit history", "Activity log"],
+        ]) {
+          await page.getByRole("button", { name: nav, exact: true }).click();
+          await page.getByRole("heading", { name: heading, exact: true }).waitFor();
+        }
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.getByRole("button", { name: "Verifications", exact: true }).click();
+        await page.getByRole("heading", { name: "Verification worklist" }).waitFor();
+        const fits = await page.evaluate(() =>
+          document.documentElement.scrollWidth <= window.innerWidth + 1,
+        );
+        assert.ok(fits, "Mobile workspace must not overflow the viewport");
+
+        await register(otherPage, api.mailbox);
+        const otherClinics = await (await request(outsider, "/v1/organizations")).json();
+        assert.equal(otherClinics.length, 0);
+        await request(outsider, base + "/verifications/" + checks[0], { expected: 403 });
+        await request(outsider, base + "/audit", { expected: 403 });
+        await page.getByRole("button", { name: "Sign out" }).click();
+        await page.getByRole("heading", { name: "Sign in" }).waitFor();
+        await request(owner, "/v1/auth/me", { expected: 401 });
+        assert.equal(pageErrors, 0, "Browser must not emit uncaught errors");
+      } finally {
+        await browser.close();
+      }
+    });
+  }, { appOrigin: webOrigin, port: 3001 });
+});
