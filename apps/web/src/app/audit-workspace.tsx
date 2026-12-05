@@ -78,7 +78,9 @@ function AuditResults({
                     >
                       {event.actorKind === "USER" ? "User" : "System"}
                     </span>
-                    {event.actorId && <small className="audit-id">{event.actorId}</small>}
+                    {event.actorId && (
+                      <small className="audit-id">{event.actorId}</small>
+                    )}
                   </td>
                   <td className="audit-id">{event.resourceId}</td>
                 </tr>
