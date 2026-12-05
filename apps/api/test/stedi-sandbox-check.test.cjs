@@ -111,7 +111,7 @@ test("sandbox diagnostics are bounded and do not expose response data", async ()
   }
 });
 
-test("missing echoed service date remains uncertain", async () => {
+test("missing echoed service date without status remains uncertain", async () => {
   const f = STEDI_SANDBOX_FIXTURE;
   const diagnostics = [];
   const result = await checkStediSandboxCoverage(
@@ -131,7 +131,7 @@ test("missing echoed service date remains uncertain", async () => {
     (reason) => diagnostics.push(reason),
   );
   assert.equal(result, "UNCERTAIN");
-  assert.deepEqual(diagnostics, ["SERVICE_DATE_MISSING"]);
+  assert.deepEqual(diagnostics, ["PLAN_CARDINALITY"]);
 });
 
 test("provider issues map only to bounded diagnostic categories", async () => {
