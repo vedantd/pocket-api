@@ -2,9 +2,12 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Get,
   Headers,
   HttpCode,
   Inject,
+  Param,
+  ParseUUIDPipe,
   Post,
   Req,
   UnauthorizedException,
@@ -31,6 +34,21 @@ export class VerificationsController {
     @Inject(VerificationsService)
     private readonly verifications: VerificationsService,
   ) {}
+
+  @Get(":verificationId")
+  @RequirePermission("clinic:read")
+  get(
+    @Req() req: TenantRequest,
+    @Param("verificationId", new ParseUUIDPipe({ version: "4" }))
+    verificationId: string,
+  ) {
+    if (!req.actor || !req.tenant) throw new UnauthorizedException();
+    return this.verifications.get(
+      req.actor.userId,
+      req.tenant.organizationId,
+      verificationId,
+    );
+  }
 
   @Post()
   @HttpCode(202)
