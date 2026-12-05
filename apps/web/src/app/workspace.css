@@ -67,13 +67,13 @@
 }
 
 .workspace-heading h2 {
-  font-size: clamp(23px, 2vw, 28px);
+  font-size: clamp(26px, 2.4vw, 32px);
   margin: 0 0 5px;
   letter-spacing: -0.04em;
 }
 
 .workspace-heading .small {
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .workspace-heading button,
@@ -187,7 +187,7 @@
 
 .verification-workspace th,
 .verification-workspace td {
-  padding: 13px 16px;
+  padding: 14px 18px;
   border-top: 1px solid var(--line);
   vertical-align: middle;
 }
@@ -225,7 +225,7 @@
   gap: 6px;
   border-radius: 999px;
   padding: 4px 9px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
   background: var(--neutral-status-soft);
   color: var(--neutral-status);
@@ -325,4 +325,23 @@
 }
 .loading-placeholder:last-child {
   width: 65%;
+}
+
+.worklist-filters {
+  grid-template-columns: minmax(130px, 0.9fr) minmax(180px, 1.6fr) minmax(130px, 0.9fr) auto auto;
+}
+.worklist-filters:not(:has([name="kind"])) {
+  grid-template-columns: minmax(130px, 0.9fr) minmax(180px, 2fr) auto auto;
+}
+@media (max-width: 1180px) {
+  .worklist-filters,
+  .worklist-filters:not(:has([name="kind"])) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 480px) {
+  .worklist-filters,
+  .worklist-filters:not(:has([name="kind"])) {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

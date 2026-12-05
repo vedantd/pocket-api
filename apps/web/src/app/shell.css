@@ -10,7 +10,7 @@
 .clinic-sidebar {
   gap: 12px;
   padding: 18px 12px;
-  background: var(--surface-subtle);
+  background: var(--surface);
 }
 
 .shell-brand {
@@ -100,7 +100,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 52px;
+  min-height: 58px;
   padding: 12px clamp(16px, 3vw, 32px);
   background: var(--surface);
   border-bottom: 1px solid var(--line);
@@ -148,8 +148,8 @@
 }
 
 .clinic-content .verification-workspace {
-  max-width: none;
-  gap: 22px;
+  max-width: 1440px;
+  gap: 24px;
 }
 
 .clinic-content .verification-workspace th {
@@ -281,4 +281,24 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.clinic-sidebar nav button[aria-current="page"] {
+  box-shadow: inset 3px 0 var(--accent);
+}
+.clinic-sidebar nav button[data-active="true"]:not([aria-current]) {
+  font-weight: 600;
+}
+.clinic-sidebar nav button:not(:disabled):not([aria-current]):not([data-active="true"]):hover {
+  background: var(--surface-subtle);
+}
+.workspace-breadcrumb {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+@media (max-width: 800px) {
+  .workspace-breadcrumb {
+    position: static;
+  }
 }

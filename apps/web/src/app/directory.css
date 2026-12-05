@@ -256,3 +256,15 @@
   color: var(--accent);
   background: var(--accent-soft);
 }
+
+.profile-tabs {
+  gap: 6px;
+}
+.profile-tabs button {
+  padding: 10px 14px;
+  border-radius: 6px 6px 0 0;
+  font-size: 14px;
+}
+.profile-tabs button[aria-current="page"] {
+  font-weight: 650;
+}

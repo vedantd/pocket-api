@@ -77,6 +77,7 @@ export function ClinicShell({
   const settingsVisible = settingsOpen || settingsView;
 
   function navigate(next: WorkspaceView) {
+    if (next === activeView && !recordId) return;
     onNavigate(next);
   }
 

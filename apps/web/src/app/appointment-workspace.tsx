@@ -442,11 +442,16 @@ function AppointmentResults({
           <span>{page.appointments.length} on this page</span>
         </div>
         {page.appointments.length === 0 ? (
-          <p className="workspace-message">
-            {serviceDate
-              ? "No visits on this date."
-              : "No appointments yet. Use New appointment to schedule a visit."}
-          </p>
+          <div className="verification-empty">
+            <h3>
+              {serviceDate ? "No visits on this date." : "No appointments yet."}
+            </h3>
+            <p>
+              {serviceDate
+                ? "Choose a different date or view all dates."
+                : "Schedule a visit when the patient and insurance are ready."}
+            </p>
+          </div>
         ) : (
           <div className="table-scroll">
             <table>

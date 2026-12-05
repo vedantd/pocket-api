@@ -23,7 +23,7 @@
   --control-line: #c8c8d0;
   --radius: 8px;
   --radius-card: 12px;
-  --control-height: 38px;
+  --control-height: 40px;
   --control-shadow: 0 1px 2px #24242b0a;
   --shadow-card: 0 1px 3px #24242b08;
   --shadow-dialog: 0 24px 64px #24242b26, 0 4px 16px #24242b0d;
@@ -126,7 +126,7 @@ input::placeholder {
 
 :is(button, input, select, a):focus-visible {
   outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 
 .eyebrow {
@@ -712,4 +712,12 @@ button.directory-primary {
   .entry-access {
     padding: 16px 12px;
   }
+}
+
+input:not([type="checkbox"], [type="radio"], [type="hidden"]):focus,
+select:focus {
+  border-color: var(--focus);
+}
+button:disabled:not(.directory-primary) {
+  cursor: not-allowed;
 }
