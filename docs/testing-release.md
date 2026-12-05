@@ -92,6 +92,12 @@ The Harness quality browser job uploads synthetic workspace screenshots under th
 
 When publishing screenshots in the README, curate a small set (workspace, result detail, review state) and record the source commit and scenario. Never commit screenshots with real identities, cookies or credentials.
 
+## Recorded release evidence
+
+See the [December 5 release evidence](release-evidence-2026-12-05.md) for
+exact tested commit IDs, observed integration and browser counts, the
+real KEDA backlog exercise, security audit and outstanding live gates.
+
 ## Release record
 
 For each candidate record the commit SHA, workflow/run link, environment, scenario, expected/observed outcome and unresolved failures. Distinguish skipped, not run, failed and passed. A missing status is not a pass. Do not use a prior commit's green checks to approve a different candidate without verifying the actual merge checks.

@@ -51,7 +51,7 @@ Start with the business problem: the clinic needs useful evidence before a visit
 - [Data model](data-model.md): snapshot versioning, idempotency and external identity mapping.
 - [Architecture decisions](architecture-decisions.md): trade-offs and triggers for changing the design.
 - [Deployment and operations](deployment-operations.md): demonstrate a disposable kind smoke test on a separate machine or after stopping the local app.
-- [Testing and release evidence](testing-release.md): show the actual run links and synthetic browser screenshots.
+- [Recorded release evidence](release-evidence-2026-12-05.md): show the actual run links, the 500-job scaling exercise and synthetic browser screenshots.
 - [Stedi authenticated checkpoint](https://github.com/vedantd/pocket-api/blob/main/docs/stedi-live-sandbox-check.md): optional separate test with the published allowlisted fixture; do not change the mock demo into a live payer workflow.
 
 ## Product screenshots

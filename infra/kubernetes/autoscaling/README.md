@@ -1,6 +1,7 @@
 # Worker autoscaling (opt-in)
 
-This manifest is not part of the base Kustomize deployment. Apply only after the Kubernetes deployment, restricted queue telemetry migration, and connection budget changes have been validated together. A separate integration test must validate scale-up and scale-down before enabling it in a cloud environment.
+This manifest is not part of the base Kustomize deployment. Apply only after the Kubernetes deployment, restricted queue telemetry migration, and connection budget changes have been validated together. A real disposable kind integration test validates scale-up, queue drain
+and scale-down. Cloud enablement remains a separate gated step.
 
 Prerequisites:
 
@@ -21,6 +22,10 @@ The initial target is 30 ready or processing jobs per worker, bounded between 1 
 
 The scaler is the sole owner of the worker HPA. Avoid repeatedly applying a static replicas field over the autoscaled deployment; remove that field in the release overlay once autoscaling owns it. Never create an additional HPA for this deployment. Delete the ScaledObject before returning to manual scaling.
 
-Acceptance before cloud use: prove an isolated synthetic backlog scales above one worker, drains without duplicate completion, returns toward one worker after stabilization, respects eight replicas, and handles a failed metric source without scaling on invented data. Exercise graceful termination with active jobs. Test the actual restricted login, not just the migration owner. Record measured queue age, throughput and DB connections. This PR contains configuration only; it does not claim these tests passed.
+Acceptance before cloud use: prove an isolated synthetic backlog scales above one worker, drains without duplicate completion, returns toward one worker after stabilization, respects eight replicas, and handles a failed metric source without scaling on invented data. Exercise graceful termination with active jobs. Test the actual restricted login, not just the migration owner. Record measured queue age, throughput and DB connections. The [recorded kind run](https://github.com/vedantd/pocket-api/actions/runs/47579441334)
+observed three desired workers, 500 synthetic jobs drained with one
+claim each, then one worker again. Test timing is not an SLO. Remaining
+cloud checks include metric-source failure, graceful termination under
+load, and measured database capacity in the target environment.
 
 Reference: https://keda.sh/docs/2.21/scalers/postgresql/
