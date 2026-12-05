@@ -50,3 +50,23 @@ The current adapter additionally requires the exact echoed service date. This
 checkpoint deliberately retains that requirement and does not change the fixture
 or request. Investigate the observed diagnostic before changing the evidence
 contract or sending another sandbox request.
+
+## Diagnostic refinement (2026-12-05)
+
+Authenticated run 47555580290 returned UNCERTAIN with
+PROVIDER_ERRORS_OR_WARNINGS. The new categories distinguish documented AAA
+service-date, subscriber, access, connectivity and transaction rejections
+from warning-only, mixed, malformed or unknown provider issues. Unknown
+codes are never echoed; processing is bounded and every nonempty issue array
+still fails closed. No automatic retry is introduced.
+
+The official redesigned API example matches the fixed synthetic UHC identity
+but omits the explicit service date. This is a candidate difference, not a
+proven cause. The provider's mock request documentation requires exact
+subscriber values and STC 30. Do not change the normalizer's date requirements
+or treat the published undated example as evidence for an arbitrary date.
+
+References:
+- https://www.stedi.com/docs/healthcare/eligibility-troubleshooting
+- https://www.stedi.com/docs/healthcare/api-reference/mock-requests-eligibility-checks
+- https://www.stedi.com/blog/introducing-our-redesigned-json-real-time-eligibility-check-api

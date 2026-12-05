@@ -8,10 +8,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { recordAudit } from "../audit/record-audit";
-import {
-  establishTenant,
-  TenantDatabase,
-} from "../database/tenant-database";
+import { establishTenant, TenantDatabase } from "../database/tenant-database";
 import { verificationCsv } from "./verification-csv";
 import { canonicalSubmission } from "./verification-input";
 import type { VerificationSnapshotV1 } from "./verification-input";
@@ -491,7 +488,12 @@ export class VerificationsService {
     connectionId: string,
     appointmentId: string,
   ) {
-    await establishTenant(client, actorId, organizationId, "eligibility:submit");
+    await establishTenant(
+      client,
+      actorId,
+      organizationId,
+      "eligibility:submit",
+    );
     const hex = createHash("sha256")
       .update("healthie-coverage-v1:" + connectionId + ":" + appointmentId)
       .digest("hex");
@@ -674,7 +676,9 @@ export class VerificationsService {
           (policy.subscriber_date_of_birth !== null &&
             policy.subscriber_date_of_birth !== patient.date_of_birth)
         ) {
-          throw new ConflictException("Healthie automatic coverage unavailable");
+          throw new ConflictException(
+            "Healthie automatic coverage unavailable",
+          );
         }
         const source = await client.query(
           `SELECT a.external_id
@@ -712,7 +716,9 @@ export class VerificationsService {
           ],
         );
         if (!source.rowCount) {
-          throw new ConflictException("Healthie automatic coverage unavailable");
+          throw new ConflictException(
+            "Healthie automatic coverage unavailable",
+          );
         }
       }
 
@@ -809,6 +815,11 @@ export class VerificationsService {
       return response(row);
     };
     if (healthie) return execute(healthie.client);
-    return this.tenant.run(actorId, organizationId, "eligibility:submit", execute);
+    return this.tenant.run(
+      actorId,
+      organizationId,
+      "eligibility:submit",
+      execute,
+    );
   }
 }

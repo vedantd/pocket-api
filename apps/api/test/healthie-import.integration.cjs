@@ -273,7 +273,9 @@ test("Healthie clinical import commits source history atomically and rejects sta
      WHERE v.organization_id = $1 AND v.appointment_id = $2`,
     [a, queued.appointmentId],
   );
-  assert.deepEqual(checks.rows, [{ id: queued.verification.id, payer: "MOCK" }]);
+  assert.deepEqual(checks.rows, [
+    { id: queued.verification.id, payer: "MOCK" },
+  ]);
   const audit = await admin.query(
     "SELECT id FROM app.audit_events WHERE organization_id = $1 AND action = 'VERIFICATION_QUEUED'",
     [a],
@@ -282,7 +284,12 @@ test("Healthie clinical import commits source history atomically and rejects sta
 
   // Clinic B deliberately has no default location. Submission failure must
   // roll back its clinical import, source observations and audit events.
-  const otherScope = await readHealthieConnectionScope(tenant, actor, b, second);
+  const otherScope = await readHealthieConnectionScope(
+    tenant,
+    actor,
+    b,
+    second,
+  );
   await assert.rejects(
     queue(b, otherScope, another),
     (error) => error.getStatus() === 404,
@@ -303,11 +310,13 @@ test("Healthie clinical import commits source history atomically and rejects sta
     assert.equal(
       (
         await run(b, (c) =>
-          c.query("SELECT * FROM app." + table + " WHERE organization_id = $1", [b]),
+          c.query(
+            "SELECT * FROM app." + table + " WHERE organization_id = $1",
+            [b],
+          ),
         )
       ).rowCount,
       0,
     );
   }
-
 });

@@ -26,7 +26,10 @@ export async function importHealthieVisit(
   policies: readonly HealthiePolicyRecord[],
   appointment: HealthieAppointmentRecord,
   now: Date,
-  verifications?: Pick<VerificationsService, "submitHealthieCoverageInTransaction">,
+  verifications?: Pick<
+    VerificationsService,
+    "submitHealthieCoverageInTransaction"
+  >,
 ) {
   try {
     return await tenant.run(
@@ -115,13 +118,14 @@ export async function importHealthieVisit(
           );
         }
         if (!verifications) return imported;
-        const verification = await verifications.submitHealthieCoverageInTransaction(
-          client,
-          actorId,
-          organizationId,
-          scope.connectionId,
-          imported.appointmentId,
-        );
+        const verification =
+          await verifications.submitHealthieCoverageInTransaction(
+            client,
+            actorId,
+            organizationId,
+            scope.connectionId,
+            imported.appointmentId,
+          );
         return { ...imported, verification };
       },
     );
