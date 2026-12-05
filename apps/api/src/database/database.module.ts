@@ -6,7 +6,10 @@ import { Database } from "./database";
 
 @Module({})
 export class DatabaseModule {
-  static register(connectionString: string, maxConnections = 10): DynamicModule {
+  static register(
+    connectionString: string,
+    maxConnections = 10,
+  ): DynamicModule {
     return {
       module: DatabaseModule,
       global: true,
