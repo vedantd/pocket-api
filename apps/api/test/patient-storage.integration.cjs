@@ -80,9 +80,12 @@ test("patient table enforces real tenant policies and demographic constraints", 
   await assert.rejects(db.query("DELETE FROM app.patients"), {
     code: "42501",
   });
-  await assert.rejects(db.query("UPDATE app.patients SET organization_id = organization_id"), {
-    code: "42501",
-  });
+  await assert.rejects(
+    db.query("UPDATE app.patients SET organization_id = organization_id"),
+    {
+      code: "42501",
+    },
+  );
   await assert.rejects(
     admin.transaction(async (c) => {
       await c.query("SET LOCAL ROLE clearcheck_worker");
