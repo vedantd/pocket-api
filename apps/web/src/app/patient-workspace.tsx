@@ -12,6 +12,7 @@ import {
 } from "../lib/patients";
 import type { Patient, PatientInput, PatientPage } from "../lib/patients";
 import "./workspace.css";
+import "./patient.css";
 
 function PatientForm({
   patient,
@@ -285,7 +286,10 @@ export function PatientWorkspace({ clinic }: { clinic: Clinic }) {
         <button type="submit">Search</button>
       </form>
       {adding && (
-        <section className="worklist-card patient-panel" aria-label="New patient">
+        <section
+          className="worklist-card patient-panel"
+          aria-label="New patient"
+        >
           <PatientForm
             onSave={async (input) => {
               const patient = await createPatient(clinic.id, input);
