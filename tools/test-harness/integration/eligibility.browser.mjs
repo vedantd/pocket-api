@@ -177,8 +177,8 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
           await page
             .getByRole("heading", { name: "Verification worklist" })
             .waitFor();
-          const fits = await page.evaluate(() =>
-            document.documentElement.scrollWidth <= window.innerWidth + 1,
+          const fits = await page.evaluate(
+            () => document.documentElement.scrollWidth <= window.innerWidth + 1,
           );
           assert.ok(fits, "Mobile workspace must not overflow the viewport");
 
