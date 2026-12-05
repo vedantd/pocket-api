@@ -1,6 +1,15 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { TenantDatabase } from "../../../database/tenant-database";
 import { VerificationsService } from "../../../verifications/verifications.service";
+import {
+  MappingPreviewStore,
+  parseMappingSelection,
+} from "./healthie-mapping-preview";
+import {
+  confirmObservedHealthieMapping,
+  healthieMappingCandidates,
+} from "./healthie-mapping-confirmation";
+import { collectHealthieSandboxBatch } from "./healthie-read-check";
 import { approvedHealthieFixture } from "./healthie-approved-fixture";
 import { readHealthieConnectionScope } from "./healthie-context";
 import { createHealthieSandboxCredentialResolver } from "./healthie-credential";
@@ -14,6 +23,7 @@ import { syncHealthieSandbox } from "./healthie-sync";
 export class HealthieLocalSyncService {
   private running = false;
   private nextAttemptAt = 0;
+  private readonly previews = new MappingPreviewStore();
 
   constructor(
     @Inject(TenantDatabase) private readonly tenant: TenantDatabase,
@@ -49,6 +59,8 @@ export class HealthieLocalSyncService {
       return {
         kind: "READY",
         connectionId: scope.connectionId,
+        scope,
+        fixture,
         start: fixture.start,
         end: fixture.end,
       } as const;
@@ -63,6 +75,100 @@ export class HealthieLocalSyncService {
     return { kind: prepared.kind };
   }
 
+  async previewMapping(actorId: string, organizationId: string) {
+    const prepared = await this.prepare(actorId, organizationId);
+    if (prepared.kind !== "READY") return { kind: prepared.kind };
+    if (this.running || Date.now() < this.nextAttemptAt) {
+      return { kind: "REVIEW", reason: "SYNC_BUSY" } as const;
+    }
+    this.running = true;
+    this.nextAttemptAt = Date.now() + 60_000;
+    this.previews.clear();
+    try {
+      const resolver = createHealthieSandboxCredentialResolver(this.env);
+      const credential = await resolver(
+        organizationId,
+        prepared.scope.credentialReference,
+      );
+      if (!credential) return { kind: "UNAVAILABLE" } as const;
+      const batch = await collectHealthieSandboxBatch(
+        credential,
+        prepared.fixture,
+      );
+      if (batch.kind !== "BATCH") return { kind: "REVIEW" } as const;
+      const candidates = healthieMappingCandidates(batch);
+      if (
+        candidates.kind !== "CANDIDATES" ||
+        candidates.appointmentTypes.length === 0
+      ) {
+        return { kind: "REVIEW" } as const;
+      }
+      // Reauthorize after remote I/O; the returned candidates are not a
+      // clinical payload and are scoped to this owner and connection.
+      const current = await this.prepare(actorId, organizationId);
+      if (
+        current.kind !== "READY" ||
+        current.scope.connectionId !== prepared.scope.connectionId ||
+        current.scope.credentialReference !==
+          prepared.scope.credentialReference ||
+        current.scope.externalOrganizationId !==
+          prepared.scope.externalOrganizationId
+      ) {
+        return { kind: "UNAVAILABLE" } as const;
+      }
+      return this.previews.issue(
+        actorId,
+        organizationId,
+        current.scope,
+        candidates,
+        Date.now(),
+      );
+    } finally {
+      this.running = false;
+    }
+  }
+
+  async confirmMapping(actorId: string, organizationId: string, body: unknown) {
+    const prepared = await this.prepare(actorId, organizationId);
+    if (prepared.kind !== "READY") return { kind: prepared.kind };
+    const selection = parseMappingSelection(body);
+    if (this.running) return { kind: "REVIEW", reason: "SYNC_BUSY" } as const;
+    const candidates = this.previews.read(
+      actorId,
+      organizationId,
+      prepared.scope,
+      selection.previewId,
+      Date.now(),
+    );
+    if (!candidates) {
+      return { kind: "REVIEW", reason: "PREVIEW_EXPIRED" } as const;
+    }
+    this.running = true;
+    try {
+      return await confirmObservedHealthieMapping(
+        this.tenant,
+        actorId,
+        organizationId,
+        prepared.scope,
+        candidates,
+        {
+          ...candidates.payer,
+          eligibilityProvider: selection.eligibilityProvider,
+          payerId: selection.eligibilityProvider === "mock" ? "MOCK" : "87726",
+          payerName:
+            selection.eligibilityProvider === "mock"
+              ? "Synthetic payer"
+              : "Synthetic UHC",
+          externalAppointmentTypeId: selection.externalAppointmentTypeId,
+          serviceType: selection.serviceType,
+          timeZone: selection.timeZone,
+        },
+      );
+    } finally {
+      this.running = false;
+    }
+  }
+
   async sync(actorId: string, organizationId: string) {
     const prepared = await this.prepare(actorId, organizationId);
     if (prepared.kind !== "READY") return { kind: prepared.kind };
@@ -71,6 +177,7 @@ export class HealthieLocalSyncService {
     }
     this.running = true;
     this.nextAttemptAt = Date.now() + 60_000;
+    this.previews.clear();
     try {
       return await syncHealthieSandbox(
         this.tenant,
