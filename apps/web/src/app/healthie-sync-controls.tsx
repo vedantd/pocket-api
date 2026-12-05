@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { getSyncReadiness, runHealthieSync } from "../lib/healthie-sync";
+import { getSyncConfiguration, runHealthieSync } from "../lib/healthie-sync";
 import type { SyncReadiness, SyncResult } from "../lib/healthie-sync";
 import { HealthieMappingControls } from "./healthie-mapping-controls";
 
@@ -19,6 +19,7 @@ export function HealthieSyncControls({
   onChecks: () => void;
 }) {
   const [ready, setReady] = useState<SyncReadiness | null>(null);
+  const [stediEnabled, setStediEnabled] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [mappingLocked, setMappingLocked] = useState(false);
@@ -32,13 +33,17 @@ export function HealthieSyncControls({
     const controller = new AbortController();
     setLoading(true);
     setError("");
-    void getSyncReadiness(clinicId, controller.signal)
+    void getSyncConfiguration(clinicId, controller.signal)
       .then((value) => {
-        if (!controller.signal.aborted) setReady(value);
+        if (!controller.signal.aborted) {
+          setReady(value.kind);
+          setStediEnabled(value.stediSandboxEnabled);
+        }
       })
       .catch(() => {
         if (!controller.signal.aborted) {
           setReady(null);
+          setStediEnabled(false);
           setError("Unable to confirm synchronization readiness.");
         }
       })
@@ -99,8 +104,8 @@ export function HealthieSyncControls({
       <strong>Clinical synchronization</strong>
       <p className="small">
         Imports only the server-approved synthetic patient and appointment
-        window. Eligibility uses the mock provider; this is not live insurance
-        verification.
+        window. Coverage uses the configured synthetic provider; this is not
+        production insurance verification.
       </p>
       <output className="small">
         {loading
@@ -113,6 +118,13 @@ export function HealthieSyncControls({
                 ? "Approved fixture or configuration unavailable"
                 : "Refresh readiness before synchronizing"}
       </output>
+      {ready === "READY" && !loading && (
+        <p className="small">
+          {stediEnabled
+            ? "Mock and Stedi UHC sandbox mappings are enabled by configuration."
+            : "Mock coverage only. Stedi sandbox queueing is not enabled."}
+        </p>
+      )}
       <div className="workspace-actions">
         <button
           type="button"
@@ -171,7 +183,7 @@ export function HealthieSyncControls({
           <p className="small">
             {summary.kind === "INTERRUPTED"
               ? "Earlier imports may already be committed. Check the worklist before retrying."
-              : "Imported appointments have a durable mock coverage request. Replays may reuse an existing request."}
+              : "Imported appointments have a durable sandbox coverage request. Replays may reuse an existing request."}
           </p>
         </div>
       )}
@@ -183,6 +195,7 @@ export function HealthieSyncControls({
       )}
       <HealthieMappingControls
         clinicId={clinicId}
+        stediEnabled={stediEnabled && ready === "READY"}
         disabled={busy || loading || connectionRefreshing || ready !== "READY"}
         onLockChange={(locked) => {
           setMappingLocked(locked);

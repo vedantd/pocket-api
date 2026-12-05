@@ -55,6 +55,7 @@ function service(config, kind = "REGISTERED") {
 test("sync readiness exposes only a state and performs no provider requests", async () => {
   assert.deepEqual(await service(env).status("actor", "clinic"), {
     kind: "READY",
+    stediSandboxEnabled: false,
   });
   assert.deepEqual(
     await service({ ...env, HEALTHIE_LOCAL_SYNC_ENABLED: "false" }).sync(
@@ -117,6 +118,10 @@ test("combined Stedi queue requires every explicit local sandbox gate", async ()
     STEDI_SANDBOX_CONFIRMED: "true",
   };
   assert.equal(allowHealthieStediSandbox(enabled), true);
+  assert.deepEqual(await service(enabled).status("actor", "clinic"), {
+    kind: "READY",
+    stediSandboxEnabled: true,
+  });
   assert.deepEqual(
     await service(enabled).confirmMapping("actor", "clinic", selection),
     { kind: "REVIEW", reason: "PREVIEW_EXPIRED" },

@@ -1,6 +1,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const {
+  getSyncConfiguration,
   getSyncReadiness,
   parseSyncResult,
   runHealthieSync,
@@ -58,4 +59,25 @@ test("partial sync results never imply unconfirmed imports", () => {
   assert.deepEqual(parseSyncResult({ kind: "REVIEW", reason: "private" }), {
     kind: "REVIEW",
   });
+});
+
+test("only an explicit ready configuration enables the Stedi mapping option", async () => {
+  for (const [raw, expected] of [
+    [{ kind: "READY" }, false],
+    [{ kind: "READY", stediSandboxEnabled: false }, false],
+    [{ kind: "READY", stediSandboxEnabled: true }, true],
+    [{ kind: "UNAVAILABLE", stediSandboxEnabled: true }, false],
+  ]) {
+    assert.deepEqual(
+      await getSyncConfiguration(clinic, undefined, async () =>
+        Response.json(raw),
+      ),
+      { kind: raw.kind, stediSandboxEnabled: expected },
+    );
+  }
+  await assert.rejects(
+    getSyncConfiguration(clinic, undefined, async () =>
+      Response.json({ kind: "READY", stediSandboxEnabled: "true" }),
+    ),
+  );
 });
