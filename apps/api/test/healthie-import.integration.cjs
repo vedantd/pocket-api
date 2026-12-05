@@ -162,16 +162,7 @@ test("Healthie clinical import commits source history atomically and rejects sta
     clientConfirmed: true,
   };
   const perform = (p = policy, visit = appointment, org = a, ctx = scope) =>
-    importHealthieVisit(
-      tenant,
-      actor,
-      org,
-      ctx,
-      patient,
-      [p],
-      visit,
-      now,
-    );
+    importHealthieVisit(tenant, actor, org, ctx, patient, [p], visit, now);
   const history = async () => {
     const result = await run(a, (c) =>
       c.query(
@@ -188,7 +179,10 @@ test("Healthie clinical import commits source history atomically and rejects sta
   assert.equal(one.appointmentId, two.appointmentId);
   assert.equal(one.patientId, two.patientId);
   assert.equal(one.policyId, two.policyId);
-  assert.equal(Number(one.createdAppointment) + Number(two.createdAppointment), 1);
+  assert.equal(
+    Number(one.createdAppointment) + Number(two.createdAppointment),
+    1,
+  );
   assert.equal((await history()).length, 2);
 
   const newer = "2026-12-01T12:00:00.123456790Z";
@@ -214,8 +208,9 @@ test("Healthie clinical import commits source history atomically and rejects sta
     { kind: "REVIEW", reason: "CLINICAL_CONFLICT" },
   );
   assert.equal((await history()).length, 4);
-  await assert.rejects(perform(policy, appointment, b), (error) =>
-    error.getStatus() === 404,
+  await assert.rejects(
+    perform(policy, appointment, b),
+    (error) => error.getStatus() === 404,
   );
   assert.equal(
     (await run(b, (c) => c.query("SELECT * FROM app.ehr_source_revisions")))
@@ -227,9 +222,7 @@ test("Healthie clinical import commits source history atomically and rejects sta
     0,
   );
   await assert.rejects(
-    run(a, (c) =>
-      c.query("DELETE FROM app.ehr_source_revisions"),
-    ),
+    run(a, (c) => c.query("DELETE FROM app.ehr_source_revisions")),
     { code: "42501" },
   );
   const clinical = await admin.query(

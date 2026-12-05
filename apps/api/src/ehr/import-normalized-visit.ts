@@ -87,10 +87,9 @@ export async function importCanonicalVisitInTransaction(
 
   // Serialize imports for a connection, including first-time identities.
   // The unique keys remain the final database-level integrity boundary.
-  await client.query(
-    "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
-    ["ehr-import:" + connectionId],
-  );
+  await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
+    "ehr-import:" + connectionId,
+  ]);
   const links = await client.query<Link>(
     `SELECT resource_type,patient_id,policy_id,appointment_id
      FROM app.ehr_resource_links
