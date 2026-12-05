@@ -33,7 +33,8 @@ async function contextFor(browser) {
 test("CC-BROWSER-003: link Google and revoke another session from account settings", async () => {
   const identity = {
     subject: randomUUID(),
-    email: randomUUID() + "@gmail.com",
+    // Simulated Workspace identity; the test mailbox accepts only .invalid.
+    email: randomUUID() + "@workspace.invalid",
     authoritativeEmail: true,
   };
   const password = "Synthetic-" + randomUUID();
@@ -46,9 +47,7 @@ test("CC-BROWSER-003: link Google and revoke another session from account settin
           const second = await contextFor(browser);
           const page = await first.newPage();
           await page.goto(webOrigin);
-          await page
-            .getByRole("button", { name: "Create an account" })
-            .click();
+          await page.getByRole("button", { name: "Create an account" }).click();
           await page.getByLabel("Email", { exact: true }).fill(identity.email);
           await page
             .getByRole("button", { name: "Send verification code" })
