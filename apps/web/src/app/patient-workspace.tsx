@@ -242,11 +242,13 @@ function PatientDetails({
             />
           )}
           <nav className="profile-tabs" aria-label="Patient sections">
-            {([
-              ["overview", "Overview"],
-              ["insurance", "Insurance"],
-              ["actions", "Visits and checks"],
-            ] as const).map(([value, label]) => (
+            {(
+              [
+                ["overview", "Overview"],
+                ["insurance", "Insurance"],
+                ["actions", "Visits and checks"],
+              ] as const
+            ).map(([value, label]) => (
               <button
                 key={value}
                 type="button"
@@ -371,7 +373,9 @@ function PatientList({
                     <button
                       className="patient-name"
                       type="button"
-                      aria-label={"Open " + patient.firstName + " " + patient.lastName}
+                      aria-label={
+                        "Open " + patient.firstName + " " + patient.lastName
+                      }
                       onClick={() => select(patient.id)}
                     >
                       <span className="patient-avatar" aria-hidden="true">
