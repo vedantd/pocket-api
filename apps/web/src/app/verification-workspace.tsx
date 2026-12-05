@@ -215,7 +215,7 @@ export function VerificationWorkspace({
   initialKind,
 }: {
   clinic: Clinic;
-  initialKind?: VerificationKind;
+  initialKind?: VerificationKind | undefined;
 }) {
   const [query, setQuery] = useState<Query>({
     filters: initialKind ? { kind: initialKind } : {},
