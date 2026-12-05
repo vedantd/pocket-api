@@ -83,16 +83,22 @@ test("CC-IDENTITY-003: Google linking requires original live session and one-tim
         google: true,
       });
       const replacement = { ...identity, subject: randomUUID() };
-      const replacementProof = await links.prepare(actor.sessionId, replacement);
+      const replacementProof = await links.prepare(
+        actor.sessionId,
+        replacement,
+      );
       await assert.rejects(links.confirm(actor, replacementProof), {
         status: 401,
       });
       const pending = await links.prepare(other.sessionId, identity);
       await sessions.revoke(second.token);
       await assert.rejects(links.confirm(other, pending), { status: 401 });
-      await assert.rejects(worker.query("SELECT * FROM app.google_link_proofs"), {
-        code: "42501",
-      });
+      await assert.rejects(
+        worker.query("SELECT * FROM app.google_link_proofs"),
+        {
+          code: "42501",
+        },
+      );
     } finally {
       await Promise.all([
         db.onApplicationShutdown(),
