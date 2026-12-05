@@ -116,7 +116,10 @@ function PatientDetails({
   }, [clinic.id, id]);
 
   return (
-    <section className="worklist-card patient-panel" aria-label="Patient detail">
+    <section
+      className="worklist-card patient-panel"
+      aria-label="Patient detail"
+    >
       <button type="button" onClick={onClose}>
         Close patient
       </button>
