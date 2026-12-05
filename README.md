@@ -141,7 +141,7 @@ Configuration placeholders are in `apps/api/.env.example`. The app and frontend 
 mock mode unless explicitly configured for the local sandbox. For the isolated
 sandbox smoke test, create a free Stedi sandbox account and generate a test
 API key. Stedi selects test versus production by the key, not the hostname;
-the key format does not independently establish the environment.
+the sandbox entrypoints additionally require the documented `test_` prefix.
 
 Export `STEDI_API_KEY` locally using your secret manager or hidden shell input.
 Only after checking that the key belongs to a sandbox account, run:
@@ -167,8 +167,10 @@ COVERAGE_PROVIDER=stedi-sandbox STEDI_SANDBOX_CONFIRMED=true npm run dev
 ```
 
 Only the worker receives the Stedi key. Use the published UHC sandbox fixture
-exactly: clinic NPI `1999999984`, patient John Doe, DOB `1970-01-01`,
-payer ID `87726`, member ID `UHC202649`, self relationship, no group number.
+exactly: clinic NPI `1999999984`, patient Jane Doe, DOB `1971-01-01`,
+payer ID `87726`, member ID `UHC123456`, self relationship, no group number.
+The undated fixture was accepted by the authenticated sandbox checkpoint;
+dated coverage remains unverified until the strict normalizer accepts it.
 Create a **coverage** check for the intended service date. All other
 non-mock identities are rejected without outbound traffic. Mock payer
 coverage and benefits still run locally; Stedi benefits and dependents

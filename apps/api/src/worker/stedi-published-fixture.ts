@@ -1,4 +1,5 @@
 import { STEDI_ELIGIBILITY_URL } from "./stedi-coverage";
+import { isStediTestKey } from "./stedi-test-key";
 
 // Exact subscriber-only medical active fixture from Stedi's mock requests
 // documentation (operator-provided expanded example, 2026-12-05).
@@ -38,7 +39,7 @@ export async function checkStediPublishedFixture(
   transport: typeof fetch = fetch,
 ): Promise<PublishedFixtureResult> {
   // Stedi's official SDK example explicitly requires the test_ prefix.
-  if (!/^test_[A-Za-z0-9._-]{1,251}$/.test(key)) {
+  if (!isStediTestKey(key)) {
     return "TEST_KEY_REQUIRED";
   }
   const signal = AbortSignal.timeout(12_000);

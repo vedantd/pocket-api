@@ -4,6 +4,7 @@ import type {
   CoverageProviderResult,
 } from "./coverage-provider";
 import type { StediDiagnosticSink } from "./stedi-coverage";
+import { isStediTestKey } from "./stedi-test-key";
 import { StediCoverageProvider } from "./stedi-coverage-provider";
 
 // Published UnitedHealthcare sandbox identity. No arbitrary application
@@ -11,10 +12,10 @@ import { StediCoverageProvider } from "./stedi-coverage-provider";
 export const STEDI_SANDBOX_FIXTURE = Object.freeze({
   payerId: "87726",
   npi: "1999999984",
-  memberId: "UHC202649",
-  firstName: "John",
+  memberId: "UHC123456",
+  firstName: "Jane",
   lastName: "Doe",
-  dateOfBirth: "1970-01-01",
+  dateOfBirth: "1971-01-01",
 });
 
 export class StediSandboxCoverageProvider implements CoverageProvider {
@@ -26,6 +27,9 @@ export class StediSandboxCoverageProvider implements CoverageProvider {
     transport: typeof fetch,
     diagnostic?: StediDiagnosticSink,
   ) {
+    if (!isStediTestKey(apiKey)) {
+      throw new Error("Stedi sandbox requires a test key");
+    }
     this.provider = new StediCoverageProvider(apiKey, transport, diagnostic);
   }
 

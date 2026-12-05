@@ -13,7 +13,7 @@ test("live checkpoint uses the actual adapter and a fixed synthetic identity", a
   const f = STEDI_SANDBOX_FIXTURE;
   let calls = 0;
   const result = await checkStediSandboxCoverage(
-    "synthetic.key",
+    "test_synthetic.key",
     date,
     async (url, options) => {
       calls++;
@@ -65,7 +65,7 @@ test("live checkpoint uses the actual adapter and a fixed synthetic identity", a
 test("invalid dates cannot dispatch a sandbox request", async () => {
   for (const invalid of ["2026-02-30", "invalid"]) {
     assert.equal(
-      await checkStediSandboxCoverage("synthetic.key", invalid, async () =>
+      await checkStediSandboxCoverage("test_synthetic.key", invalid, async () =>
         assert.fail("No outbound request"),
       ),
       "REJECTED",
@@ -76,7 +76,7 @@ test("invalid dates cannot dispatch a sandbox request", async () => {
 test("transport failures never become verified eligibility", async () => {
   assert.equal(
     await checkStediSandboxCoverage(
-      "synthetic.key",
+      "test_synthetic.key",
       date,
       async () => new Response("synthetic", { status: 429 }),
     ),
@@ -100,7 +100,7 @@ test("sandbox diagnostics are bounded and do not expose response data", async ()
   ]) {
     const diagnostics = [];
     const result = await checkStediSandboxCoverage(
-      "synthetic.key",
+      "test_synthetic.key",
       date,
       async () => response,
       (reason) => diagnostics.push(reason),
@@ -115,7 +115,7 @@ test("missing echoed service date remains uncertain", async () => {
   const f = STEDI_SANDBOX_FIXTURE;
   const diagnostics = [];
   const result = await checkStediSandboxCoverage(
-    "synthetic.key",
+    "test_synthetic.key",
     date,
     async () =>
       Response.json({
@@ -159,7 +159,7 @@ test("provider issues map only to bounded diagnostic categories", async () => {
   ]) {
     const diagnostics = [];
     const result = await checkStediSandboxCoverage(
-      "synthetic.key",
+      "test_synthetic.key",
       date,
       async () =>
         Response.json({

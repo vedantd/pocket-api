@@ -1,4 +1,5 @@
 import { probeStediSandbox } from "./stedi-sandbox-probe";
+import { isStediTestKey } from "./stedi-test-key";
 
 export function readSandboxKey(env: NodeJS.ProcessEnv): string {
   if (env.NODE_ENV !== "development") {
@@ -8,7 +9,7 @@ export function readSandboxKey(env: NodeJS.ProcessEnv): string {
     throw new Error("Confirm the key belongs to a Stedi sandbox account");
   }
   const key = env.STEDI_API_KEY;
-  if (!key || !/^[A-Za-z0-9._-]{1,256}$/.test(key)) {
+  if (!isStediTestKey(key)) {
     throw new Error("A valid Stedi test API key is required");
   }
   return key;
