@@ -376,9 +376,7 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
             .getByRole("navigation", { name: "Workspace", exact: true })
             .getByRole("button", { name: "Today", exact: true })
             .click();
-          await page
-            .getByRole("region", { name: "Needs attention" })
-            .waitFor();
+          await page.getByRole("region", { name: "Needs attention" }).waitFor();
           await page
             .getByRole("region", { name: "Clinic verification totals" })
             .waitFor();
