@@ -10,16 +10,30 @@ export function SelectField({
   label,
   name,
   options,
-  defaultValue,
+  defaultValue = "",
+  value: controlledValue,
+  onValueChange,
+  placeholder,
+  required = false,
   disabled = false,
 }: {
   label: string;
-  name: string;
+  name?: string;
   options: readonly Option[];
-  defaultValue: string;
+  defaultValue?: string;
+  value?: string;
+  onValueChange?: (value: string) => void;
+  placeholder?: string;
+  required?: boolean;
   disabled?: boolean;
 }) {
-  const [value, setValue] = useState(defaultValue);
+  const [localValue, setLocalValue] = useState(defaultValue);
+  const value = controlledValue ?? localValue;
+
+  function changeValue(next: string) {
+    if (controlledValue === undefined) setLocalValue(next);
+    onValueChange?.(next);
+  }
   const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(
     null,
   );
@@ -29,14 +43,21 @@ export function SelectField({
   }, []);
 
   return (
-    <Select.Root value={value} onValueChange={setValue} disabled={disabled}>
-      <input type="hidden" name={name} value={value} disabled={disabled} />
+    <Select.Root
+      value={value}
+      onValueChange={changeValue}
+      disabled={disabled}
+      required={required}
+    >
+      {name && (
+        <input type="hidden" name={name} value={value} disabled={disabled} />
+      )}
       <Select.Trigger
         ref={triggerRef}
         className="ds-select-trigger"
         aria-label={label}
       >
-        <Select.Value />
+        <Select.Value placeholder={placeholder} />
         <Select.Icon className="ds-select-icon">
           <svg
             aria-hidden="true"

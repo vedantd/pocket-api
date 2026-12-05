@@ -7,6 +7,7 @@ import type { Clinic } from "../lib/api";
 import { createPolicy, disablePolicy, policyHistory } from "../lib/patients";
 import type { Policy, PolicyInput, Relationship } from "../lib/patients";
 import { FocusedDialog } from "./focused-dialog";
+import { SelectField } from "./select-field";
 
 const members = [
   "TEST-ACTIVE",
@@ -119,19 +120,22 @@ function PolicyForm({
     >
       <form className="stack" onSubmit={submit}>
         <fieldset disabled={busy}>
-          <label>
-            Insurance payer
-            <select
+          <div className="ds-field">
+            <span>Insurance payer</span>
+            <SelectField
+              label="Insurance payer"
               value={payer}
-              onChange={(event) => setPayer(event.target.value)}
+              onValueChange={setPayer}
+              placeholder="Choose a payer"
               required
-            >
-              <option value="">Choose a payer</option>
-              <option value="uhc">UnitedHealthcare (Stedi sandbox)</option>
-              <option value="mock">Mock payer (local demo)</option>
-              <option value="manual">Other synthetic payer</option>
-            </select>
-          </label>
+              disabled={busy}
+              options={[
+                { value: "uhc", label: "UnitedHealthcare (Stedi sandbox)" },
+                { value: "mock", label: "Mock payer (local demo)" },
+                { value: "manual", label: "Other synthetic payer" },
+              ]}
+            />
+          </div>
           {payer === "manual" && (
             <>
               <label>
@@ -149,16 +153,20 @@ function PolicyForm({
             </>
           )}
           {payer === "mock" ? (
-            <label>
-              Member ID
-              <select name="memberId" aria-label="Member ID" required>
-                {members.map((member) => (
-                  <option key={member} value={member}>
-                    {member}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="ds-field">
+              <span>Member ID</span>
+              <SelectField
+                label="Member ID"
+                name="memberId"
+                defaultValue={members[0]}
+                required
+                disabled={busy}
+                options={members.map((member) => ({
+                  value: member,
+                  label: member,
+                }))}
+              />
+            </div>
           ) : (
             <label>
               Member ID
@@ -182,28 +190,36 @@ function PolicyForm({
             Group number (optional)
             <input name="groupNumber" maxLength={100} />
           </label>
-          <label>
-            Insurance priority
-            <select name="priority" required>
-              <option value="1">Primary</option>
-              <option value="2">Secondary</option>
-              <option value="3">Tertiary</option>
-            </select>
-          </label>
-          <label>
-            Patient relationship to policyholder
-            <select
+          <div className="ds-field">
+            <span>Insurance priority</span>
+            <SelectField
+              label="Insurance priority"
+              name="priority"
+              defaultValue="1"
+              required
+              disabled={busy}
+              options={[
+                { value: "1", label: "Primary" },
+                { value: "2", label: "Secondary" },
+                { value: "3", label: "Tertiary" },
+              ]}
+            />
+          </div>
+          <div className="ds-field">
+            <span>Patient relationship to policyholder</span>
+            <SelectField
+              label="Patient relationship to policyholder"
               value={relationship}
-              onChange={(event) =>
-                setRelationship(event.target.value as Relationship)
-              }
-            >
-              <option value="self">Self</option>
-              <option value="spouse">Spouse</option>
-              <option value="child">Child</option>
-              <option value="other">Other</option>
-            </select>
-          </label>
+              onValueChange={(value) => setRelationship(value as Relationship)}
+              disabled={busy}
+              options={[
+                { value: "self", label: "Self" },
+                { value: "spouse", label: "Spouse" },
+                { value: "child", label: "Child" },
+                { value: "other", label: "Other" },
+              ]}
+            />
+          </div>
           {relationship !== "self" && (
             <>
               <h3>Policyholder information</h3>
