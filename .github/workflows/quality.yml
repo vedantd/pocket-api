@@ -37,11 +37,6 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version-file: .nvmrc
-      - name: Resolve temporary frontend lockfile
-        run: |
-          cp package-lock.json /tmp/original-lock.json
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-          node -e 'const fs=require("node:fs");const old=JSON.parse(fs.readFileSync("/tmp/original-lock.json"));const next=JSON.parse(fs.readFileSync("package-lock.json"));const changed=Object.entries(next.packages).filter(([k,v])=>JSON.stringify(v)!==JSON.stringify(old.packages[k]));const removed=Object.keys(old.packages).filter(k=>!Object.hasOwn(next.packages,k));console.log("LOCK_REMOVED "+JSON.stringify(removed));for(const entry of changed) console.log("LOCK_ENTRY "+JSON.stringify(entry));console.log("LOCK_END "+changed.length);'
       - run: npm ci
       - run: npm run lint
       - run: npm run format:check
