@@ -183,3 +183,24 @@ test("integration settings routes never preserve record identifiers", () => {
     route,
   );
 });
+
+test("completed results for changed clinical context are labeled historical", () => {
+  for (const coverageState of ["ACTIVE", "INACTIVE", "UNKNOWN"]) {
+    assert.equal(
+      statusLabel({
+        executionState: "COMPLETED",
+        coverageState,
+        contextCurrent: false,
+      }),
+      "Historical result — recheck",
+    );
+  }
+  assert.equal(
+    statusLabel({
+      executionState: "COMPLETED",
+      coverageState: "ACTIVE",
+      contextCurrent: true,
+    }),
+    "Active coverage",
+  );
+});

@@ -19,6 +19,7 @@ interface Check {
   priority: Priority;
   patientId: string;
   patientRevision: number;
+  contextCurrent: boolean;
   policyId: string;
   locationId: string;
   parentId: string | null;
@@ -190,7 +191,8 @@ export function benefitValue(
 }
 
 export function statusLabel(
-  item: Pick<Check, "executionState" | "coverageState">,
+  item: Pick<Check, "executionState" | "coverageState"> &
+    Partial<Pick<Check, "contextCurrent">>,
 ) {
   if (item.executionState !== "COMPLETED") {
     return {
@@ -199,6 +201,9 @@ export function statusLabel(
       FAILED: "Failed",
       NEEDS_REVIEW: "Needs review",
     }[item.executionState];
+  }
+  if (item.contextCurrent === false) {
+    return "Historical result — recheck";
   }
   return {
     ACTIVE: "Active coverage",
