@@ -225,7 +225,10 @@ function AppointmentDetail({
             onChanged={onChanged}
           />
           {appointment.status === "scheduled" && (
-            <LinkedCheck clinic={clinic} appointmentId={appointment.id} />
+            <LinkedCheck
+              clinic={clinic}
+              target={{ appointmentId: appointment.id }}
+            />
           )}
         </>
       ) : (
