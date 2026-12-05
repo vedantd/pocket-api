@@ -48,7 +48,10 @@ function validateBenefitsResult(value: unknown): BenefitsProviderResult {
     { kind: "EVIDENCE", evidence: coverageFields },
     "MOCK",
   );
-  if (coverage.kind !== "EVIDENCE" || coverage.evidence.coverage === "UNKNOWN") {
+  if (
+    coverage.kind !== "EVIDENCE" ||
+    coverage.evidence.coverage === "UNKNOWN"
+  ) {
     return uncertain;
   }
   const items = validateBenefitItems(rawItems, coverage.evidence.coverage);
