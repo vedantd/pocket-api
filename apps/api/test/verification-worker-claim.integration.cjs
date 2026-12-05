@@ -5,9 +5,7 @@ const { resolve } = require("node:path");
 const { Database } = require("../dist/database/database");
 const { migrate } = require("../dist/database/migrate");
 const { claimVerification } = require("../dist/worker/claim-verification");
-const {
-  processNextCoverage,
-} = require("../dist/worker/process-next-coverage");
+const { processNextCoverage } = require("../dist/worker/process-next-coverage");
 const {
   MockCoverageProvider,
 } = require("../dist/worker/mock-coverage-provider");
@@ -420,7 +418,13 @@ test("restricted workers claim distinct jobs and atomically audit ownership", as
     ["TEST-INACTIVE", "COMPLETED", "COMPLETED", "INACTIVE", null],
     ["TEST-UNKNOWN", "COMPLETED", "COMPLETED", "UNKNOWN", null],
     ["UNKNOWN-ID", "FAILED", "FAILED", "UNKNOWN", "PROVIDER_REJECTED"],
-    ["TEST-UNCERTAIN", "NEEDS_REVIEW", "NEEDS_REVIEW", "UNKNOWN", "PROVIDER_UNCERTAIN"],
+    [
+      "TEST-UNCERTAIN",
+      "NEEDS_REVIEW",
+      "NEEDS_REVIEW",
+      "UNKNOWN",
+      "PROVIDER_UNCERTAIN",
+    ],
   ]) {
     const fixture = await seed("NORMAL", "1997-01-01T00:00:00Z", {
       memberId,
