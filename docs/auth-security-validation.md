@@ -61,9 +61,10 @@ checkout with Docker running:
 npm run dev:setup
 ```
 
-Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in your local secret manager or
-shell environment (never in a public issue, chat, browser bundle, repository,
-or shell command containing the literal secret). For example, from Bash:
+Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in the ignored `apps/api/.env`,
+or export them from your local secret manager / shell environment (never in a
+public issue, chat, browser bundle, repository, or shell command containing
+the literal secret). Exported values override the file. For example, from Bash:
 
 ```bash
 read -r -p 'Google OAuth client ID: ' GOOGLE_CLIENT_ID

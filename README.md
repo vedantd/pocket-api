@@ -75,6 +75,15 @@ API/worker login roles if absent, and checks their privileges. Start repeats
 database preparation (without reinstalling dependencies) and supervises
 the API, mock worker, and Next.js development server.
 
+The launcher securely parses the ignored `apps/api/.env` file with Node's
+native environment parser when present. Explicitly exported shell variables
+still take precedence. Database URLs, host bindings and process separation
+remain launcher-owned: the Stedi key is forwarded only to the worker when
+`COVERAGE_PROVIDER=stedi-sandbox`, Healthie credentials only to the API when
+local Healthie HTTP is enabled, and Google OAuth credentials only to the API.
+The frontend never receives server secrets or `NEXT_PUBLIC_` credential
+mirrors. Mock coverage remains the default.
+
 - App: http://localhost:3000
 - API: http://127.0.0.1:3001/v1/health/ready
 - Local mailbox: http://localhost:8025
@@ -113,10 +122,12 @@ http://localhost:3000/v1/auth/google/callback
 
 If the Google consent screen is in testing mode, add the account you will
 use as a test user. Use the same localhost origin, not 127.0.0.1, in your
-browser. Export GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in your local
-shell or secret manager before starting the app. The local launcher passes
-them only to the API. Never commit credentials, use NEXT_PUBLIC_ variables,
-paste them into a PR, or pass them to the browser or worker.
+browser. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in the ignored
+`apps/api/.env` file, or export them in your local shell or secret manager
+before starting the app. Exported values override the file. The local
+launcher passes them only to the API. Never commit credentials, use
+NEXT_PUBLIC_ variables, paste them into a PR, or pass them to the browser
+or worker.
 
 The login screen shows Google only when both server-side credentials are
 configured. Google sign-in uses authorization code + S256 PKCE, nonce and
