@@ -22,6 +22,8 @@ const appointment = {
   date: "2026-12-08T15:00:00Z",
   updated_at: "2026-12-01T14:00:00Z",
   pm_status: "Cancelled",
+  confirmed: true,
+  client_confirmed: true,
 };
 const json = (data) =>
   new Response(JSON.stringify({ data }), {
@@ -56,6 +58,8 @@ test("Healthie page preserves source status and pagination", async () => {
         scheduledAt: appointment.date,
         sourceUpdatedAt: appointment.updated_at,
         sourceStatus: "Cancelled",
+        providerConfirmed: true,
+        clientConfirmed: true,
       },
     ],
     nextCursor: "next",
