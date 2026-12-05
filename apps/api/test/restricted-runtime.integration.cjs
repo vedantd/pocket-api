@@ -119,7 +119,9 @@ test("a real restricted login can enroll, authenticate and create clinics withou
     cookie,
   );
   assert.equal(invite.status, 201);
-  const token = app.get(EmailDelivery).takeTestToken(invitee.email, "invitation");
+  const token = app
+    .get(EmailDelivery)
+    .takeTestToken(invitee.email, "invitation");
   assert.ok(token);
   const accepted = await request(
     "POST",
