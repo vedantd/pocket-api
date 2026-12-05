@@ -243,6 +243,11 @@ async function dev() {
             ...(process.env.HEALTHIE_LOCAL_SYNC_ENABLED === "true"
               ? {
                   HEALTHIE_LOCAL_SYNC_ENABLED: "true",
+                  HEALTHIE_STEDI_SANDBOX_QUEUE_ENABLED:
+                    process.env.HEALTHIE_STEDI_SANDBOX_QUEUE_ENABLED ?? "",
+                  COVERAGE_PROVIDER: process.env.COVERAGE_PROVIDER ?? "mock",
+                  STEDI_SANDBOX_CONFIRMED:
+                    process.env.STEDI_SANDBOX_CONFIRMED ?? "",
                   HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED:
                     process.env.HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED ?? "",
                   HEALTHIE_SYNTHETIC_ORGANIZATION_ID:

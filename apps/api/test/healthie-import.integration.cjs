@@ -493,4 +493,50 @@ test("Healthie clinical import commits source history atomically and rejects sta
     [a, stediQueued.verification.id],
   );
   assert.deepEqual(stediChecks.rows, [{ payer: "87726" }]);
+
+  // Exercise the actual sync command with a scoped synthetic read, not
+  // just the internal importer. Provider transport is injected and offline.
+  const stediEnv = {
+    ...syncEnv,
+    HEALTHIE_SYNTHETIC_PATIENT_ID: stediPatient.externalId,
+    HEALTHIE_LOCAL_HTTP_ENABLED: "true",
+    HEALTHIE_LOCAL_SYNC_ENABLED: "true",
+    HEALTHIE_STEDI_SANDBOX_QUEUE_ENABLED: "true",
+    COVERAGE_PROVIDER: "stedi-sandbox",
+    STEDI_SANDBOX_CONFIRMED: "true",
+  };
+  const nextVisit = { ...stediVisit, externalId: "505" };
+  const stediReaders = {
+    patient: async () => ({
+      kind: "READ",
+      patient: stediPatient,
+      policies: [stediPolicy],
+    }),
+    appointments: async () => ({
+      kind: "PAGE",
+      appointments: [nextVisit],
+      nextCursor: null,
+    }),
+  };
+  assert.deepEqual(
+    await sync(
+      { ...stediEnv, HEALTHIE_STEDI_SANDBOX_QUEUE_ENABLED: "false" },
+      stediReaders,
+    ),
+    { kind: "COMPLETE", total: 1, imported: 0, created: 0, review: 1 },
+  );
+  assert.deepEqual(await sync(stediEnv, stediReaders), {
+    kind: "COMPLETE",
+    total: 1,
+    imported: 1,
+    created: 1,
+    review: 0,
+  });
+  assert.deepEqual(await sync(stediEnv, stediReaders), {
+    kind: "COMPLETE",
+    total: 1,
+    imported: 1,
+    created: 0,
+    review: 0,
+  });
 });

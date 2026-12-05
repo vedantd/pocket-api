@@ -18,6 +18,7 @@ import {
   HealthieLocalService,
 } from "./healthie-local.service";
 import { syncHealthieSandbox } from "./healthie-sync";
+import { allowHealthieStediSandbox } from "./healthie-stedi-gate";
 
 @Injectable()
 export class HealthieLocalSyncService {
@@ -132,6 +133,12 @@ export class HealthieLocalSyncService {
     const prepared = await this.prepare(actorId, organizationId);
     if (prepared.kind !== "READY") return { kind: prepared.kind };
     const selection = parseMappingSelection(body);
+    if (
+      selection.eligibilityProvider === "stedi" &&
+      !allowHealthieStediSandbox(this.env)
+    ) {
+      return { kind: "REVIEW", reason: "STEDI_SANDBOX_DISABLED" } as const;
+    }
     if (this.running) return { kind: "REVIEW", reason: "SYNC_BUSY" } as const;
     const candidates = this.previews.read(
       actorId,

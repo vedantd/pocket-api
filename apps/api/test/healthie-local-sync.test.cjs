@@ -4,6 +4,10 @@ const {
   HealthieLocalSyncService,
 } = require("../dist/ehr/providers/healthie/healthie-local-sync.service");
 
+const {
+  allowHealthieStediSandbox,
+} = require("../dist/ehr/providers/healthie/healthie-stedi-gate");
+
 const connectionId = "00000000-0000-4000-8000-000000000001";
 const env = {
   NODE_ENV: "development",
@@ -90,5 +94,43 @@ test("mapping routes are disabled without an approved synthetic fixture", async 
       await instance.confirmMapping("actor", "clinic", {}),
       result,
     );
+  }
+});
+
+test("combined Stedi queue requires every explicit local sandbox gate", async () => {
+  const selection = {
+    previewId: "00000000-0000-4000-8000-000000000001",
+    eligibilityProvider: "stedi",
+    externalAppointmentTypeId: "type",
+    serviceType: "PT",
+    timeZone: "America/New_York",
+  };
+  assert.deepEqual(
+    await service(env).confirmMapping("actor", "clinic", selection),
+    { kind: "REVIEW", reason: "STEDI_SANDBOX_DISABLED" },
+  );
+  const enabled = {
+    ...env,
+    HEALTHIE_LOCAL_HTTP_ENABLED: "true",
+    HEALTHIE_STEDI_SANDBOX_QUEUE_ENABLED: "true",
+    COVERAGE_PROVIDER: "stedi-sandbox",
+    STEDI_SANDBOX_CONFIRMED: "true",
+  };
+  assert.equal(allowHealthieStediSandbox(enabled), true);
+  assert.deepEqual(
+    await service(enabled).confirmMapping("actor", "clinic", selection),
+    { kind: "REVIEW", reason: "PREVIEW_EXPIRED" },
+  );
+  for (const key of [
+    "NODE_ENV",
+    "HEALTHIE_LOCAL_HTTP_ENABLED",
+    "HEALTHIE_LOCAL_SYNC_ENABLED",
+    "HEALTHIE_SANDBOX_CONFIRMED",
+    "HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED",
+    "HEALTHIE_STEDI_SANDBOX_QUEUE_ENABLED",
+    "COVERAGE_PROVIDER",
+    "STEDI_SANDBOX_CONFIRMED",
+  ]) {
+    assert.equal(allowHealthieStediSandbox({ ...enabled, [key]: "" }), false);
   }
 });
