@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Disposable kind cluster only. Never accepts an external context or database.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+for cmd in kind kubectl docker openssl curl; do command -v "$cmd" >/dev/null; done
+cluster="clearcheck-local-$(openssl rand -hex 4)"
+context="kind-$cluster"
+ns=clearcheck-local
+kubeconfig="$(mktemp)"
+export KUBECONFIG="$kubeconfig"
+pf=""
+cleanup() {
+  if [[ -n "$pf" ]]; then kill "$pf" 2>/dev/null || true; wait "$pf" 2>/dev/null || true; fi
+  kind delete cluster --name "$cluster" >/dev/null 2>&1 || true
+  rm -f "$kubeconfig"
+}
+trap cleanup EXIT
+k() { kubectl --context "$context" -n "$ns" "$@"; }
+docker build -f apps/api/Dockerfile -t clearcheck-api:local .
+docker build -f apps/web/Dockerfile -t clearcheck-web:local .
+kind create cluster --name "$cluster" --kubeconfig "$kubeconfig" --wait 120s
+kind load docker-image --name "$cluster" clearcheck-api:local clearcheck-web:local
+k create namespace "$ns"
+owner="$(openssl rand -hex 24)"
+api="$(openssl rand -hex 24)"
+worker="$(openssl rand -hex 24)"
+k create secret generic migration-db --from-literal=password="$owner" --from-literal=url="postgresql://clearcheck_local:$owner@postgres:5432/clearcheck_demo"
+k create secret generic api-db --from-literal=url="postgresql://demo_api:$api@postgres:5432/clearcheck_demo"
+k create secret generic worker-db --from-literal=url="postgresql://demo_worker:$worker@postgres:5432/clearcheck_demo"
+k apply -f infra/kubernetes/overlays/local/dependencies.yaml
+k rollout status deployment/postgres --timeout=180s
+k apply -f infra/kubernetes/jobs/local-migrate.yaml
+k wait --for=condition=complete job/migrate-local --timeout=190s
+# Random, disposable passwords are hex only, so SQL literal interpolation is bounded.
+k exec -i deploy/postgres -- psql -U clearcheck_local -d clearcheck_demo -v ON_ERROR_STOP=1 >/dev/null <<SQL
+CREATE ROLE demo_api LOGIN PASSWORD '$api' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS IN ROLE clearcheck_api;
+CREATE ROLE demo_worker LOGIN PASSWORD '$worker' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS IN ROLE clearcheck_worker;
+SQL
+unset owner api worker
+k apply -k infra/kubernetes/overlays/local
+for deployment in api web worker mailpit; do
+  k rollout status "deployment/$deployment" --timeout=190s
+done
+k port-forward --address 127.0.0.1 svc/web 3000:3000 >/dev/null 2>&1 &
+pf=$!
+curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 1 --max-time 5 http://127.0.0.1:3000/v1/health/ready
+# Check that a replacement API pod can start after deletion.
+pod="$(k get pods -l app=api -o jsonpath='{.items[0].metadata.name}')"
+k delete pod "$pod" --wait=true
+k rollout status deployment/api --timeout=190s
+k get deployments
