@@ -18,8 +18,10 @@ test("integration status distinguishes disabled from unauthorized", async () => 
     "DISABLED",
   );
   await assert.rejects(
-    getHealthieStatus(clinic, undefined, async () =>
-      new Response(null, { status: 403 }),
+    getHealthieStatus(
+      clinic,
+      undefined,
+      async () => new Response(null, { status: 403 }),
     ),
   );
 });
