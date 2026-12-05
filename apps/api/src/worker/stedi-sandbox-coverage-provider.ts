@@ -3,6 +3,7 @@ import type {
   CoverageProviderRequest,
   CoverageProviderResult,
 } from "./coverage-provider";
+import type { StediDiagnosticSink } from "./stedi-coverage";
 import { StediCoverageProvider } from "./stedi-coverage-provider";
 
 // Published UnitedHealthcare sandbox identity. No arbitrary application
@@ -20,8 +21,12 @@ export class StediSandboxCoverageProvider implements CoverageProvider {
   readonly name = "STEDI" as const;
   private readonly provider: StediCoverageProvider;
 
-  constructor(apiKey: string, transport: typeof fetch) {
-    this.provider = new StediCoverageProvider(apiKey, transport);
+  constructor(
+    apiKey: string,
+    transport: typeof fetch,
+    diagnostic?: StediDiagnosticSink,
+  ) {
+    this.provider = new StediCoverageProvider(apiKey, transport, diagnostic);
   }
 
   async verify(
