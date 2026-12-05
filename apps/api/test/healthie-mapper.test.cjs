@@ -95,10 +95,13 @@ test("Healthie mapper never treats terminal or uncertain visits as booked", () =
     { externalPatientId: "wrong" },
     { scheduledAt: "2026-12-04T15:00:00Z" },
   ]) {
-    assert.deepEqual(normalize(patient, [policy], { ...appointment, ...patch }), {
-      kind: "REVIEW",
-      reason: "APPOINTMENT_UNSUPPORTED",
-    });
+    assert.deepEqual(
+      normalize(patient, [policy], { ...appointment, ...patch }),
+      {
+        kind: "REVIEW",
+        reason: "APPOINTMENT_UNSUPPORTED",
+      },
+    );
   }
 });
 
