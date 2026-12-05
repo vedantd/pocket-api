@@ -6,6 +6,7 @@ import { ApiError } from "../lib/api";
 import type { Clinic } from "../lib/api";
 import { submitVerification } from "../lib/verifications";
 import type {
+  ServiceType,
   Submission,
   VerificationInput,
   VerificationKind,
@@ -13,12 +14,19 @@ import type {
 
 export function LinkedCheck({
   clinic,
-  appointmentId,
+  target,
   parentId,
   fixedKind,
 }: {
   clinic: Clinic;
-  appointmentId: string;
+  target:
+    | { appointmentId: string }
+    | {
+        patientId: string;
+        policyId: string;
+        serviceDate: string;
+        serviceType: ServiceType;
+      };
   parentId?: string;
   fixedKind?: VerificationKind;
 }) {
@@ -66,7 +74,7 @@ export function LinkedCheck({
     void send({
       key: crypto.randomUUID(),
       input: {
-        appointmentId,
+        ...target,
         kind,
         priority: "NORMAL",
         ...(parentId ? { parentId } : {}),
@@ -76,12 +84,15 @@ export function LinkedCheck({
 
   if (clinic.role === "viewer") return null;
   return (
-    <section className="stack" aria-label="Appointment eligibility">
+    <section className="stack" aria-label="Linked eligibility check">
       <h3>
-        {parentId ? "Recheck appointment" : "Check appointment eligibility"}
+        {parentId ? "Recheck eligibility" : "Check appointment eligibility"}
       </h3>
       <p className="small">
-        Uses the current appointment and policy. Synthetic provider only.
+        {"appointmentId" in target
+          ? "Uses the current appointment and policy."
+          : "Uses the original service date and policy with current records."}{" "}
+        Synthetic provider only.
       </p>
       {accepted ? (
         <output className="selection">
