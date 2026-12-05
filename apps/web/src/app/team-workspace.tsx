@@ -40,7 +40,11 @@ function InviteForm({ clinic }: { clinic: Clinic }) {
     setBusy(true);
     setFeedback("");
     try {
-      const result = await inviteMember(clinic.id, email, role as InvitableRole);
+      const result = await inviteMember(
+        clinic.id,
+        email,
+        role as InvitableRole,
+      );
       setFeedback(
         result.delivered
           ? "Invitation sent. Retrieve the code from the local test mailbox."
