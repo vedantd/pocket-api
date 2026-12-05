@@ -199,7 +199,9 @@ function MemberActions({
                 <select
                   value={role}
                   disabled={busy || blocked}
-                  onChange={(event) => setRole(event.target.value as ClinicRole)}
+                  onChange={(event) =>
+                    setRole(event.target.value as ClinicRole)
+                  }
                 >
                   {roles.map((value) => (
                     <option key={value}>{value}</option>
