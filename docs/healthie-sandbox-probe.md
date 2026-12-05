@@ -32,8 +32,20 @@ NODE_ENV=development HEALTHIE_SANDBOX_CONFIRMED=true npm run healthie:probe -w @
 unset HEALTHIE_API_KEY
 ```
 
-For sharded accounts, configure HEALTHIE_AUTHORIZATION_SHARD separately.
-The probe prints only a status and exits nonzero on rejection. No
+The supported variables are documented in `apps/api/.env.example`.
+For sharded accounts, configure `HEALTHIE_AUTHORIZATION_SHARD` separately;
+otherwise leave it unset (not an empty exported value). The probe reads
+process environment variables, not an automatically loaded dotenv file.
+If using a local ignored `apps/api/.env`, set the sandbox confirmation to
+true only after verifying key provenance, then run from the repository root:
+
+```sh
+npm run build -w @clearcheck/api
+node --env-file=apps/api/.env apps/api/dist/ehr/providers/healthie/healthie-probe.cli.js
+```
+
+Keep the file local and never put credentials in the example file or
+frontend configuration. The probe prints only a status and exits nonzero on rejection. No
 database, application server or patient data is required.
 
 Next: extract the canonical visit boundary from the FHIR-specific importer,
