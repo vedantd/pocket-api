@@ -48,32 +48,44 @@ function WorklistResults({
   const [result, setResult] = useState<Result>({ state: "loading" });
   useEffect(() => {
     const controller = new AbortController();
-    void Promise.all([
-      fetchWorklist(
-        clinic.id,
-        query.filters,
-        query.search,
-        cursor,
-        controller.signal,
-      ),
-      fetchMetrics(clinic.id, query.filters, query.search, controller.signal),
-    ])
-      .then(([page, metrics]) => {
-        if (!controller.signal.aborted) {
-          setResult({ state: "ready", page, metrics });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    async function load() {
+      try {
+        const [page, metrics] = await Promise.all([
+          fetchWorklist(
+            clinic.id,
+            query.filters,
+            query.search,
+            cursor,
+            controller.signal,
+          ),
+          fetchMetrics(
+            clinic.id,
+            query.filters,
+            query.search,
+            controller.signal,
+          ),
+        ]);
+        if (controller.signal.aborted) return;
+        setResult({ state: "ready", page, metrics });
+        if (metrics.execution.queued + metrics.execution.processing > 0) {
+          timer = setTimeout(() => void load(), 4000);
         }
-      })
-      .catch((error: unknown) => {
-        if (!controller.signal.aborted) {
-          setResult({
-            state: "error",
-            denied:
-              error instanceof ApiError &&
-              (error.status === 401 || error.status === 403),
-          });
-        }
-      });
-    return () => controller.abort();
+      } catch (error: unknown) {
+        if (controller.signal.aborted) return;
+        setResult({
+          state: "error",
+          denied:
+            error instanceof ApiError &&
+            (error.status === 401 || error.status === 403),
+        });
+      }
+    }
+    void load();
+    return () => {
+      controller.abort();
+      if (timer) clearTimeout(timer);
+    };
   }, [clinic.id, query, cursor]);
 
   if (result.state === "loading") {
@@ -120,7 +132,7 @@ function WorklistResults({
   return (
     <>
       <section
-        className="metric-grid"
+        className="metric-grid compact-metrics"
         aria-label="Filtered verification metrics"
       >
         {cards.map((card) => (
