@@ -12,6 +12,8 @@ import type {
 import { normalizeHealthieVisit } from "./healthie.mapper";
 import {
   type HealthieConnectionScope,
+  type HealthieMappingInput,
+  type HealthieMappingResolution,
   resolveHealthieVisitMapping,
 } from "./healthie-context";
 
@@ -45,6 +47,31 @@ export async function prepareHealthieImport(
   appointment: HealthieAppointmentRecord,
   now: Date,
 ): Promise<HealthieImportPlan> {
+  return prepareHealthieImportWithMapping(
+    patient,
+    policies,
+    appointment,
+    now,
+    (input) =>
+      resolveHealthieVisitMapping(
+        tenant,
+        actorId,
+        organizationId,
+        scope,
+        input,
+      ),
+  );
+}
+
+export async function prepareHealthieImportWithMapping(
+  patient: HealthiePatientRecord,
+  policies: readonly HealthiePolicyRecord[],
+  appointment: HealthieAppointmentRecord,
+  now: Date,
+  resolveMapping: (
+    input: HealthieMappingInput,
+  ) => Promise<HealthieMappingResolution>,
+): Promise<HealthieImportPlan> {
   const primary = policies.filter(
     (policy) => policy.sourcePriority === "primary",
   );
@@ -61,17 +88,11 @@ export async function prepareHealthieImport(
   if (!policy.externalPlanId || !policy.sourcePayerId) {
     return { kind: "REVIEW", reason: "PAYER_UNMAPPED" };
   }
-  const resolved = await resolveHealthieVisitMapping(
-    tenant,
-    actorId,
-    organizationId,
-    scope,
-    {
-      externalPlanId: policy.externalPlanId,
-      sourcePayerId: policy.sourcePayerId,
-      externalAppointmentTypeId: appointment.externalTypeId,
-    },
-  );
+  const resolved = await resolveMapping({
+    externalPlanId: policy.externalPlanId,
+    sourcePayerId: policy.sourcePayerId,
+    externalAppointmentTypeId: appointment.externalTypeId,
+  });
   if (resolved.kind !== "MAPPED") return resolved;
 
   const visit = normalizeHealthieVisit(
