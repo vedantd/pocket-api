@@ -64,8 +64,15 @@ export class AppointmentsService {
           [input.timeZone],
         );
         if (!zone.rowCount) throw new BadRequestException();
-        // Policy replacement is not yet exposed. A future disabling mutation
-        // must serialize with scheduling on the selected policy row.
+        // FOR SHARE conflicts with the enabled-column update. Recheck the
+        // enabled predicate after waiting for a concurrent policy disable.
+        const policy = await client.query(
+          `SELECT id FROM app.insurance_policies
+           WHERE organization_id = $1 AND patient_id = $2 AND id = $3 AND enabled
+           FOR SHARE`,
+          [organizationId, input.patientId, input.policyId],
+        );
+        if (!policy.rowCount) throw new NotFoundException();
         const result = await client.query<AppointmentRow>(
           `INSERT INTO app.appointments
            (organization_id,patient_id,policy_id,scheduled_at,time_zone,service_date,service_type)

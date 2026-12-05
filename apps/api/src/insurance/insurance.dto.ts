@@ -5,6 +5,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  IsUUID,
   Length,
   Matches,
   Max,
@@ -60,4 +61,10 @@ export class CreateInsurancePolicyDto {
   @Min(1)
   @Max(3)
   priority!: number;
+}
+
+export class ListPolicyHistoryDto {
+  @IsOptional()
+  @IsUUID("4")
+  after?: string;
 }

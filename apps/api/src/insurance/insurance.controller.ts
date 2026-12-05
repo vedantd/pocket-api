@@ -6,6 +6,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
   Req,
   UnauthorizedException,
   UseGuards,
@@ -17,7 +18,7 @@ import {
   TenantAccessGuard,
 } from "../organizations/tenant-access.guard";
 import type { TenantRequest } from "../organizations/tenant-access.guard";
-import { CreateInsurancePolicyDto } from "./insurance.dto";
+import { CreateInsurancePolicyDto, ListPolicyHistoryDto } from "./insurance.dto";
 import { InsuranceService } from "./insurance.service";
 
 @ApiTags("insurance")
@@ -44,6 +45,38 @@ export class InsuranceController {
       req.tenant.organizationId,
       patientId,
       input,
+    );
+  }
+
+  @Post(":policyId/disable")
+  @RequirePermission("clinic:write")
+  disable(
+    @Req() req: TenantRequest,
+    @Param("patientId", new ParseUUIDPipe({ version: "4" })) patientId: string,
+    @Param("policyId", new ParseUUIDPipe({ version: "4" })) policyId: string,
+  ) {
+    if (!req.actor || !req.tenant) throw new UnauthorizedException();
+    return this.insurance.disable(
+      req.actor.userId,
+      req.tenant.organizationId,
+      patientId,
+      policyId,
+    );
+  }
+
+  @Get("history")
+  @RequirePermission("clinic:read")
+  history(
+    @Req() req: TenantRequest,
+    @Param("patientId", new ParseUUIDPipe({ version: "4" })) patientId: string,
+    @Query() query: ListPolicyHistoryDto,
+  ) {
+    if (!req.actor || !req.tenant) throw new UnauthorizedException();
+    return this.insurance.history(
+      req.actor.userId,
+      req.tenant.organizationId,
+      patientId,
+      query.after,
     );
   }
 

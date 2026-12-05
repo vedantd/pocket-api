@@ -165,4 +165,48 @@ test("restricted insurance HTTP endpoints mask identifiers and serialize priorit
     events.rows.map((event) => event.resource_id).sort(),
     [created.id, dependentPolicy.id].sort(),
   );
+  const disable = policies(a) + "/" + created.id + "/disable";
+  assert.equal((await request("POST", disable, viewer.cookie)).status, 403);
+  const concurrent = await Promise.all([
+    request("POST", disable, owner.cookie),
+    request("POST", disable, owner.cookie),
+  ]);
+  assert.deepEqual(concurrent.map((r) => r.status), [201, 201]);
+  for (const response of concurrent) {
+    assert.equal((await response.json()).enabled, false);
+  }
+  const replacement = await request("POST", policies(a), owner.cookie, {
+    ...input,
+    memberId: "REPLACEMENT-5678",
+  });
+  assert.equal(replacement.status, 201);
+  const newPolicy = await replacement.json();
+  const history = await (
+    await request("GET", policies(a) + "/history", viewer.cookie)
+  ).json();
+  assert.equal(history.policies.length, 3);
+  assert.equal(history.nextCursor, null);
+  assert.ok(history.policies.some((p) => p.id === created.id && !p.enabled));
+  assert.ok(history.policies.some((p) => p.id === newPolicy.id && p.enabled));
+  assert.ok(!JSON.stringify(history).includes("REPLACEMENT-5678"));
+  const disabledEvents = await admin.query(
+    "SELECT actor_id,resource_id FROM app.audit_events WHERE organization_id = $1 AND action = 'INSURANCE_POLICY_DISABLED'",
+    [a],
+  );
+  assert.deepEqual(disabledEvents.rows, [
+    { actor_id: owner.id, resource_id: created.id },
+  ]);
+  const visit = await request(
+    "POST",
+    "/organizations/" + a + "/appointments",
+    owner.cookie,
+    {
+      patientId,
+      policyId: created.id,
+      scheduledAt: "2026-12-05T01:30:00Z",
+      timeZone: "America/New_York",
+      serviceType: "PT",
+    },
+  );
+  assert.equal(visit.status, 404);
 });
