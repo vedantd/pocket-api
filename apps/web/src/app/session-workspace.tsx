@@ -130,7 +130,7 @@ export function SessionWorkspace() {
   }
 
   if (session.state === "loading") {
-    return <p role="status">Checking your session…</p>;
+    return <output>Checking your session…</output>;
   }
   if (session.state === "unavailable") {
     return (
@@ -150,7 +150,7 @@ export function SessionWorkspace() {
           {error}
         </p>
       )}
-      {notice && <p role="status">{notice}</p>}
+      {notice && <output>{notice}</output>}
     </>
   );
   if (session.state === "anonymous") {
