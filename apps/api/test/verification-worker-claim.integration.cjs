@@ -5,6 +5,10 @@ const { resolve } = require("node:path");
 const { Database } = require("../dist/database/database");
 const { migrate } = require("../dist/database/migrate");
 const { claimVerification } = require("../dist/worker/claim-verification");
+const { processNextCoverage } = require("../dist/worker/process-next-coverage");
+const {
+  MockCoverageProvider,
+} = require("../dist/worker/mock-coverage-provider");
 const {
   recoverVerificationLeases,
 } = require("../dist/worker/recover-verification-leases");
@@ -65,7 +69,7 @@ test("restricted workers claim distinct jobs and atomically audit ownership", as
     "INSERT INTO app.users (id,email,password_hash,email_verified_at) VALUES ($1,$2,'synthetic',now())",
     [actor, actor + "@example.invalid"],
   );
-  async function seed(priority, requestedAt) {
+  async function seed(priority, requestedAt, options = {}) {
     const org = randomUUID();
     const patient = randomUUID();
     const policy = randomUUID();
@@ -86,14 +90,14 @@ test("restricted workers claim distinct jobs and atomically audit ownership", as
       await c.query(
         `INSERT INTO app.insurance_policies
          (organization_id,id,patient_id,payer_id,payer_name,member_id,relationship,priority)
-         VALUES ($1,$2,$3,'MOCK','Mock payer','TEST-1234','self',1)`,
-        [org, policy, patient],
+         VALUES ($1,$2,$3,'MOCK','Mock payer',$4,'self',1)`,
+        [org, policy, patient, options.memberId ?? "TEST-1234"],
       );
       await c.query(
         `INSERT INTO app.verifications
          (organization_id,id,patient_id,policy_id,location_id,requested_by,kind,
-          priority,patient_revision,service_date,idempotency_key,request_hash,requested_at,available_at)
-         VALUES ($1,$2,$3,$4,$1,$5,'COVERAGE',$6,1,'2026-12-04',$7,$8,$9,$9)`,
+          priority,patient_revision,service_date,idempotency_key,request_hash,requested_at,available_at,service_type)
+         VALUES ($1,$2,$3,$4,$1,$5,$10,$6,1,'2026-12-04',$7,$8,$9,$9,$11)`,
         [
           org,
           id,
@@ -104,15 +108,46 @@ test("restricted workers claim distinct jobs and atomically audit ownership", as
           randomUUID(),
           Buffer.alloc(32),
           requestedAt,
+          options.kind ?? "COVERAGE",
+          options.kind === "BENEFITS" ? "PT" : null,
         ],
       );
+      const person = {
+        firstName: "Synthetic",
+        lastName: "Patient",
+        dateOfBirth: "1990-01-01",
+      };
+      const snapshot = options.memberId
+        ? {
+            clinic: { id: org, name: "Synthetic clinic", npi: "1234567893" },
+            location: { id: org, name: "Main location" },
+            patient: { id: patient, revision: 1, ...person },
+            policy: {
+              id: options.wrongPolicy ? randomUUID() : policy,
+              payerId: "MOCK",
+              payerName: "Mock payer",
+              memberId: options.memberId,
+              groupNumber: null,
+              relationship: "self",
+              subscriber: person,
+            },
+            appointment: null,
+            serviceDate: "2026-12-04",
+            serviceType: options.kind === "BENEFITS" ? "PT" : null,
+            kind: options.kind ?? "COVERAGE",
+          }
+        : { synthetic: id };
       await c.query(
         "INSERT INTO app.verification_inputs (organization_id,verification_id,schema_version,snapshot) VALUES ($1,$2,1,$3)",
-        [org, id, { synthetic: id }],
+        [org, id, snapshot],
       );
     });
     return { org, id };
   }
+  const benefits = await seed("NORMAL", "1990-01-01T00:00:00Z", {
+    kind: "BENEFITS",
+    memberId: "TEST-ACTIVE",
+  });
   const oldest = await seed("NORMAL", "2000-01-01T00:00:00Z");
   const urgent = await seed("SAME_DAY", "2000-01-01T00:20:00Z");
   const normal = await seed("NORMAL", "2000-01-01T00:10:00Z");
@@ -356,4 +391,118 @@ test("restricted workers claim distinct jobs and atomically audit ownership", as
     assert.equal(events.rows[0].count, 1);
   }
   await assert.rejects(recoverVerificationLeases(api), { code: "42501" });
+
+  // The coverage-only worker must not consume the earlier benefits request.
+  const pendingBenefits = await admin.query(
+    "SELECT execution_state,attempt_count FROM app.verifications WHERE organization_id = $1 AND id = $2",
+    [benefits.org, benefits.id],
+  );
+  assert.deepEqual(pendingBenefits.rows[0], {
+    execution_state: "QUEUED",
+    attempt_count: 0,
+  });
+
+  const short = await seed("NORMAL", "1998-01-01T00:00:00Z");
+  const shortLease = await claimVerification(worker);
+  assert.equal(shortLease.verificationId, short.id);
+  await admin.query(
+    "UPDATE app.verifications SET lease_expires_at = clock_timestamp() + interval '10 seconds' WHERE organization_id = $1 AND id = $2",
+    [short.org, short.id],
+  );
+  assert.equal(await beginDispatch(worker, shortLease), false);
+  assert.equal(await finishVerification(worker, shortLease, invalid), true);
+
+  const provider = new MockCoverageProvider();
+  for (const [memberId, result, execution, coverage, failure] of [
+    ["TEST-ACTIVE", "COMPLETED", "COMPLETED", "ACTIVE", null],
+    ["TEST-INACTIVE", "COMPLETED", "COMPLETED", "INACTIVE", null],
+    ["TEST-UNKNOWN", "COMPLETED", "COMPLETED", "UNKNOWN", null],
+    ["UNKNOWN-ID", "FAILED", "FAILED", "UNKNOWN", "PROVIDER_REJECTED"],
+    [
+      "TEST-UNCERTAIN",
+      "NEEDS_REVIEW",
+      "NEEDS_REVIEW",
+      "UNKNOWN",
+      "PROVIDER_UNCERTAIN",
+    ],
+  ]) {
+    const fixture = await seed("NORMAL", "1997-01-01T00:00:00Z", {
+      memberId,
+    });
+    assert.equal(await processNextCoverage(worker, provider), result);
+    const row = await admin.query(
+      "SELECT execution_state,coverage_state,failure_code FROM app.verifications WHERE organization_id = $1 AND id = $2",
+      [fixture.org, fixture.id],
+    );
+    assert.deepEqual(row.rows[0], {
+      execution_state: execution,
+      coverage_state: coverage,
+      failure_code: failure,
+    });
+    const stored = await admin.query(
+      "SELECT count(*)::int AS count FROM app.verification_coverage_evidence WHERE organization_id = $1 AND verification_id = $2",
+      [fixture.org, fixture.id],
+    );
+    assert.equal(stored.rows[0].count, execution === "COMPLETED" ? 1 : 0);
+  }
+  const malformed = await seed("NORMAL", "1997-01-01T00:00:00Z");
+  let calls = 0;
+  const throwing = {
+    async verify() {
+      calls++;
+      throw new Error("synthetic provider error");
+    },
+  };
+  assert.equal(await processNextCoverage(worker, throwing), "FAILED");
+  assert.equal(calls, 0);
+  const malformedState = await admin.query(
+    "SELECT failure_code,dispatch_started_at FROM app.verifications WHERE organization_id = $1 AND id = $2",
+    [malformed.org, malformed.id],
+  );
+  assert.deepEqual(malformedState.rows[0], {
+    failure_code: "INVALID_SNAPSHOT",
+    dispatch_started_at: null,
+  });
+
+  const mismatched = await seed("NORMAL", "1997-01-01T00:00:00Z", {
+    memberId: "TEST-ACTIVE",
+    wrongPolicy: true,
+  });
+  assert.equal(await processNextCoverage(worker, throwing), "FAILED");
+  assert.equal(calls, 0);
+  const mismatchState = await admin.query(
+    "SELECT failure_code,dispatch_started_at FROM app.verifications WHERE organization_id = $1 AND id = $2",
+    [mismatched.org, mismatched.id],
+  );
+  assert.deepEqual(mismatchState.rows[0], {
+    failure_code: "INVALID_SNAPSHOT",
+    dispatch_started_at: null,
+  });
+
+  await seed("NORMAL", "1997-01-01T00:00:00Z", {
+    memberId: "TEST-ACTIVE",
+  });
+  assert.equal(await processNextCoverage(worker, throwing), "NEEDS_REVIEW");
+  assert.equal(calls, 1);
+
+  const timeout = await seed("NORMAL", "1997-01-01T00:00:00Z", {
+    memberId: "TEST-ACTIVE",
+  });
+  let signal;
+  const hanging = {
+    verify(request) {
+      signal = request.signal;
+      return new Promise(() => {});
+    },
+  };
+  assert.equal(await processNextCoverage(worker, hanging, 5), "NEEDS_REVIEW");
+  assert.equal(signal.aborted, true);
+  const timeoutState = await admin.query(
+    "SELECT execution_state,failure_code FROM app.verifications WHERE organization_id = $1 AND id = $2",
+    [timeout.org, timeout.id],
+  );
+  assert.deepEqual(timeoutState.rows[0], {
+    execution_state: "NEEDS_REVIEW",
+    failure_code: "PROVIDER_UNCERTAIN",
+  });
 });
