@@ -399,8 +399,7 @@ function validDate(value: unknown): value is string {
   }
   const date = new Date(value + "T00:00:00Z");
   return (
-    Number.isFinite(date.getTime()) &&
-    date.toISOString().slice(0, 10) === value
+    Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
   );
 }
 
@@ -469,7 +468,8 @@ function parsePolicy(
     externalId: policy.id,
     externalPatientId: patientId,
     externalPlanId: policy.insurance_plan_id,
-    sourcePayerId: plan && nullableText(plan.payer_id, 128) ? plan.payer_id : null,
+    sourcePayerId:
+      plan && nullableText(plan.payer_id, 128) ? plan.payer_id : null,
     sourcePayerName:
       plan && nullableText(plan.payer_name, 160) ? plan.payer_name : null,
     memberId: policy.num,
