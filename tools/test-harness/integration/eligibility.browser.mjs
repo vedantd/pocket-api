@@ -160,9 +160,14 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
           );
           await detail.getByRole("button", { name: "Close result" }).click();
 
-          const screenshotDir = resolve("test-results", "workspace-screenshots");
+          const screenshotDir = resolve(
+            "test-results",
+            "workspace-screenshots",
+          );
           await mkdir(screenshotDir, { recursive: true });
-          await page.screenshot({ path: resolve(screenshotDir, "desktop.png") });
+          await page.screenshot({
+            path: resolve(screenshotDir, "desktop.png"),
+          });
           for (const [nav, heading] of [
             ["Patients", "Patient directory"],
             ["Appointments", "Scheduled visits"],
@@ -170,7 +175,9 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
             ["Audit history", "Activity log"],
           ]) {
             if (nav === "Team") {
-              await page.getByRole("button", { name: "Settings", exact: true }).click();
+              await page
+                .getByRole("button", { name: "Settings", exact: true })
+                .click();
             }
             await page.getByRole("button", { name: nav, exact: true }).click();
             await page
