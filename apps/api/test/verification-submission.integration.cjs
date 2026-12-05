@@ -554,4 +554,54 @@ test("restricted verification submissions are idempotent, isolated and atomic", 
     404,
   );
   assert.equal((await request("GET", benefitsPath, null)).status, 401);
+
+  const exportPath = endpoint(a) + "/export";
+  const deniedExport = await request("POST", exportPath, viewer.cookie, {});
+  assert.equal(deniedExport.status, 403);
+  const downloaded = await request("POST", exportPath, owner.cookie, {
+    kind: "BENEFITS",
+  });
+  assert.equal(downloaded.status, 200);
+  assert.match(downloaded.headers.get("content-type"), /^text\/csv/);
+  assert.match(downloaded.headers.get("cache-control"), /no-store/);
+  const attachment = downloaded.headers.get("content-disposition");
+  const exportId = /verifications-([0-9a-f-]+)\.csv/.exec(attachment)[1];
+  const csv = await downloaded.text();
+  assert.equal(csv.split("\r\n").length, 3);
+  assert.ok(csv.includes(first.id));
+  assert.ok(csv.includes("****TIVE"));
+  assert.equal(csv.includes("TEST-ACTIVE"), false);
+  assert.equal(csv.includes(coverageCheck.id), false);
+  const auditExport = await admin.query(
+    `SELECT actor_id,action FROM app.audit_events
+      WHERE organization_id = $1 AND resource_id = $2`,
+    [a, exportId],
+  );
+  assert.deepEqual(auditExport.rows, [
+    { actor_id: owner.id, action: "VERIFICATION_EXPORTED" },
+  ]);
+  const searchExport = await request(
+    "POST",
+    endpoint(a) + "/search/export",
+    owner.cookie,
+    { searchBy: "MEMBER_ID", query: "TEST-ACTIVE", kind: "BENEFITS" },
+  );
+  assert.equal(searchExport.status, 200);
+  assert.equal(await searchExport.text(), csv);
+  const empty = await request(
+    "POST",
+    endpoint(b) + "/export",
+    owner.cookie,
+    {},
+  );
+  assert.equal(empty.status, 200);
+  assert.equal((await empty.text()).split("\r\n").length, 2);
+  assert.equal(
+    (
+      await request("POST", exportPath, owner.cookie, {
+        after: coverageCheck.id,
+      })
+    ).status,
+    400,
+  );
 });
