@@ -46,9 +46,13 @@ export class OrganizationsService {
     input: CreateOrganizationDto,
   ): Promise<OrganizationSummary> {
     return this.db.transaction(async (client) => {
-      // Serialize creation per account, including across API instances.
+      // Serialize creator quota without granting runtime UPDATE on credentials.
+      await client.query(
+        "SELECT pg_advisory_xact_lock(hashtextextended($1::text, 738021))",
+        [userId],
+      );
       const actor = await client.query(
-        "SELECT id FROM app.users WHERE id = $1 AND email_verified_at IS NOT NULL FOR NO KEY UPDATE",
+        "SELECT id FROM app.users WHERE id = $1 AND email_verified_at IS NOT NULL",
         [userId],
       );
       if (!actor.rowCount) throw new UnauthorizedException();
