@@ -10,6 +10,7 @@ import {
   getAppointment,
   listAppointments,
   rescheduleAppointment,
+  retireAppointmentSourceReview,
   clinicSchedule,
 } from "../lib/appointments";
 import type { Appointment, AppointmentPage } from "../lib/appointments";
@@ -105,6 +106,52 @@ function AppointmentActions({
     }
   }
 
+  if (appointment.status === "needs_review") {
+    if (clinic.role !== "owner") {
+      return <p className="small">Ask the clinic owner to resolve this hold.</p>;
+    }
+    return (
+      <div className="stack">
+        {error && <p role="alert">{error}</p>}
+        {mode === "cancel" ? (
+          <>
+            <p>
+              Retire this local appointment only? This preserves its history
+              and does not cancel the appointment in Healthie.
+            </p>
+            <button
+              className="operations-danger"
+              type="button"
+              disabled={busy || blocked}
+              onClick={() =>
+                void mutate(() =>
+                  retireAppointmentSourceReview(
+                    clinic.id,
+                    appointment.id,
+                    appointment.revision,
+                  ),
+                )
+              }
+            >
+              Confirm local retirement
+            </button>
+            <button type="button" disabled={busy} onClick={() => setMode(null)}>
+              Back
+            </button>
+          </>
+        ) : (
+          <button
+            className="operations-danger"
+            type="button"
+            disabled={blocked}
+            onClick={() => setMode("cancel")}
+          >
+            Retire local appointment
+          </button>
+        )}
+      </div>
+    );
+  }
   if (clinic.role === "viewer" || appointment.status !== "scheduled") {
     return null;
   }
@@ -377,7 +424,9 @@ function AppointmentResults({
             setSelected(updated);
             onNotice(
               updated.status === "cancelled"
-                ? "Appointment cancelled."
+                ? selected.status === "needs_review"
+                  ? "Local appointment retired. Healthie was not changed."
+                  : "Appointment cancelled."
                 : "Appointment rescheduled.",
             );
             setReload((value) => value + 1);

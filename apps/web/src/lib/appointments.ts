@@ -82,6 +82,17 @@ export function cancelAppointment(
   });
 }
 
+export function retireAppointmentSourceReview(
+  clinicId: string,
+  id: string,
+  revision: number,
+) {
+  return apiRequest<Appointment>(
+    appointmentPath(clinicId, id) + "/retire-source-review",
+    { method: "POST", body: { revision } },
+  );
+}
+
 export function rescheduleAppointment(
   clinicId: string,
   id: string,
