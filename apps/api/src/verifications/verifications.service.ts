@@ -418,6 +418,29 @@ export class VerificationsService {
           throw new Error("Missing validated verification context");
         }
 
+        // A recheck is a new immutable submission, never a mutation of the
+        // earlier result. Parent state is terminal and immutable to runtime.
+        if (request.parentId) {
+          const parent = await client.query<{
+            execution_state: string;
+            kind: string;
+          }>(
+            `SELECT execution_state,kind FROM app.verifications
+             WHERE organization_id = $1 AND id = $2 AND patient_id = $3`,
+            [organizationId, request.parentId, patientId],
+          );
+          const previous = parent.rows[0];
+          if (!previous) throw new NotFoundException();
+          if (
+            previous.kind !== request.kind ||
+            !["COMPLETED", "FAILED", "NEEDS_REVIEW"].includes(
+              previous.execution_state,
+            )
+          ) {
+            throw new ConflictException("Incompatible recheck parent");
+          }
+        }
+
         const policies = await client.query<PolicyRow>(
           `SELECT id,payer_id,payer_name,member_id,group_number,relationship,
                   subscriber_first_name,subscriber_last_name,
@@ -493,8 +516,8 @@ export class VerificationsService {
           `INSERT INTO app.verifications
            (organization_id,id,patient_id,policy_id,appointment_id,requested_by,
             kind,priority,patient_revision,appointment_revision,service_date,
-            service_type,location_id,idempotency_key,request_hash)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+            service_type,location_id,idempotency_key,request_hash,parent_id)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
            ON CONFLICT DO NOTHING RETURNING ${fields}`,
           [
             organizationId,
@@ -512,6 +535,7 @@ export class VerificationsService {
             location.id,
             key,
             hash,
+            request.parentId ?? null,
           ],
         );
         const row = inserted.rows[0];
