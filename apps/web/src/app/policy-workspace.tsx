@@ -172,8 +172,17 @@ function PolicyPage({
                 <tr key={policy.id}>
                   <td>{policy.payerName}</td>
                   <td>{policy.maskedMemberId}</td>
-                  <td>{policy.priority}</td>
-                  <td>{policy.enabled ? "Enabled" : "Disabled"}</td>
+                  <td>
+                    {["Primary", "Secondary", "Tertiary"][policy.priority - 1]}
+                  </td>
+                  <td>
+                    <span
+                      className="policy-state"
+                      data-enabled={policy.enabled}
+                    >
+                      {policy.enabled ? "Enabled" : "Disabled"}
+                    </span>
+                  </td>
                   {clinic.role !== "viewer" && (
                     <td>
                       {policy.enabled &&
@@ -250,16 +259,27 @@ export function PolicyWorkspace({
   }
 
   return (
-    <section className="stack" aria-label="Insurance policies">
-      <h3>Insurance policies</h3>
-      <button className="secondary" type="button" onClick={refresh}>
-        Refresh policies
-      </button>
-      {clinic.role !== "viewer" && (
-        <button type="button" onClick={() => setAdding((value) => !value)}>
-          {adding ? "Close policy form" : "Add policy"}
-        </button>
-      )}
+    <section className="stack record-section" aria-label="Insurance policies">
+      <div className="directory-heading">
+        <div>
+          <h3>Insurance policies</h3>
+          <p className="small">Coverage records and policy history.</p>
+        </div>
+        <div className="directory-actions">
+          <button className="secondary" type="button" onClick={refresh}>
+            Refresh policies
+          </button>
+          {clinic.role !== "viewer" && (
+            <button
+              className="directory-primary"
+              type="button"
+              onClick={() => setAdding((value) => !value)}
+            >
+              {adding ? "Close policy form" : "Add policy"}
+            </button>
+          )}
+        </div>
+      </div>
       {adding && clinic.role !== "viewer" && (
         <PolicyForm
           clinicId={clinic.id}

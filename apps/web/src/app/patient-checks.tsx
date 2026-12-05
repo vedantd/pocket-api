@@ -43,7 +43,11 @@ export function PatientChecks({
   const policies = loaded?.revision === revision ? loaded.policies : null;
   if (clinic.role === "viewer") return null;
   return (
-    <section className="stack" aria-label="Patient eligibility">
+    <section className="stack record-section" aria-label="Patient eligibility">
+      <div>
+        <h3>Clinical actions</h3>
+        <p className="small">Verify coverage or schedule a visit.</p>
+      </div>
       {accepted && (
         <output className="selection">
           Check accepted: {accepted.id}. Open Verifications to track its status.
@@ -54,7 +58,7 @@ export function PatientChecks({
           Enabled policies unavailable. Use Refresh policies to try again.
         </p>
       ) : policies ? (
-        <>
+        <div className="clinical-actions">
           <VerificationSubmit
             clinic={clinic}
             patient={patient}
@@ -66,7 +70,7 @@ export function PatientChecks({
             patient={patient}
             policies={policies}
           />
-        </>
+        </div>
       ) : (
         <output>Loading enabled policies…</output>
       )}
