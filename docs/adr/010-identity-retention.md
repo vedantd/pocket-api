@@ -1,0 +1,5 @@
+# Bounded identity retention
+
+A one-shot maintenance command prunes expired challenges older than one day, expired or revoked sessions older than seven days, and rate counters older than one day. These are provisional synthetic-demo operational defaults, not a clinical or legal retention policy. Each statement deletes at most 500 rows and rechecks expiry after concurrent updates; the database lock timeout bounds waits. Scheduling is external; rerun on a regular cadence and monitor counts and failures. The command is safe to repeat but a single run is not a guarantee that all backlog is removed.
+
+A distinct maintenance role has limited column reads and table deletes; it does not need user credentials, invitation records or clinical access. Production requires a TLS-validated maintenance URL and restricted login, not migration-owner credentials. Invitations remain intact because their creation history supports abuse controls and future audit requirements. No scheduler or production database is provisioned.

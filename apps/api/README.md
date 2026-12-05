@@ -32,3 +32,7 @@ Local verification email is captured at http://127.0.0.1:8025. Only synthetic .i
 ## Browser sessions
 
 `POST /v1/auth/login` authenticates verified accounts only, using shared IP and normalized-email counters before password derivation. Sessions are opaque random tokens stored only as SHA-256 digests, expire after 12 hours and can be revoked with `POST /v1/auth/logout`. `GET /v1/auth/me` checks the current session and verification state. Production cookies are host-only, Secure, HttpOnly and SameSite=Strict. Expired-session retention cleanup and broader abuse controls remain deployment work.
+
+## Identity retention
+
+After building and migrating, run `MAINTENANCE_DATABASE_URL=... npm run maintenance:identity -w @clearcheck/api` using the dedicated maintenance login. Schedule externally; each invocation prunes at most 500 stale records per table and reports counts only. See ADR 010 for provisional retention windows. Production scheduling and edge abuse protection are still required.
