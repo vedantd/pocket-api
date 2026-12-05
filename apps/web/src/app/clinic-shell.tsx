@@ -7,6 +7,7 @@ import { AppointmentWorkspace } from "./appointment-workspace";
 import { AuditWorkspace } from "./audit-workspace";
 import { Brand } from "./brand";
 import { NavigationIcon } from "./navigation-icon";
+import { IntegrationsWorkspace } from "./integrations-workspace";
 import { PatientWorkspace } from "./patient-workspace";
 import { SelectField } from "./select-field";
 import { TodayWorkspace } from "./today-workspace";
@@ -38,6 +39,7 @@ const titles: Record<WorkspaceView, string> = {
   appointments: "Appointments",
   team: "Team",
   audit: "Audit history",
+  integrations: "Integrations",
 };
 
 export function ClinicShell({
@@ -58,12 +60,19 @@ export function ClinicShell({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const canAudit = clinic.role === "owner" || clinic.role === "administrator";
+  const canIntegrate = clinic.role === "owner";
   const activeView =
-    (view === "audit" || view === "team") && !canAudit ? "verifications" : view;
+    ((view === "audit" || view === "team") && !canAudit) ||
+    (view === "integrations" && !canIntegrate)
+      ? "verifications"
+      : view;
   const requestView = ["verifications", "eligibility", "benefits"].includes(
     activeView,
   );
-  const settingsView = activeView === "audit" || activeView === "team";
+  const settingsView =
+    activeView === "audit" ||
+    activeView === "team" ||
+    activeView === "integrations";
   const requestsVisible = requestsOpen || requestView;
   const settingsVisible = settingsOpen || settingsView;
 
@@ -202,6 +211,17 @@ export function ClinicShell({
                   </button>
                 </>
               )}
+              {canIntegrate && (
+                <button
+                  type="button"
+                  aria-current={
+                    activeView === "integrations" ? "page" : undefined
+                  }
+                  onClick={() => navigate("integrations")}
+                >
+                  Integrations
+                </button>
+              )}
               <button type="button" onClick={onManage} disabled={busy}>
                 Manage clinics
               </button>
@@ -290,6 +310,9 @@ export function ClinicShell({
               clinic={clinic}
               actorId={actor.userId}
             />
+          )}
+          {activeView === "integrations" && (
+            <IntegrationsWorkspace key={clinic.id} clinic={clinic} />
           )}
           {activeView === "audit" && (
             <AuditWorkspace key={clinic.id} clinic={clinic} />

@@ -20,7 +20,10 @@ function text(value: unknown, max: number): value is string {
     value.length > 0 &&
     value.length <= max &&
     value.trim() === value &&
-    !/[\x00-\x1f\x7f]/.test(value)
+    !Array.from(value).some((char) => {
+      const code = char.charCodeAt(0);
+      return code < 32 || code === 127;
+    })
   );
 }
 
