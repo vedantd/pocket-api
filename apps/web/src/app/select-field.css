@@ -32,6 +32,10 @@
   white-space: nowrap;
 }
 
+.ds-select-trigger[data-placeholder] {
+  color: var(--muted);
+}
+
 .ds-select-trigger[data-state="open"] {
   border-color: var(--focus);
   box-shadow: 0 0 0 3px var(--accent-soft);

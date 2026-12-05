@@ -19,6 +19,7 @@ import {
 import type { Actor, Clinic } from "../lib/api";
 import { acceptInvitation } from "../lib/team";
 import { ClinicShell } from "./clinic-shell";
+import { SelectField } from "./select-field";
 import { readWorkspaceRoute, workspaceUrl } from "../lib/workspace-route";
 import type { WorkspaceRoute } from "../lib/workspace-route";
 
@@ -486,21 +487,20 @@ export function SessionWorkspace() {
           Account security
         </button>
         {session.clinics.length > 0 && (
-          <label>
-            Clinic
-            <select
+          <div className="ds-field">
+            <span>Clinic</span>
+            <SelectField
+              label="Clinic"
               value={selected}
               disabled={busy}
-              onChange={(event) => setSelected(event.target.value)}
-            >
-              <option value="">Select a clinic</option>
-              {session.clinics.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name} ({item.role})
-                </option>
-              ))}
-            </select>
-          </label>
+              onValueChange={setSelected}
+              placeholder="Select a clinic"
+              options={session.clinics.map((item) => ({
+                value: item.id,
+                label: `${item.name} (${item.role})`,
+              }))}
+            />
+          </div>
         )}
         {clinic && (
           <div className="selection">

@@ -38,6 +38,13 @@
   padding: 8px;
 }
 
+.clinic-sidebar .clinic-picker .ds-select-trigger {
+  justify-content: space-between;
+  border-color: var(--control-line);
+  background: var(--surface);
+  color: var(--ink);
+}
+
 .clinic-sidebar .clinic-role {
   padding: 0 8px;
 }
@@ -208,7 +215,7 @@
     padding: 0;
   }
 
-  .clinic-sidebar .clinic-picker select {
+  .clinic-sidebar .clinic-picker .ds-select-trigger {
     min-width: 0;
     flex: 1;
   }
