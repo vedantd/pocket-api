@@ -66,7 +66,12 @@ test("CC-HEALTHIE-STEDI-001: mapped clinical sync reaches real worker and tenant
             `INSERT INTO app.ehr_connection_configurations
                (organization_id,connection_id,provider,environment,external_organization_id,credential_reference)
              VALUES ($1,$2,'healthie','sandbox',$3,$4)`,
-            [clinic.id, connectionId, externalOrganizationId, credentialReference],
+            [
+              clinic.id,
+              connectionId,
+              externalOrganizationId,
+              credentialReference,
+            ],
           );
           return { connectionId, externalOrganizationId, credentialReference };
         },
@@ -161,7 +166,11 @@ test("CC-HEALTHIE-STEDI-001: mapped clinical sync reaches real worker and tenant
           verifications,
           new Date("2026-12-05T12:00:00Z"),
           {
-            patient: async () => ({ kind: "READ", patient, policies: [policy] }),
+            patient: async () => ({
+              kind: "READ",
+              patient,
+              policies: [policy],
+            }),
             appointments: async () => ({
               kind: "PAGE",
               appointments: [visit],
@@ -216,10 +225,7 @@ test("CC-HEALTHIE-STEDI-001: mapped clinical sync reaches real worker and tenant
             assert.equal(request.payerId, "87726");
             assert.equal(request.provider.npi, "1999999984");
             assert.equal(request.subscriber.memberId, policy.memberId);
-            assert.equal(
-              request.encounter.dates.service.start,
-              "2026-12-10",
-            );
+            assert.equal(request.encounter.dates.service.start, "2026-12-10");
             if (expected === "NEEDS_REVIEW") {
               return new Response("synthetic unavailable", { status: 503 });
             }
