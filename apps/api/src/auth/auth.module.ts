@@ -1,6 +1,8 @@
 import { Module } from "@nestjs/common";
 import type { DynamicModule } from "@nestjs/common";
 import type { Environment } from "../config/environment";
+import { AccountSessionController } from "./account-session.controller";
+import { AccountSessionService } from "./account-session.service";
 import { AuthController } from "./auth.controller";
 import { AUTH_CONFIG } from "./auth.tokens";
 import { ExternalIdentityService } from "./external-identity.service";
@@ -16,10 +18,15 @@ export class AuthModule {
     return {
       module: AuthModule,
       global: true,
-      controllers: [AuthController, GoogleAuthController],
+      controllers: [
+        AuthController,
+        GoogleAuthController,
+        AccountSessionController,
+      ],
       providers: [
         { provide: AUTH_CONFIG, useValue: config },
         SessionService,
+        AccountSessionService,
         SessionGuard,
         ExternalIdentityService,
         OAuthTransactionService,
