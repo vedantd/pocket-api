@@ -15,6 +15,10 @@ const {
   registerHealthieConnection,
 } = require("../dist/ehr/providers/healthie/healthie-register");
 
+const {
+  registerLocalHealthieConnection,
+} = require("../dist/ehr/providers/healthie/healthie-credential");
+
 const url = process.env.TEST_DATABASE_URL;
 if (!url) throw new Error("TEST_DATABASE_URL is required");
 
@@ -95,9 +99,30 @@ test("EHR configurations and mappings are scoped, immutable and constrained", as
   };
   const register = () =>
     registerHealthieConnection(tenant, actor, a, credential, resolver, probe);
-  const [registered, replay] = await Promise.all([register(), register()]);
+  const localEnv = {
+    NODE_ENV: "development",
+    HEALTHIE_SANDBOX_CONFIRMED: "true",
+    HEALTHIE_API_KEY: "synthetic",
+    HEALTHIE_LOCAL_ORGANIZATION_ID: a,
+    HEALTHIE_LOCAL_CREDENTIAL_REFERENCE: credential,
+  };
+  const [registered, replay] = await Promise.all([
+    registerLocalHealthieConnection(tenant, actor, a, localEnv, probe),
+    register(),
+  ]);
   assert.deepEqual(registered, { kind: "CONNECTED", connectionId: first });
   assert.deepEqual(replay, registered);
+  assert.equal(probes, 2);
+  assert.deepEqual(
+    await registerLocalHealthieConnection(
+      tenant,
+      actor,
+      b,
+      localEnv,
+      async () => assert.fail("Cross-tenant transport"),
+    ),
+    { kind: "REVIEW", reason: "CREDENTIAL_UNAVAILABLE" },
+  );
   assert.equal(probes, 2);
   await assert.rejects(
     registerHealthieConnection(
@@ -250,6 +275,13 @@ test("EHR configurations and mappings are scoped, immutable and constrained", as
       credential,
       async () => assert.fail("Unauthorized credential lookup"),
       async () => assert.fail("Unauthorized transport"),
+    ),
+    (error) => error.getStatus() === 403,
+  );
+
+  await assert.rejects(
+    registerLocalHealthieConnection(tenant, viewer, a, localEnv, async () =>
+      assert.fail("Unauthorized local transport"),
     ),
     (error) => error.getStatus() === 403,
   );
