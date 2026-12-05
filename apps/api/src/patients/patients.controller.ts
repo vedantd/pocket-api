@@ -23,6 +23,7 @@ import {
   CorrectPatientDto,
   CreatePatientDto,
   ListPatientsDto,
+  SearchPatientsDto,
 } from "./patients.dto";
 import { PatientsService } from "./patients.service";
 
@@ -53,6 +54,20 @@ export class PatientsController {
       req.actor.userId,
       req.tenant.organizationId,
       query.after,
+    );
+  }
+
+  // POST keeps sensitive search terms out of URLs and access logs.
+  @Post("search")
+  @HttpCode(200)
+  @RequirePermission("clinic:read")
+  search(@Req() req: TenantRequest, @Body() input: SearchPatientsDto) {
+    if (!req.actor || !req.tenant) throw new UnauthorizedException();
+    return this.patients.list(
+      req.actor.userId,
+      req.tenant.organizationId,
+      input.after,
+      input.query,
     );
   }
 

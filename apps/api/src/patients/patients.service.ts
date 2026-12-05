@@ -140,7 +140,12 @@ export class PatientsService {
     );
   }
 
-  async list(actorId: string, organizationId: string, after?: string) {
+  async list(
+    actorId: string,
+    organizationId: string,
+    after?: string,
+    search?: string,
+  ) {
     return this.tenant.run(
       actorId,
       organizationId,
@@ -149,8 +154,11 @@ export class PatientsService {
         const result = await c.query<PatientRow>(
           `SELECT ${fields} FROM app.patients
          WHERE organization_id = $1 AND ($2::uuid IS NULL OR id > $2::uuid)
+           AND ($4::text IS NULL OR
+             strpos(lower(first_name || ' ' || last_name), lower($4::text)) > 0 OR
+             strpos(lower(last_name || ' ' || first_name), lower($4::text)) > 0)
          ORDER BY id LIMIT $3`,
-          [organizationId, after ?? null, pageSize + 1],
+          [organizationId, after ?? null, pageSize + 1, search ?? null],
         );
         const rows = result.rows.slice(0, pageSize);
         return {
