@@ -93,18 +93,42 @@ test("sandbox provider sends only an allowlisted synthetic identity", async () =
     },
   );
   for (const mutate of [
-    (s) => (s.kind = "BENEFITS"),
-    (s) => (s.clinic.npi = "1234567893"),
-    (s) => (s.policy.payerId = "OTHER"),
-    (s) => (s.policy.memberId = "OTHER"),
-    (s) => (s.policy.relationship = "child"),
-    (s) => (s.policy.groupNumber = "OTHER"),
-    (s) => (s.patient.firstName = "Other"),
-    (s) => (s.patient.lastName = "Other"),
-    (s) => (s.patient.dateOfBirth = "2000-01-01"),
-    (s) => (s.policy.subscriber.firstName = "Other"),
-    (s) => (s.policy.subscriber.lastName = "Other"),
-    (s) => (s.policy.subscriber.dateOfBirth = "2000-01-01"),
+    (s) => {
+      s.kind = "BENEFITS";
+    },
+    (s) => {
+      s.clinic.npi = "1234567893";
+    },
+    (s) => {
+      s.policy.payerId = "OTHER";
+    },
+    (s) => {
+      s.policy.memberId = "OTHER";
+    },
+    (s) => {
+      s.policy.relationship = "child";
+    },
+    (s) => {
+      s.policy.groupNumber = "OTHER";
+    },
+    (s) => {
+      s.patient.firstName = "Other";
+    },
+    (s) => {
+      s.patient.lastName = "Other";
+    },
+    (s) => {
+      s.patient.dateOfBirth = "2000-01-01";
+    },
+    (s) => {
+      s.policy.subscriber.firstName = "Other";
+    },
+    (s) => {
+      s.policy.subscriber.lastName = "Other";
+    },
+    (s) => {
+      s.policy.subscriber.dateOfBirth = "2000-01-01";
+    },
   ]) {
     const input = request();
     mutate(input.snapshot);
