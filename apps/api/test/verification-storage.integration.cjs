@@ -99,7 +99,10 @@ test("verification metadata and immutable inputs enforce actual tenant and runti
       { id },
     ]);
   });
-  assert.equal((await db.query("SELECT id FROM app.verifications")).rowCount, 0);
+  assert.equal(
+    (await db.query("SELECT id FROM app.verifications")).rowCount,
+    0,
+  );
   await assert.rejects(
     tenant.run(actor, a, "clinic:write", (c) =>
       check(c, a, first.patientId, second.policyId, randomUUID()),
