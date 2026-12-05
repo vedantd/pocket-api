@@ -7,7 +7,7 @@ const require = createRequire(import.meta.url);
 // browser origin used for CSRF assertions, not a running frontend.
 export async function withApi(
   operation,
-  { appOrigin = "http://localhost:3000", port = 0 } = {},
+  { appOrigin = "http://localhost:3000", port = 0, googleIdentity } = {},
 ) {
   return withPostgres(async (database) => {
     const {
@@ -31,9 +31,27 @@ export async function withApi(
         DATABASE_URL: database.apiUrl,
         APP_ORIGIN: appOrigin,
         SWAGGER_ENABLED: "false",
+        ...(googleIdentity
+          ? {
+              GOOGLE_CLIENT_ID: "synthetic.apps.googleusercontent.com",
+              GOOGLE_CLIENT_SECRET: "synthetic-secret",
+            }
+          : {}),
       }),
     );
     try {
+      if (googleIdentity) {
+        const {
+          GoogleOidcService,
+        } = require("../../../../apps/api/dist/auth/google-oidc.service.js");
+        // Replace only the external exchange, never app session or state.
+        app.get(GoogleOidcService).exchange = async (code) => {
+          if (code !== "synthetic-browser-code") {
+            throw new Error("Unexpected synthetic authorization code");
+          }
+          return googleIdentity;
+        };
+      }
       // Test mode does not enforce this guard at startup; the harness does.
       await assertRestrictedApiRole(app.get(Database));
       await app.listen(port, "127.0.0.1");

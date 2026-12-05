@@ -1,6 +1,11 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { apiRequest, ApiError, clinicPath } = require("../src/lib/api.ts");
+const {
+  apiRequest,
+  ApiError,
+  clinicPath,
+  startGoogleSignIn,
+} = require("../src/lib/api.ts");
 
 test("requests preserve same-origin cookie and no-store semantics", async () => {
   const result = await apiRequest(
@@ -44,4 +49,26 @@ test("errors retain only HTTP status, not provider or patient content", async ()
     async () => new Response(null, { status: 204 }),
   );
   assert.equal(response, undefined);
+});
+
+test("Google sign-in only navigates to the fixed HTTPS authorization endpoint", async () => {
+  const allowed =
+    "https://accounts.google.com/o/oauth2/v2/auth?state=synthetic";
+  const transport = (authorizationUrl) => async (path, options) => {
+    assert.equal(path, "/v1/auth/google/start");
+    assert.equal(options.method, "POST");
+    assert.equal(options.credentials, "same-origin");
+    return Response.json({ authorizationUrl });
+  };
+  assert.equal(await startGoogleSignIn(transport(allowed)), allowed);
+  for (const url of [
+    "https://accounts.google.com.evil.invalid/o/oauth2/v2/auth",
+    "http://accounts.google.com/o/oauth2/v2/auth",
+    "https://accounts.google.com/other",
+    "https://user@accounts.google.com/o/oauth2/v2/auth",
+    "https://accounts.google.com/o/oauth2/v2/auth#fragment",
+    "javascript:alert(1)",
+  ]) {
+    await assert.rejects(startGoogleSignIn(transport(url)));
+  }
 });

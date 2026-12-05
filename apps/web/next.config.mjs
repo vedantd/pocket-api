@@ -11,6 +11,10 @@ if (
 /** @type {import("next").NextConfig} */
 const config = {
   poweredByHeader: false,
+  // Never log the OAuth authorization code or state in dev request URLs.
+  logging: {
+    incomingRequests: { ignore: [/^\/v1\/auth\/google\/callback/] },
+  },
   async rewrites() {
     return [
       {

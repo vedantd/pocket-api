@@ -8,10 +8,12 @@ import {
   completeRegistration,
   createClinic,
   getActor,
+  googleSignInEnabled,
   listClinics,
   login,
   logout,
   startRegistration,
+  startGoogleSignIn,
 } from "../lib/api";
 import type { Actor, Clinic } from "../lib/api";
 import { acceptInvitation } from "../lib/team";
@@ -61,12 +63,32 @@ export function SessionWorkspace() {
   const [selected, setSelected] = useState("");
   const [creating, setCreating] = useState(false);
   const [opened, setOpened] = useState(false);
+  const [googleEnabled, setGoogleEnabled] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
     void loadSession(controller.signal).then((result) => {
       if (!controller.signal.aborted) setSession(result);
     });
+    void googleSignInEnabled(controller.signal)
+      .then((enabled) => {
+        if (!controller.signal.aborted) setGoogleEnabled(enabled);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setGoogleEnabled(false);
+      });
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("auth") === "google-error") {
+      setError(
+        "Google sign-in was unsuccessful. Try again or use your original sign-in method.",
+      );
+      url.searchParams.delete("auth");
+      window.history.replaceState(
+        null,
+        "",
+        url.pathname + url.search + url.hash,
+      );
+    }
     return () => controller.abort();
   }, []);
 
@@ -222,6 +244,46 @@ export function SessionWorkspace() {
                 : "Verify your email"}
           </h2>
           {feedback}
+          {googleEnabled && screen !== "verify" && (
+            <>
+              <button
+                className="google-auth"
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    window.location.assign(await startGoogleSignIn());
+                  })
+                }
+              >
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 48 48"
+                  aria-hidden="true"
+                >
+                  <path
+                    fill="#EA4335"
+                    d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
+                  />
+                  <path
+                    fill="#4285F4"
+                    d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.23 5.48-4.73 7.18l7.73 6C44.45 38.03 46.98 31.86 46.98 24.55z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M10.53 28.59C10.05 27.14 9.78 25.59 9.78 24s.27-3.14.75-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24s.92 7.54 2.56 10.78l7.97-6.19z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6C30.03 37.65 27.25 38.5 24 38.5c-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.5 42.62 14.62 48 24 48z"
+                  />
+                </svg>
+                Continue with Google
+              </button>
+              <div className="auth-divider">or use email</div>
+            </>
+          )}
           <form key={screen} className="stack" onSubmit={authenticate}>
             {screen !== "verify" && (
               <label>
