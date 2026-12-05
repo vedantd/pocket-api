@@ -10,6 +10,35 @@
   overflow: auto;
 }
 
+.focused-dialog[open]:has(> form > fieldset) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.focused-dialog:has(> form > fieldset) > .focused-dialog-header {
+  flex-shrink: 0;
+}
+
+.focused-dialog > form.stack:has(> fieldset) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+.focused-dialog > form.stack > fieldset {
+  overflow-y: auto;
+  min-height: 0;
+  flex: 1 1 auto;
+  padding: 4px;
+  margin: -4px;
+}
+
+.focused-dialog > form.stack > :is(.focused-dialog-actions, [role="alert"]) {
+  flex-shrink: 0;
+}
+
 .focused-dialog::backdrop {
   background: #16203366;
 }

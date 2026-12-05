@@ -260,26 +260,44 @@ export class AppointmentsService {
     );
   }
 
-  async list(actorId: string, organizationId: string, after?: string) {
+  async list(
+    actorId: string,
+    organizationId: string,
+    after?: string,
+    serviceDate?: string,
+  ) {
     return this.tenant.run(
       actorId,
       organizationId,
       "clinic:read",
       async (client) => {
-        const result = await client.query<AppointmentRow>(
-          `SELECT ${fields} FROM app.appointments
-           WHERE organization_id = $1 AND (
-             $2::uuid IS NULL OR (scheduled_at,id) > (
-               SELECT scheduled_at,id FROM app.appointments
-               WHERE organization_id = $1 AND id = $2
+        const result = await client.query<
+          AppointmentRow & { patient_name: string }
+        >(
+          `SELECT a.id,a.patient_id,a.policy_id,a.scheduled_at,a.time_zone,
+             to_char(a.service_date,'YYYY-MM-DD') AS service_date,
+             a.service_type,a.status,a.revision,a.created_at,
+             p.first_name || ' ' || p.last_name AS patient_name
+           FROM app.appointments a
+           JOIN app.patients p ON p.organization_id = a.organization_id AND p.id = a.patient_id
+           WHERE a.organization_id = $1
+             AND ($4::date IS NULL OR a.service_date = $4::date)
+             AND (
+               $2::uuid IS NULL OR (a.scheduled_at,a.id) > (
+                 SELECT scheduled_at,id FROM app.appointments
+                 WHERE organization_id = $1 AND id = $2
+                   AND ($4::date IS NULL OR service_date = $4::date)
+               )
              )
-           )
-           ORDER BY scheduled_at,id LIMIT $3`,
-          [organizationId, after ?? null, pageSize + 1],
+           ORDER BY a.scheduled_at,a.id LIMIT $3`,
+          [organizationId, after ?? null, pageSize + 1, serviceDate ?? null],
         );
         const rows = result.rows.slice(0, pageSize);
         return {
-          appointments: rows.map(summary),
+          appointments: rows.map((row) => ({
+            ...summary(row),
+            patientName: row.patient_name,
+          })),
           nextCursor:
             result.rows.length > pageSize ? (rows.at(-1)?.id ?? null) : null,
         };

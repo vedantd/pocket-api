@@ -94,6 +94,7 @@ export class AppointmentsController {
       req.actor.userId,
       req.tenant.organizationId,
       query.after,
+      query.serviceDate,
     );
   }
 

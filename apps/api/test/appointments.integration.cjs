@@ -189,6 +189,32 @@ test("restricted appointment HTTP endpoints preserve local dates and patient-pol
       .size,
     51,
   );
+  const day = await (
+    await request("GET", visits(a) + "?serviceDate=2026-12-04", viewer.cookie)
+  ).json();
+  assert.equal(day.appointments.length, 49);
+  assert.equal(day.nextCursor, null);
+  assert.ok(
+    day.appointments.every(
+      (item) =>
+        item.serviceDate === "2026-12-04" &&
+        item.patientName === "Synthetic Patient",
+    ),
+  );
+  const wrongDay = await (
+    await request("GET", visits(a) + "?serviceDate=2026-12-05", viewer.cookie)
+  ).json();
+  assert.deepEqual(wrongDay.appointments, []);
+  assert.equal(
+    (await request("GET", visits(a) + "?serviceDate=2026-02-30", viewer.cookie))
+      .status,
+    400,
+  );
+  assert.equal(
+    (await request("GET", visits(b) + "?serviceDate=2026-12-04", viewer.cookie))
+      .status,
+    403,
+  );
   const reschedule = visits(a) + "/" + visit.id + "/reschedule";
   const cancel = visits(a) + "/" + visit.id + "/cancel";
   const change = {
