@@ -1,4 +1,5 @@
 import { validateDatabaseUrl } from "../config/database-url";
+import { readPoolLimit } from "../config/pool-limit";
 import {
   assertSyntheticDatabase,
   readSyntheticCloud,
@@ -57,7 +58,10 @@ export function selectCoverageProvider(
 }
 
 async function main(): Promise<void> {
-  const db = new Database(readWorkerEnvironment(process.env));
+  const db = new Database(
+    readWorkerEnvironment(process.env),
+    readPoolLimit(process.env.WORKER_DATABASE_POOL_MAX),
+  );
   const controller = new AbortController();
   const stop = () => controller.abort();
   process.on("SIGTERM", stop);

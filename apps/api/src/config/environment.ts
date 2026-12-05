@@ -1,5 +1,6 @@
 import { isIP } from "node:net";
 import { validateDatabaseUrl } from "./database-url";
+import { readPoolLimit } from "./pool-limit";
 import { assertSyntheticDatabase, readSyntheticCloud } from "./synthetic-cloud";
 
 export interface GoogleOAuthConfig {
@@ -15,6 +16,7 @@ export interface Environment {
   syntheticCloud: boolean;
   swaggerEnabled: boolean;
   databaseUrl: string;
+  databasePoolMax: number;
   appOrigin: string;
   trustedProxyIps: string[];
   mailpitUrl: string;
@@ -125,6 +127,7 @@ export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
     syntheticCloud,
     swaggerEnabled: swagger === "true",
     databaseUrl,
+    databasePoolMax: readPoolLimit(env.DATABASE_POOL_MAX),
     appOrigin,
     trustedProxyIps,
     mailpitUrl,
