@@ -2,6 +2,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const {
   checkHealthieSandboxReads,
+  collectHealthieSandboxBatch,
 } = require("../dist/ehr/providers/healthie/healthie-read-check");
 
 const config = { apiKey: "synthetic-key" };
@@ -15,7 +16,7 @@ const input = {
 const context = {
   kind: "READ",
   patient: { externalId: "200", active: true },
-  policies: [{ externalId: "300" }],
+  policies: [{ externalId: "300", externalPatientId: "200" }],
 };
 
 const page = (id, nextCursor) => ({
@@ -82,4 +83,56 @@ test("sandbox read check stops at page budget rather than reporting partial succ
   });
   assert.deepEqual(result, { kind: "REVIEW", reason: "PAGINATION_LIMIT" });
   assert.equal(n, 4);
+});
+
+test("complete internal batch retains policy and appointment source revisions", async () => {
+  const revision = "2026-12-01T10:00:00Z";
+  const patient = { ...context.patient };
+  const policies = [{ ...context.policies[0], sourceUpdatedAt: revision }];
+  const appointment = {
+    externalId: "500",
+    externalPatientId: "200",
+    sourceUpdatedAt: revision,
+  };
+  const result = await collectHealthieSandboxBatch(config, input, {
+    patient: async () => ({ kind: "READ", patient, policies }),
+    appointments: async () => ({
+      kind: "PAGE",
+      appointments: [appointment],
+      nextCursor: null,
+    }),
+  });
+  assert.deepEqual(result, {
+    kind: "BATCH",
+    patient,
+    policies,
+    appointments: [appointment],
+  });
+});
+
+test("internal batch exposes no partial records when a later page fails", async () => {
+  const result = await collectHealthieSandboxBatch(config, input, {
+    patient: async () => context,
+    appointments: async (_config, query) =>
+      query.after === null
+        ? page("500", "next")
+        : { kind: "REVIEW", reason: "RATE_LIMITED" },
+  });
+  assert.deepEqual(result, { kind: "REVIEW", reason: "RATE_LIMITED" });
+});
+
+test("internal batch rejects mismatched patient or policy scope before paging", async () => {
+  for (const wrong of [
+    { ...context, patient: { ...context.patient, externalId: "wrong" } },
+    {
+      ...context,
+      policies: [{ externalId: "300", externalPatientId: "wrong" }],
+    },
+  ]) {
+    const result = await collectHealthieSandboxBatch(config, input, {
+      patient: async () => wrong,
+      appointments: async () => assert.fail("Unexpected appointment read"),
+    });
+    assert.deepEqual(result, { kind: "REVIEW", reason: "SCOPE_MISMATCH" });
+  }
 });

@@ -1,6 +1,9 @@
 import type {
   HealthieAppointmentPage,
   HealthieAppointmentPageInput,
+  HealthieAppointmentRecord,
+  HealthiePatientRecord,
+  HealthiePolicyRecord,
   HealthiePatientPolicies,
   HealthieSandboxConfig,
 } from "./healthie.client";
@@ -24,7 +27,7 @@ export type HealthieReadCheck =
       activePatient: boolean;
     };
 
-interface Readers {
+export interface HealthieBatchReaders {
   patient(
     config: HealthieSandboxConfig,
     input: ReadInput,
@@ -37,23 +40,41 @@ interface Readers {
   ): Promise<HealthieAppointmentPage>;
 }
 
-const readers: Readers = {
+const readers: HealthieBatchReaders = {
   patient: (config, input, signal) =>
     readHealthiePatientPolicies(config, input, fetch, signal),
   appointments: (config, input, signal) =>
     readHealthieAppointmentPage(config, input, fetch, signal),
 };
 
-// Diagnostic only. Count validated records, never emit source IDs, clinical
-// data, raw response bodies, or a claim of successful eligibility.
-export async function checkHealthieSandboxReads(
+export type HealthieReadBatch =
+  | Failure
+  | {
+      kind: "BATCH";
+      patient: HealthiePatientRecord;
+      policies: HealthiePolicyRecord[];
+      appointments: HealthieAppointmentRecord[];
+    };
+
+// Internal data boundary: only expose a complete, bounded, validated read.
+// Preserve source revisions for a later transactional import; no writes.
+export async function collectHealthieSandboxBatch(
   config: HealthieSandboxConfig,
   input: ReadInput,
-  source: Readers = readers,
-): Promise<HealthieReadCheck> {
+  source: HealthieBatchReaders = readers,
+): Promise<HealthieReadBatch> {
   const signal = AbortSignal.timeout(45000);
   const context = await source.patient(config, input, signal);
   if (context.kind !== "READ") return context;
+  if (
+    context.patient.externalId !== input.syntheticPatientId ||
+    context.policies.some(
+      (policy) => policy.externalPatientId !== input.syntheticPatientId,
+    )
+  ) {
+    return { kind: "REVIEW", reason: "SCOPE_MISMATCH" };
+  }
+  const appointments: HealthieAppointmentRecord[] = [];
   const seen = new Set<string>();
   const cursors = new Set<string>();
   let after: string | null = null;
@@ -72,14 +93,15 @@ export async function checkHealthieSandboxReads(
         return { kind: "REVIEW", reason: "PAGINATION_CONFLICT" };
       }
       seen.add(appointment.externalId);
+      appointments.push(appointment);
     }
     after = result.nextCursor;
     if (after === null) {
       return {
-        kind: "READ_COMPLETE",
-        appointments: seen.size,
-        policies: context.policies.length,
-        activePatient: context.patient.active,
+        kind: "BATCH",
+        patient: context.patient,
+        policies: context.policies,
+        appointments,
       };
     }
     if (cursors.has(after)) {
@@ -88,4 +110,20 @@ export async function checkHealthieSandboxReads(
     cursors.add(after);
   }
   return { kind: "REVIEW", reason: "PAGINATION_LIMIT" };
+}
+
+// Diagnostic output must never contain source identifiers or clinical data.
+export async function checkHealthieSandboxReads(
+  config: HealthieSandboxConfig,
+  input: ReadInput,
+  source: HealthieBatchReaders = readers,
+): Promise<HealthieReadCheck> {
+  const batch = await collectHealthieSandboxBatch(config, input, source);
+  if (batch.kind !== "BATCH") return batch;
+  return {
+    kind: "READ_COMPLETE",
+    appointments: batch.appointments.length,
+    policies: batch.policies.length,
+    activePatient: batch.patient.active,
+  };
 }
