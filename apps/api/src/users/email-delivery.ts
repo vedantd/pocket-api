@@ -46,7 +46,10 @@ export class EmailDelivery {
         );
         return true;
       }
-      if (this.config.nodeEnv === "development") {
+      if (
+        this.config.nodeEnv === "development" ||
+        this.config.syntheticCloud
+      ) {
         if (!email.endsWith(".invalid"))
           throw new Error("Synthetic email required");
         const response = await fetch(this.config.mailpitUrl + "/api/v1/send", {

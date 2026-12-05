@@ -1,4 +1,8 @@
 import { validateDatabaseUrl } from "../config/database-url";
+import {
+  assertSyntheticDatabase,
+  readSyntheticCloud,
+} from "../config/synthetic-cloud";
 import { Database } from "../database/database";
 import { MockCoverageProvider } from "./mock-coverage-provider";
 import { MockBenefitsProvider } from "./mock-benefits-provider";
@@ -10,7 +14,15 @@ import type { CoverageProviderSelection } from "./coverage-provider";
 
 export function readWorkerEnvironment(env: NodeJS.ProcessEnv): string {
   const nodeEnv = env.NODE_ENV ?? "development";
-  if (nodeEnv !== "development" && nodeEnv !== "test") {
+  const syntheticCloud = readSyntheticCloud(env);
+  if (syntheticCloud && env.COVERAGE_PROVIDER !== "mock") {
+    throw new Error("Synthetic cloud permits only mock coverage");
+  }
+  if (
+    nodeEnv !== "development" &&
+    nodeEnv !== "test" &&
+    !syntheticCloud
+  ) {
     throw new Error(
       "Synthetic coverage worker is disabled outside local/test mode",
     );
@@ -22,7 +34,8 @@ export function readWorkerEnvironment(env: NodeJS.ProcessEnv): string {
   }
   const url = env.WORKER_DATABASE_URL;
   if (!url) throw new Error("WORKER_DATABASE_URL is required");
-  validateDatabaseUrl(url, false);
+  validateDatabaseUrl(url, syntheticCloud);
+  if (syntheticCloud) assertSyntheticDatabase(url);
   if (
     env.COVERAGE_PROVIDER === "stedi-sandbox" &&
     !["localhost", "127.0.0.1", "[::1]"].includes(new URL(url).hostname)
