@@ -1,0 +1,24 @@
+name: Kubernetes quality
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths: ['infra/kubernetes/**', 'apps/**', 'package*.json', '.npmrc', '.dockerignore', 'tsconfig.base.json', '.github/workflows/kubernetes.yml']
+permissions:
+  contents: read
+concurrency:
+  group: kubernetes-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  local-cluster:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install versioned kind
+        run: go install sigs.k8s.io/kind@v0.27.0
+      - name: Run isolated cluster smoke
+        run: |
+          export PATH="$(go env GOPATH)/bin:$PATH"
+          bash infra/kubernetes/local-smoke.sh

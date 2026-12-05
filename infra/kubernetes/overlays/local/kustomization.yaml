@@ -1,0 +1,18 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: clearcheck-local
+resources:
+  - ../../base
+  - dependencies.yaml
+configMapGenerator:
+  - name: runtime
+    literals:
+      - app-origin=http://localhost:3000
+patches:
+  - target:
+      kind: Deployment
+      name: api|worker
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/env/0/value
+        value: development
