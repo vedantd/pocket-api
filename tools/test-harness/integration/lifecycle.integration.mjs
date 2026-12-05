@@ -89,7 +89,10 @@ test("CC-API-002: membership changes, rechecks and audited export", async () => 
       ).json();
       assert.equal(result.parentId, primary.id);
       assert.equal(result.coverageState, "ACTIVE");
-      assert.deepEqual(await (await owner.request(detailPath)).json(), original);
+      assert.deepEqual(
+        await (await owner.request(detailPath)).json(),
+        original,
+      );
       const exported = await owner.request(base + "/verifications/export", {
         method: "POST",
         body: { kind: "COVERAGE" },
@@ -112,14 +115,16 @@ test("CC-API-002: membership changes, rechecks and audited export", async () => 
         ]) {
           assert.equal(
             checkEvents.filter(
-              (event) => event.action === action && event.actorKind === actorKind,
+              (event) =>
+                event.action === action && event.actorKind === actorKind,
             ).length,
             1,
           );
         }
       }
       assert.equal(
-        events.filter((event) => event.action === "VERIFICATION_EXPORTED").length,
+        events.filter((event) => event.action === "VERIFICATION_EXPORTED")
+          .length,
         1,
       );
       assert.equal(
