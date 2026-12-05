@@ -19,7 +19,8 @@ interface Props {
   clinics: Clinic[];
   busy: boolean;
   view: WorkspaceView;
-  onNavigate: (view: WorkspaceView) => void;
+  recordId: string | null;
+  onNavigate: (view: WorkspaceView, recordId?: string) => void;
   onSwitch: (id: string) => void;
   onManage: () => void;
   onSecurity: () => void;
@@ -44,6 +45,7 @@ export function ClinicShell({
   clinics,
   busy,
   view,
+  recordId,
   onNavigate,
   onSwitch,
   onManage,
@@ -255,6 +257,8 @@ export function ClinicShell({
             <VerificationWorkspace
               key={clinic.id + ":" + activeView}
               clinic={clinic}
+              selected={recordId}
+              onSelect={(id) => onNavigate(activeView, id ?? undefined)}
               initialKind={
                 activeView === "eligibility"
                   ? "COVERAGE"
@@ -265,7 +269,12 @@ export function ClinicShell({
             />
           )}
           {activeView === "patients" && (
-            <PatientWorkspace key={clinic.id} clinic={clinic} />
+            <PatientWorkspace
+              key={clinic.id}
+              clinic={clinic}
+              selected={recordId}
+              onSelect={(id) => onNavigate("patients", id ?? undefined)}
+            />
           )}
           {activeView === "appointments" && (
             <AppointmentWorkspace key={clinic.id} clinic={clinic} />
