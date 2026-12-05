@@ -11,6 +11,10 @@ const {
   resolveHealthieVisitMapping,
 } = require("../dist/ehr/providers/healthie/healthie-context");
 
+const {
+  registerHealthieConnection,
+} = require("../dist/ehr/providers/healthie/healthie-register");
+
 const url = process.env.TEST_DATABASE_URL;
 if (!url) throw new Error("TEST_DATABASE_URL is required");
 
@@ -73,7 +77,50 @@ test("EHR configurations and mappings are scoped, immutable and constrained", as
         [org, id, environment, source, reference],
       ),
     );
-  await configure(a, first, external, credential);
+  const resolver = async (org, ref) => {
+    assert.equal(org, a);
+    assert.equal(ref, credential);
+    return { apiKey: "synthetic" };
+  };
+  let probes = 0;
+  const probe = async (_url, options) => {
+    probes++;
+    assert.deepEqual(JSON.parse(options.body).variables, {});
+    assert.match(JSON.parse(options.body).query, /currentUser/);
+    return Response.json({
+      data: {
+        currentUser: { id: "synthetic-user", organization_id: external },
+      },
+    });
+  };
+  const register = () =>
+    registerHealthieConnection(tenant, actor, a, credential, resolver, probe);
+  const [registered, replay] = await Promise.all([register(), register()]);
+  assert.deepEqual(registered, { kind: "CONNECTED", connectionId: first });
+  assert.deepEqual(replay, registered);
+  assert.equal(probes, 2);
+  await assert.rejects(
+    registerHealthieConnection(
+      tenant,
+      actor,
+      b,
+      randomUUID(),
+      async () => ({ apiKey: "synthetic" }),
+      probe,
+    ),
+    (error) => error.getStatus() === 409,
+  );
+  await assert.rejects(
+    registerHealthieConnection(
+      tenant,
+      actor,
+      a,
+      randomUUID(),
+      async () => ({ apiKey: "synthetic" }),
+      probe,
+    ),
+    (error) => error.getStatus() === 409,
+  );
   await assert.rejects(configure(b, second, external, randomUUID()), {
     code: "23505",
   });
@@ -192,6 +239,18 @@ test("EHR configurations and mappings are scoped, immutable and constrained", as
   );
   await assert.rejects(
     resolveHealthieVisitMapping(tenant, viewer, a, scope, mappingInput),
+    (error) => error.getStatus() === 403,
+  );
+
+  await assert.rejects(
+    registerHealthieConnection(
+      tenant,
+      viewer,
+      a,
+      credential,
+      async () => assert.fail("Unauthorized credential lookup"),
+      async () => assert.fail("Unauthorized transport"),
+    ),
     (error) => error.getStatus() === 403,
   );
 
