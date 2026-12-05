@@ -14,6 +14,7 @@ import {
 import type { Appointment, AppointmentPage } from "../lib/appointments";
 import { getPatient, listPolicies } from "../lib/patients";
 import type { Patient, Policy } from "../lib/patients";
+import { LinkedCheck } from "./linked-check";
 import "./workspace.css";
 import "./patient.css";
 
@@ -223,6 +224,9 @@ function AppointmentDetail({
             policies={context.policies}
             onChanged={onChanged}
           />
+          {appointment.status === "scheduled" && (
+            <LinkedCheck clinic={clinic} appointmentId={appointment.id} />
+          )}
         </>
       ) : (
         <output>Loading patient context…</output>
