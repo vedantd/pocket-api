@@ -92,7 +92,7 @@ function InviteForm({
           </label>
           <label>
             Role
-            <select name="role">
+            <select name="role" aria-label="Role">
               <option value="viewer">Viewer</option>
               <option value="staff">Staff</option>
               {clinic.role === "owner" && (
