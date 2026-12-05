@@ -8,6 +8,7 @@ import {
   startGoogleLink,
 } from "../lib/api";
 import type { SignInMethods } from "../lib/api";
+import { ActiveSessions } from "./active-sessions";
 import { EntryFrame } from "./entry-frame";
 
 interface Props {
@@ -145,6 +146,7 @@ export function AccountSecurity({
             </button>
           </form>
         ) : null}
+        {!linkReady && <ActiveSessions />}
         <button
           className="secondary"
           type="button"
