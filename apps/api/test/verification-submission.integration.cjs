@@ -220,6 +220,12 @@ test("restricted verification submissions are idempotent, isolated and atomic", 
   const second = await submit(secondKey, adHoc);
   assert.equal(second.status, 202);
   const coverageCheck = await second.json();
+  const detailPath = endpoint(a) + "/" + coverageCheck.id;
+  const pendingDetail = await request("GET", detailPath, viewer.cookie);
+  assert.equal(pendingDetail.status, 200);
+  const pending = await pendingDetail.json();
+  assert.equal(pending.executionState, "QUEUED");
+  assert.equal(pending.evidence, null);
   const counts = await admin.query(
     `SELECT
        (SELECT count(*)::int FROM app.verifications WHERE organization_id = $1) AS checks,
@@ -260,6 +266,45 @@ test("restricted verification submissions are idempotent, isolated and atomic", 
   assert.equal(replay.coverageState, "ACTIVE");
   assert.ok(!JSON.stringify(replay).includes("TEST-ACTIVE"));
   assert.deepEqual(await (await submit(key)).json(), first);
+
+  const detail = await request("GET", detailPath, viewer.cookie);
+  assert.equal(detail.status, 200);
+  const result = await detail.json();
+  assert.equal(result.id, coverageCheck.id);
+  assert.equal(result.executionState, "COMPLETED");
+  assert.equal(result.coverageState, "ACTIVE");
+  assert.equal(result.patientId, patient.patientId);
+  assert.equal(result.patientRevision, 2);
+  assert.equal(result.serviceDate, "2026-12-05");
+  assert.equal(result.failureCode, null);
+  assert.equal(result.evidence.provider, "MOCK");
+  assert.equal(result.evidence.schemaVersion, 1);
+  assert.equal(result.evidence.effectiveDate, null);
+  assert.equal(result.evidence.terminationDate, null);
+  assert.ok(result.finishedAt);
+  assert.ok(result.evidence.recordedAt);
+  assert.equal(Object.hasOwn(result.evidence, "providerReference"), false);
+  assert.equal(Object.hasOwn(result, "snapshot"), false);
+  assert.equal(JSON.stringify(result).includes("TEST-ACTIVE"), false);
+  assert.equal(
+    (await request("GET", endpoint(b) + "/" + coverageCheck.id, owner.cookie))
+      .status,
+    404,
+  );
+  assert.equal((await request("GET", detailPath, null)).status, 401);
+  assert.equal(
+    (await request("GET", endpoint(a) + "/invalid", owner.cookie)).status,
+    400,
+  );
+  const benefitsDetail = await request(
+    "GET",
+    endpoint(a) + "/" + first.id,
+    owner.cookie,
+  );
+  const benefitsResult = await benefitsDetail.json();
+  assert.equal(benefitsDetail.status, 200);
+  assert.equal(benefitsResult.executionState, "QUEUED");
+  assert.equal(benefitsResult.evidence, null);
 
   const evidence = await admin.query(
     `SELECT provider,provider_reference FROM app.verification_coverage_evidence
