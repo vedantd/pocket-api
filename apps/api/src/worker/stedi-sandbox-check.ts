@@ -60,5 +60,7 @@ export async function checkStediSandboxCoverage(
   );
   if (result.kind !== "EVIDENCE") return result.kind;
   if (result.evidence.provider !== "STEDI") return "UNEXPECTED_RESULT";
-  return result.evidence.coverage;
+  return result.evidence.coverage === "UNKNOWN"
+    ? "UNCERTAIN"
+    : result.evidence.coverage;
 }
