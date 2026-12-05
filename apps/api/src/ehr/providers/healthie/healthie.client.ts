@@ -11,18 +11,20 @@ export interface HealthieSandboxConfig {
   shard?: string;
 }
 
+type HealthieFailure = {
+  kind: "REVIEW";
+  reason:
+    | "AUTH_REJECTED"
+    | "RATE_LIMITED"
+    | "HTTP_REJECTED"
+    | "GRAPHQL_REJECTED"
+    | "INVALID_RESPONSE"
+    | "TRANSPORT_FAILURE";
+};
+
 export type HealthieProbeResult =
   | { kind: "CONNECTED"; userId: string; organizationId: string }
-  | {
-      kind: "REVIEW";
-      reason:
-        | "AUTH_REJECTED"
-        | "RATE_LIMITED"
-        | "HTTP_REJECTED"
-        | "GRAPHQL_REJECTED"
-        | "INVALID_RESPONSE"
-        | "TRANSPORT_FAILURE";
-    };
+  | HealthieFailure;
 
 function object(value: unknown): Record<string, unknown> | undefined {
   return value !== null && typeof value === "object" && !Array.isArray(value)
@@ -91,13 +93,14 @@ async function boundedJson(response: Response): Promise<unknown> {
   }
 }
 
-// The public API surface only permits this fixed read-only operation.
-// Never use an externally supplied GraphQL document or destination.
-export async function probeHealthieSandbox(
+// Private transport; callers cannot supply arbitrary GraphQL documents.
+async function executeRead(
   config: HealthieSandboxConfig,
-  transport: typeof fetch = fetch,
+  query: string,
+  variables: Record<string, unknown>,
+  transport: typeof fetch,
   signal?: AbortSignal,
-): Promise<HealthieProbeResult> {
+): Promise<{ kind: "DATA"; data: Record<string, unknown> } | HealthieFailure> {
   if (
     !credential(config.apiKey) ||
     (config.shard !== undefined && !credential(config.shard))
@@ -121,7 +124,7 @@ export async function probeHealthieSandbox(
         Accept: "application/json",
         ...(config.shard ? { AuthorizationShard: config.shard } : {}),
       },
-      body: JSON.stringify({ query: probeQuery }),
+      body: JSON.stringify({ query, variables }),
       redirect: "error",
       credentials: "omit",
       cache: "no-store",
@@ -151,16 +154,189 @@ export async function probeHealthieSandbox(
     ) {
       return { kind: "REVIEW", reason: "GRAPHQL_REJECTED" };
     }
-    const user = object(object(envelope.data)?.currentUser);
-    if (!identifier(user?.id) || !identifier(user?.organization_id)) {
-      return { kind: "REVIEW", reason: "INVALID_RESPONSE" };
-    }
-    return {
-      kind: "CONNECTED",
-      userId: user.id,
-      organizationId: user.organization_id,
-    };
+    const data = object(envelope.data);
+    if (!data) return { kind: "REVIEW", reason: "INVALID_RESPONSE" };
+    return { kind: "DATA", data };
   } catch {
     return { kind: "REVIEW", reason: "INVALID_RESPONSE" };
   }
+}
+
+export async function probeHealthieSandbox(
+  config: HealthieSandboxConfig,
+  transport: typeof fetch = fetch,
+  signal?: AbortSignal,
+): Promise<HealthieProbeResult> {
+  const result = await executeRead(config, probeQuery, {}, transport, signal);
+  if (result.kind !== "DATA") return result;
+  const user = object(result.data.currentUser);
+  if (!identifier(user?.id) || !identifier(user?.organization_id)) {
+    return { kind: "REVIEW", reason: "INVALID_RESPONSE" };
+  }
+  return {
+    kind: "CONNECTED",
+    userId: user.id,
+    organizationId: user.organization_id,
+  };
+}
+
+const appointmentsQuery = `query ClearCheckAppointmentPage(
+  $organization: ID!, $patient: ID!, $start: ISO8601DateTime!,
+  $end: ISO8601DateTime!, $after: String
+) {
+  currentUser { id organization_id }
+  appointments(
+    organization_id: $organization, user_id: $patient, is_org: true,
+    startDate: $start, endDate: $end, first: 25, after: $after,
+    with_all_statuses: true, exclude_group_appointments: true,
+    include_suborganizations: false, sort_by: "date_asc"
+  ) {
+    nodes {
+      id organization_id appointment_category appointment_type_id
+      user_id date updated_at pm_status(check_for_client_cancel: true)
+    }
+    page_info { has_next_page end_cursor }
+  }
+}`;
+
+export interface HealthieAppointmentPageInput {
+  expectedOrganizationId: string;
+  syntheticPatientId: string;
+  start: string;
+  end: string;
+  after: string | null;
+}
+
+export interface HealthieAppointmentRecord {
+  externalId: string;
+  externalPatientId: string;
+  externalTypeId: string;
+  scheduledAt: string;
+  sourceUpdatedAt: string;
+  sourceStatus: string | null;
+}
+
+export type HealthieAppointmentPage =
+  | {
+      kind: "PAGE";
+      appointments: HealthieAppointmentRecord[];
+      nextCursor: string | null;
+    }
+  | HealthieFailure
+  | { kind: "REVIEW"; reason: "INVALID_INPUT" | "SCOPE_MISMATCH" };
+
+function validInstant(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/.test(
+      value,
+    ) &&
+    Number.isFinite(Date.parse(value))
+  );
+}
+
+function cursor(value: unknown): value is string {
+  return typeof value === "string" && /^[!-~]{1,2048}$/.test(value);
+}
+
+// Operator-provisioned synthetic connection and patient only. No HTTP route.
+export async function readHealthieAppointmentPage(
+  config: HealthieSandboxConfig,
+  input: HealthieAppointmentPageInput,
+  transport: typeof fetch = fetch,
+  signal?: AbortSignal,
+): Promise<HealthieAppointmentPage> {
+  if (
+    !identifier(input.expectedOrganizationId) ||
+    !identifier(input.syntheticPatientId) ||
+    !validInstant(input.start) ||
+    !validInstant(input.end) ||
+    Date.parse(input.end) <= Date.parse(input.start) ||
+    Date.parse(input.end) - Date.parse(input.start) > 31 * 86400000 ||
+    (input.after !== null && !cursor(input.after))
+  ) {
+    return { kind: "REVIEW", reason: "INVALID_INPUT" };
+  }
+  const identity = await probeHealthieSandbox(config, transport, signal);
+  if (identity.kind !== "CONNECTED") return identity;
+  if (identity.organizationId !== input.expectedOrganizationId) {
+    return { kind: "REVIEW", reason: "SCOPE_MISMATCH" };
+  }
+  const result = await executeRead(
+    config,
+    appointmentsQuery,
+    {
+      organization: input.expectedOrganizationId,
+      patient: input.syntheticPatientId,
+      start: input.start,
+      end: input.end,
+      after: input.after,
+    },
+    transport,
+    signal,
+  );
+  if (result.kind !== "DATA") return result;
+  const user = object(result.data.currentUser);
+  if (
+    user?.organization_id !== input.expectedOrganizationId ||
+    user.id !== identity.userId
+  ) {
+    return { kind: "REVIEW", reason: "SCOPE_MISMATCH" };
+  }
+  const page = object(result.data.appointments);
+  const info = object(page?.page_info);
+  if (
+    !Array.isArray(page?.nodes) ||
+    page.nodes.length > 25 ||
+    typeof info?.has_next_page !== "boolean" ||
+    (info.has_next_page &&
+      (!cursor(info.end_cursor) ||
+        info.end_cursor === input.after ||
+        page.nodes.length === 0))
+  ) {
+    return { kind: "REVIEW", reason: "INVALID_RESPONSE" };
+  }
+  const appointments: HealthieAppointmentRecord[] = [];
+  const seen = new Set<string>();
+  for (const value of page.nodes) {
+    const node = object(value);
+    if (
+      node?.organization_id !== input.expectedOrganizationId ||
+      !Number.isSafeInteger(node.user_id) ||
+      String(node.user_id) !== input.syntheticPatientId
+    ) {
+      return { kind: "REVIEW", reason: "SCOPE_MISMATCH" };
+    }
+    if (
+      !identifier(node.id) ||
+      seen.has(node.id) ||
+      node.appointment_category !== "Individual" ||
+      typeof node.appointment_type_id !== "number" ||
+      !Number.isSafeInteger(node.appointment_type_id) ||
+      node.appointment_type_id <= 0 ||
+      !validInstant(node.date) ||
+      Date.parse(node.date) < Date.parse(input.start) ||
+      Date.parse(node.date) > Date.parse(input.end) ||
+      !validInstant(node.updated_at) ||
+      (node.pm_status !== null &&
+        (typeof node.pm_status !== "string" || node.pm_status.length > 80))
+    ) {
+      return { kind: "REVIEW", reason: "INVALID_RESPONSE" };
+    }
+    seen.add(node.id);
+    appointments.push({
+      externalId: node.id,
+      externalPatientId: input.syntheticPatientId,
+      externalTypeId: String(node.appointment_type_id),
+      scheduledAt: node.date,
+      sourceUpdatedAt: node.updated_at,
+      sourceStatus: node.pm_status,
+    });
+  }
+  return {
+    kind: "PAGE",
+    appointments,
+    nextCursor:
+      info.has_next_page && cursor(info.end_cursor) ? info.end_cursor : null,
+  };
 }
