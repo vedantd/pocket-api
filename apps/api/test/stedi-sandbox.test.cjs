@@ -58,14 +58,8 @@ test("sandbox probe rejects invalid transport and never returns raw bodies", asy
     await probe(async () => new Response("secret", { status: 401 })),
     "NOT_ACCEPTED",
   );
-  assert.equal(
-    await probe(async () => new Response("secret")),
-    "UNCERTAIN",
-  );
-  assert.equal(
-    await probe(async () => Response.json([])),
-    "UNCERTAIN",
-  );
+  assert.equal(await probe(async () => new Response("secret")), "UNCERTAIN");
+  assert.equal(await probe(async () => Response.json([])), "UNCERTAIN");
   assert.equal(
     await probe(async () => Response.json({ value: "x".repeat(1024 * 1024) })),
     "UNCERTAIN",
