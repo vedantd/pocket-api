@@ -6,13 +6,19 @@ import { Database } from "./database";
 
 @Module({})
 export class DatabaseModule {
-  static register(connectionString: string): DynamicModule {
+  static register(
+    connectionString: string,
+    maxConnections = 10,
+  ): DynamicModule {
     return {
       module: DatabaseModule,
       global: true,
       providers: [
         TenantDatabase,
-        { provide: Database, useFactory: () => new Database(connectionString) },
+        {
+          provide: Database,
+          useFactory: () => new Database(connectionString, maxConnections),
+        },
         {
           provide: ReadinessProbe,
           useFactory: () => new ReadinessProbe(connectionString),

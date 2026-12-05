@@ -1,5 +1,6 @@
 import { isIP } from "node:net";
 import { validateDatabaseUrl } from "./database-url";
+import { readPoolLimit } from "./pool-limit";
 
 export interface GoogleOAuthConfig {
   clientId: string;
@@ -13,6 +14,7 @@ export interface Environment {
   nodeEnv: "development" | "test" | "production";
   swaggerEnabled: boolean;
   databaseUrl: string;
+  databasePoolMax: number;
   appOrigin: string;
   trustedProxyIps: string[];
   mailpitUrl: string;
@@ -113,6 +115,7 @@ export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
     nodeEnv,
     swaggerEnabled: swagger === "true",
     databaseUrl,
+    databasePoolMax: readPoolLimit(env.DATABASE_POOL_MAX),
     appOrigin,
     trustedProxyIps,
     mailpitUrl,
