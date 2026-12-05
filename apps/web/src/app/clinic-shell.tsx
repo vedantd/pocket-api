@@ -277,7 +277,12 @@ export function ClinicShell({
             />
           )}
           {activeView === "appointments" && (
-            <AppointmentWorkspace key={clinic.id} clinic={clinic} />
+            <AppointmentWorkspace
+              key={clinic.id}
+              clinic={clinic}
+              selected={recordId}
+              onSelect={(id) => onNavigate("appointments", id ?? undefined)}
+            />
           )}
           {activeView === "team" && (
             <TeamWorkspace
