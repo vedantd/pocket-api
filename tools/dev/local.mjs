@@ -230,6 +230,24 @@ async function dev() {
       // Pass Google credentials only to the API, never Next.js or the worker.
       GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID ?? "",
       GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET ?? "",
+      ...(process.env.HEALTHIE_LOCAL_HTTP_ENABLED === "true"
+        ? {
+            HEALTHIE_LOCAL_HTTP_ENABLED: "true",
+            HEALTHIE_API_KEY: process.env.HEALTHIE_API_KEY ?? "",
+            HEALTHIE_SANDBOX_CONFIRMED:
+              process.env.HEALTHIE_SANDBOX_CONFIRMED ?? "",
+            HEALTHIE_LOCAL_ORGANIZATION_ID:
+              process.env.HEALTHIE_LOCAL_ORGANIZATION_ID ?? "",
+            HEALTHIE_LOCAL_CREDENTIAL_REFERENCE:
+              process.env.HEALTHIE_LOCAL_CREDENTIAL_REFERENCE ?? "",
+            ...(process.env.HEALTHIE_AUTHORIZATION_SHARD
+              ? {
+                  HEALTHIE_AUTHORIZATION_SHARD:
+                    process.env.HEALTHIE_AUTHORIZATION_SHARD,
+                }
+              : {}),
+          }
+        : {}),
     });
     const interrupted = stopped.then(() => {
       throw new Error("Startup interrupted");
