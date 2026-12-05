@@ -1,0 +1,32 @@
+name: Stedi published fixture acceptance
+on:
+  workflow_dispatch:
+  push:
+    branches: ['main']
+    paths:
+      - '.github/workflows/stedi-published-fixture.yml'
+permissions:
+  contents: read
+concurrency:
+  group: stedi-sandbox-validation
+  cancel-in-progress: false
+jobs:
+  fixture:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npm run build -w @clearcheck/api
+      - name: Check exact published synthetic fixture (not dated coverage)
+        env:
+          NODE_ENV: development
+          STEDI_SANDBOX_CONFIRMED: 'true'
+          STEDI_API_KEY: ${{ secrets.STEDI_API_KEY }}
+        run: node apps/api/dist/worker/stedi-published-fixture.cli.js
