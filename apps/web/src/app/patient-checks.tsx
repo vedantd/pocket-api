@@ -16,17 +16,22 @@ export function PatientChecks({
   patient: Patient;
   revision: number;
 }) {
-  const [policies, setPolicies] = useState<Policy[] | null>(null);
+  const [loaded, setLoaded] = useState<{
+    revision: number;
+    policies: Policy[];
+  } | null>(null);
   const [error, setError] = useState(false);
   const [accepted, setAccepted] = useState<Submission | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
-    setPolicies(null);
+    setLoaded(null);
     setError(false);
     void listPolicies(clinic.id, patient.id, controller.signal)
       .then((result) => {
-        if (!controller.signal.aborted) setPolicies(result.policies);
+        if (!controller.signal.aborted) {
+          setLoaded({ revision, policies: result.policies });
+        }
       })
       .catch(() => {
         if (!controller.signal.aborted) setError(true);
@@ -34,6 +39,7 @@ export function PatientChecks({
     return () => controller.abort();
   }, [clinic.id, patient.id, revision]);
 
+  const policies = loaded?.revision === revision ? loaded.policies : null;
   if (clinic.role === "viewer") return null;
   return (
     <section className="stack" aria-label="Patient eligibility">
