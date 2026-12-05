@@ -4,7 +4,9 @@ const { randomUUID } = require("node:crypto");
 const { resolve } = require("node:path");
 const { Database } = require("../dist/database/database");
 const { migrate } = require("../dist/database/migrate");
-const { InvitationsService } = require("../dist/organizations/invitations.service");
+const {
+  InvitationsService,
+} = require("../dist/organizations/invitations.service");
 const { EmailDelivery } = require("../dist/users/email-delivery");
 const { readEnvironment } = require("../dist/config/environment");
 
