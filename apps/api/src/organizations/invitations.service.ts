@@ -7,6 +7,7 @@ import {
   Inject,
   Injectable,
 } from "@nestjs/common";
+import { recordOrganizationAudit } from "../audit/record-audit";
 import { Database } from "../database/database";
 import { EmailDelivery } from "../users/email-delivery";
 import type { CreateInvitationDto, InvitableRole } from "./invitations.dto";
@@ -93,6 +94,12 @@ export class InvitationsService {
       );
       const row = result.rows[0];
       if (!row) throw new Error("Invitation insert returned no row");
+      await recordOrganizationAudit(client, {
+        organizationId,
+        actorId,
+        action: "INVITATION_CREATED",
+        resourceId: row.id,
+      });
       return row;
     });
     const delivered = await this.mail.sendToken(
@@ -142,6 +149,12 @@ export class InvitationsService {
         [organizationId, actorId, invitation.role],
       );
       const role = await lockActorRole(client, organizationId, actorId);
+      await recordOrganizationAudit(client, {
+        organizationId,
+        actorId,
+        action: "INVITATION_ACCEPTED",
+        resourceId: invitation.id,
+      });
       return { organizationId, role };
     });
   }

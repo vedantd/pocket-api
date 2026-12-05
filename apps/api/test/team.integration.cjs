@@ -134,4 +134,16 @@ test("team administration serializes last-owner changes and revokes access and o
     [org.id],
   );
   assert.equal(count.rows[0].count, 1);
+  const events = await db.query(
+    "SELECT action,actor_id,resource_id FROM app.audit_events WHERE organization_id = $1 ORDER BY occurred_at,id",
+    [org.id],
+  );
+  const actions = events.rows.map((event) => event.action);
+  assert.equal(actions.filter((a) => a === "ORGANIZATION_CREATED").length, 1);
+  assert.equal(actions.filter((a) => a === "INVITATION_CREATED").length, 1);
+  assert.equal(actions.filter((a) => a === "MEMBER_REMOVED").length, 1);
+  assert.equal(actions.filter((a) => a === "MEMBER_ROLE_CHANGED").length, 2);
+  const removal = events.rows.find((e) => e.action === "MEMBER_REMOVED");
+  assert.equal(removal.actor_id, admin.id);
+  assert.equal(removal.resource_id, staff.id);
 });

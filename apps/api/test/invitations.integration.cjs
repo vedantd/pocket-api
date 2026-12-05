@@ -176,4 +176,9 @@ test("invitations require verified matching identity and cannot elevate existing
     (await post(path, { email: fresh, role: "viewer" }, invitee.cookie)).status,
     201,
   );
+  const acceptedEvents = await db.query(
+    "SELECT count(*)::int AS count FROM app.audit_events WHERE organization_id = $1 AND action = 'INVITATION_ACCEPTED'",
+    [org.id],
+  );
+  assert.equal(acceptedEvents.rows[0].count, 3);
 });
