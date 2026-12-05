@@ -19,6 +19,11 @@ const {
   registerLocalHealthieConnection,
 } = require("../dist/ehr/providers/healthie/healthie-credential");
 
+const {
+  confirmHealthieMapping,
+  healthieMappingCandidates,
+} = require("../dist/ehr/providers/healthie/healthie-mapping-confirmation");
+
 const url = process.env.TEST_DATABASE_URL;
 if (!url) throw new Error("TEST_DATABASE_URL is required");
 
@@ -303,4 +308,95 @@ test("EHR configurations and mappings are scoped, immutable and constrained", as
       code: "42501",
     });
   }
+
+  const batch = {
+    kind: "BATCH",
+    patient: { externalId: "patient", active: true, firstName: "Synthetic" },
+    policies: [
+      {
+        externalPatientId: "patient",
+        sourcePriority: "primary",
+        externalPlanId: "plan-2",
+        sourcePayerId: "payer-2",
+        memberId: "private-synthetic-member",
+      },
+    ],
+    appointments: [
+      { externalPatientId: "patient", externalTypeId: "type-2" },
+      { externalPatientId: "patient", externalTypeId: "type-2" },
+    ],
+  };
+  assert.deepEqual(healthieMappingCandidates(batch), {
+    kind: "CANDIDATES",
+    payer: { externalPlanId: "plan-2", sourcePayerId: "payer-2" },
+    appointmentTypes: ["type-2"],
+  });
+  const selection = {
+    externalPlanId: "plan-2",
+    sourcePayerId: "payer-2",
+    eligibilityProvider: "stedi",
+    payerId: "87726",
+    payerName: "Synthetic UHC",
+    externalAppointmentTypeId: "type-2",
+    serviceType: "PT",
+    timeZone: "America/New_York",
+  };
+  const confirm = (input = selection, org = a, who = actor, read = batch) =>
+    confirmHealthieMapping(tenant, who, org, scope, read, input);
+  await assert.rejects(confirm(selection, b), (e) => e.getStatus() === 404);
+  await assert.rejects(confirm(selection, a, viewer), (e) => e.getStatus() === 403);
+  await assert.rejects(
+    confirm({ ...selection, externalPlanId: "guessed" }),
+    (e) => e.getStatus() === 400,
+  );
+  await assert.rejects(
+    confirm({ ...selection, timeZone: "invalid" }),
+    (e) => e.getStatus() === 400,
+  );
+  const results = await Promise.all([confirm(), confirm()]);
+  assert.deepEqual(results, [{ kind: "CONFIRMED" }, { kind: "CONFIRMED" }]);
+  await assert.rejects(
+    confirm({ ...selection, serviceType: "OT" }),
+    (e) => e.getStatus() === 409,
+  );
+  assert.deepEqual(
+    await resolveHealthieVisitMapping(tenant, actor, a, scope, {
+      externalPlanId: selection.externalPlanId,
+      sourcePayerId: selection.sourcePayerId,
+      externalAppointmentTypeId: selection.externalAppointmentTypeId,
+    }),
+    {
+      kind: "MAPPED",
+      eligibilityProvider: "stedi",
+      mapping: {
+        externalPlanId: selection.externalPlanId,
+        sourcePayerId: selection.sourcePayerId,
+        payerId: selection.payerId,
+        payerName: selection.payerName,
+        externalAppointmentTypeId: selection.externalAppointmentTypeId,
+        serviceType: selection.serviceType,
+        timeZone: selection.timeZone,
+      },
+    },
+  );
+  // Conflicting service confirmation rolls back the newly inserted payer.
+  const newBatch = {
+    ...batch,
+    policies: [{ ...batch.policies[0], externalPlanId: "plan-3" }],
+  };
+  await assert.rejects(
+    confirm(
+      { ...selection, externalPlanId: "plan-3", serviceType: "OT" },
+      a,
+      actor,
+      newBatch,
+    ),
+    (e) => e.getStatus() === 409,
+  );
+  assert.equal(
+    (await run(a, (c) =>
+      c.query("SELECT connection_id FROM app.ehr_payer_mappings WHERE external_plan_id = 'plan-3'"),
+    )).rowCount,
+    0,
+  );
 });
