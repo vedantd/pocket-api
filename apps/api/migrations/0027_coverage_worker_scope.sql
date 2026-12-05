@@ -87,3 +87,30 @@ BEGIN
   RETURN true;
 END $$;
 
+
+-- Validate immutable reference context without exposing additional clinical data.
+-- Text comparisons fail closed on malformed input without unsafe casts.
+CREATE FUNCTION app.coverage_snapshot_matches_context(p_org uuid,p_id uuid,p_token uuid)
+RETURNS boolean LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM app.verifications v
+    JOIN app.verification_inputs i
+      ON i.organization_id = v.organization_id AND i.verification_id = v.id
+    WHERE v.organization_id = p_org AND v.id = p_id
+      AND v.execution_state = 'PROCESSING' AND v.lease_token = p_token
+      AND v.lease_expires_at > clock_timestamp() AND v.kind = 'COVERAGE'
+      AND i.snapshot #>> '{clinic,id}' = v.organization_id::text
+      AND i.snapshot #>> '{location,id}' = v.location_id::text
+      AND i.snapshot #>> '{patient,id}' = v.patient_id::text
+      AND i.snapshot #>> '{patient,revision}' = v.patient_revision::text
+      AND i.snapshot #>> '{policy,id}' = v.policy_id::text
+      AND (i.snapshot #>> '{appointment,id}') IS NOT DISTINCT FROM v.appointment_id::text
+      AND (i.snapshot #>> '{appointment,revision}') IS NOT DISTINCT FROM v.appointment_revision::text
+      AND i.snapshot ->> 'kind' = v.kind
+      AND i.snapshot ->> 'serviceDate' = to_char(v.service_date,'YYYY-MM-DD')
+      AND (i.snapshot ->> 'serviceType') IS NOT DISTINCT FROM v.service_type
+  );
+$$;
+REVOKE ALL ON FUNCTION app.coverage_snapshot_matches_context(uuid,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.coverage_snapshot_matches_context(uuid,uuid,uuid) TO clearcheck_worker;
