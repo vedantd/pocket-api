@@ -79,10 +79,13 @@ export function rescheduleAppointment(
   id: string,
   input: ScheduleInput & { policyId: string; revision: number },
 ) {
-  return apiRequest<Appointment>(appointmentPath(clinicId, id) + "/reschedule", {
-    method: "POST",
-    body: input,
-  });
+  return apiRequest<Appointment>(
+    appointmentPath(clinicId, id) + "/reschedule",
+    {
+      method: "POST",
+      body: input,
+    },
+  );
 }
 
 // An explicit UTC instant avoids silently interpreting an ambiguous local
