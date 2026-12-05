@@ -41,6 +41,11 @@
 }
 
 .focused-dialog-actions {
+  position: sticky;
+  bottom: -24px;
+  z-index: 1;
+  background: var(--surface);
+  padding-bottom: 16px;
   display: flex;
   justify-content: flex-end;
   gap: 8px;
@@ -52,5 +57,10 @@
 @media (max-width: 640px) {
   .focused-dialog {
     padding: 18px;
+  }
+
+  .focused-dialog-actions {
+    bottom: -18px;
+    padding-bottom: 12px;
   }
 }
