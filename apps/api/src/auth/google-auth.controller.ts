@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Get,
   HttpCode,
@@ -14,6 +15,9 @@ import {
 import type { Environment } from "../config/environment";
 import { AUTH_CONFIG } from "./auth.tokens";
 import { ExternalIdentityService } from "./external-identity.service";
+import { GoogleLinkDto } from "./google-link.dto";
+import { GoogleLinkService } from "./google-link.service";
+import { SessionGuard } from "./session.guard";
 import { GoogleOidcService } from "./google-oidc.service";
 import { OAuthTransactionService } from "./oauth-transaction.service";
 import { AuthRateLimit, AuthRateLimitGuard } from "./rate-limit.guard";
@@ -54,8 +58,14 @@ function flowOptions(config: Environment): BrowserCookieOptions {
   };
 }
 
-function readFlowCookie(req: AuthRequest, config: Environment): string {
-  const prefix = flowCookie(config) + "=";
+function proofCookie(config: Environment) {
+  return config.nodeEnv === "production"
+    ? "__Host-clearcheck_google_link"
+    : "clearcheck_google_link";
+}
+
+function readCookie(req: AuthRequest, name: string): string {
+  const prefix = name + "=";
   const matches = (req.headers.cookie ?? "")
     .split(";")
     .map((part) => part.trim())
@@ -74,6 +84,7 @@ export class GoogleAuthController {
     @Inject(ExternalIdentityService)
     private readonly identities: ExternalIdentityService,
     @Inject(SessionService) private readonly sessions: SessionService,
+    @Inject(GoogleLinkService) private readonly links: GoogleLinkService,
   ) {}
 
   @Get("status")
@@ -95,6 +106,49 @@ export class GoogleAuthController {
     return { authorizationUrl: this.google.authorizationUrl(transaction) };
   }
 
+  @Get("methods")
+  @UseGuards(SessionGuard)
+  methods(@Req() req: AuthRequest) {
+    if (!req.actor) throw new UnauthorizedException();
+    return this.links.status(req.actor);
+  }
+
+  @Post("link/start")
+  @HttpCode(200)
+  @AuthRateLimit("google_start_ip")
+  @UseGuards(AuthRateLimitGuard, SessionGuard)
+  async linkStart(
+    @Body() input: GoogleLinkDto,
+    @Req() req: AuthRequest,
+    @Res({ passthrough: true }) res: RedirectResponse,
+  ) {
+    if (!this.config.google) throw new NotFoundException();
+    if (!req.actor) throw new UnauthorizedException();
+    await this.sessions.requirePassword(req.actor, input.password);
+    const transaction = await this.transactions.start(req.actor.sessionId);
+    res.clearCookie(proofCookie(this.config), cookieOptions(this.config));
+    res.cookie(flowCookie(this.config), transaction.browser, {
+      ...flowOptions(this.config),
+      maxAge: 10 * 60 * 1000,
+    });
+    return { authorizationUrl: this.google.authorizationUrl(transaction) };
+  }
+
+  @Post("link/confirm")
+  @HttpCode(204)
+  @AuthRateLimit("google_callback_ip")
+  @UseGuards(AuthRateLimitGuard, SessionGuard)
+  async linkConfirm(
+    @Req() req: AuthRequest,
+    @Res({ passthrough: true }) res: RedirectResponse,
+  ) {
+    if (!this.config.google) throw new NotFoundException();
+    if (!req.actor) throw new UnauthorizedException();
+    const token = readCookie(req, proofCookie(this.config));
+    await this.links.confirm(req.actor, token);
+    res.clearCookie(proofCookie(this.config), cookieOptions(this.config));
+  }
+
   @Get("callback")
   @AuthRateLimit("google_callback_ip")
   @UseGuards(AuthRateLimitGuard)
@@ -109,7 +163,7 @@ export class GoogleAuthController {
       if (typeof query.state !== "string") throw new UnauthorizedException();
       const transaction = await this.transactions.consume(
         query.state,
-        readFlowCookie(req, this.config),
+        readCookie(req, flowCookie(this.config)),
       );
       if (query.error !== undefined || typeof query.code !== "string") {
         throw new UnauthorizedException();
@@ -119,6 +173,18 @@ export class GoogleAuthController {
         transaction.verifier,
         transaction.nonce,
       );
+      if (transaction.link_session_id) {
+        const proof = await this.links.prepare(
+          transaction.link_session_id,
+          identity,
+        );
+        res.cookie(proofCookie(this.config), proof, {
+          ...cookieOptions(this.config),
+          maxAge: 5 * 60 * 1000,
+        });
+        res.redirect(303, this.config.appOrigin + "/?auth=google-link-ready");
+        return;
+      }
       const userId = await this.identities.resolveGoogle(identity);
       const { token } = await this.sessions.issue(userId);
       res.cookie(sessionCookieName(this.config), token, {
