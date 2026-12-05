@@ -138,6 +138,11 @@ test("workspace record routes preserve only validated opaque identifiers", () =>
   const recordId = "22222222-2222-4222-8222-222222222222";
   const route = { clinicId: clinic, view: "patients", recordId };
   assert.deepEqual(readWorkspaceRoute(workspaceUrl(route).slice(1)), route);
+  const appointmentRoute = { ...route, view: "appointments" };
+  assert.deepEqual(
+    readWorkspaceRoute(workspaceUrl(appointmentRoute).slice(1)),
+    appointmentRoute,
+  );
   assert.deepEqual(
     readWorkspaceRoute("?clinic=" + clinic + "&view=patients&record=Jane"),
     { clinicId: clinic, view: "patients" },
