@@ -48,7 +48,9 @@ export function ActiveSessions() {
       setTruncated(result.truncated);
       setNotice(success);
     } catch {
-      setError("Unable to complete the session request. Refresh and try again.");
+      setError(
+        "Unable to complete the session request. Refresh and try again.",
+      );
     } finally {
       pending.current = false;
       setBusy(false);
@@ -70,7 +72,9 @@ export function ActiveSessions() {
       {sessions === null && !error && <p>Loading sessions…</p>}
       {sessions?.map((session) => (
         <div key={session.id} className="selection">
-          <strong>{session.current ? "Current session" : "Other session"}</strong>
+          <strong>
+            {session.current ? "Current session" : "Other session"}
+          </strong>
           <span>Signed in {new Date(session.createdAt).toLocaleString()}</span>
           <span>Expires {new Date(session.expiresAt).toLocaleString()}</span>
           {!session.current && (
