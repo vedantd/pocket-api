@@ -5,9 +5,7 @@ const { resolve } = require("node:path");
 const { Pool } = require("pg");
 const { Database } = require("../dist/database/database");
 const { migrate } = require("../dist/database/migrate");
-const {
-  lockOrganization,
-} = require("../dist/organizations/organization-lock");
+const { lockOrganization } = require("../dist/organizations/organization-lock");
 
 const url = process.env.TEST_DATABASE_URL;
 if (!url) throw new Error("TEST_DATABASE_URL is required");
