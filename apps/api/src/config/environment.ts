@@ -1,6 +1,7 @@
 import { isIP } from "node:net";
 import { validateDatabaseUrl } from "./database-url";
 import { readPoolLimit } from "./pool-limit";
+import { assertSyntheticDatabase, readSyntheticCloud } from "./synthetic-cloud";
 
 export interface GoogleOAuthConfig {
   clientId: string;
@@ -12,6 +13,7 @@ export interface Environment {
   port: number;
   host: string;
   nodeEnv: "development" | "test" | "production";
+  syntheticCloud: boolean;
   swaggerEnabled: boolean;
   databaseUrl: string;
   databasePoolMax: number;
@@ -32,6 +34,7 @@ export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
   ) {
     throw new Error("NODE_ENV must be development, test or production");
   }
+  const syntheticCloud = readSyntheticCloud(env);
   const portText = env.PORT ?? "3001";
   if (!/^\d+$/.test(portText)) throw new Error("PORT must be an integer");
   const port = Number(portText);
@@ -46,6 +49,7 @@ export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
   const databaseUrl = env.DATABASE_URL;
   if (!databaseUrl) throw new Error("DATABASE_URL is required");
   validateDatabaseUrl(databaseUrl, nodeEnv === "production");
+  if (syntheticCloud) assertSyntheticDatabase(databaseUrl);
   const appOrigin =
     env.APP_ORIGIN ?? (nodeEnv === "production" ? "" : "http://localhost:3000");
   let origin: URL;
@@ -86,9 +90,16 @@ export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
   ) {
     throw new Error("MAILPIT_URL must identify the local synthetic mailbox");
   }
+  if (syntheticCloud && mailpitUrl !== "http://mailpit:8025") {
+    throw new Error("Synthetic cloud requires the private Mailpit service");
+  }
   const resendApiKey = env.RESEND_API_KEY ?? "";
   const emailFrom = env.EMAIL_FROM ?? "";
-  if (nodeEnv === "production" && (!resendApiKey || !emailFrom)) {
+  if (
+    nodeEnv === "production" &&
+    !syntheticCloud &&
+    (!resendApiKey || !emailFrom)
+  ) {
     throw new Error("Production requires a configured email delivery provider");
   }
   const googleClientId = env.GOOGLE_CLIENT_ID ?? "";
@@ -113,6 +124,7 @@ export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
     port,
     host: env.HOST ?? "0.0.0.0",
     nodeEnv,
+    syntheticCloud,
     swaggerEnabled: swagger === "true",
     databaseUrl,
     databasePoolMax: readPoolLimit(env.DATABASE_POOL_MAX),
