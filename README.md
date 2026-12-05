@@ -6,7 +6,7 @@ An independent, synthetic-data insurance eligibility verification SaaS demo for 
 
 > Synthetic data only. This is not a HIPAA-compliance claim or an implementation of Pocket's private code. A completed eligibility check does not guarantee reimbursement.
 
-[Quick start](#local-development) · [Demo walkthrough](docs/demo-walkthrough.md) · [Architecture](docs/architecture-guide.md) · [Testing](docs/testing-release.md) · [Operations](docs/deployment-operations.md)
+[Quick start](#local-development) · [Demo walkthrough](docs/demo-walkthrough.md) · [Architecture](docs/architecture-guide.md) · [Testing](docs/testing-release.md) · [Release evidence](docs/release-evidence-2026-12-05.md) · [Operations](docs/deployment-operations.md)
 
 ## The workflow
 
@@ -30,8 +30,8 @@ flowchart LR
 | Application | Next.js workspace, NestJS modular API, TypeScript npm workspaces |
 | Data and security | PostgreSQL 16, transaction-scoped tenant authorization, row-level security, distinct runtime roles |
 | Execution | Durable background processing, idempotent submission, immutable verification context, lease-guarded transitions |
-| Integrations | Synthetic mock coverage and benefits, gated Stedi coverage sandbox, synthetic FHIR ingestion and Healthie connectivity probe |
-| Quality | Unit tests, restricted-role PostgreSQL integration tests, browser harness and CI quality gates |
+| Integrations | Synthetic mock coverage and benefits, gated Stedi coverage sandbox, synthetic FHIR ingestion, bounded Healthie sandbox synchronization and source-conflict review |
+| Quality | Unit tests, restricted-role PostgreSQL integration, browser harness, real kind/KEDA autoscaling, dependency and release gates |
 
 The design keeps provider I/O off the HTTP request path and separates execution status from actual coverage. Uncertain evidence remains unknown or needs review rather than being reported as inactive. Read the [architecture and engineering guide](docs/architecture-guide.md) for system topology, request sequences, worker recovery, EHR boundaries and design trade-offs.
 
@@ -47,6 +47,7 @@ The design keeps provider I/O off the HTTP request path and separates execution 
 | [Security validation](docs/auth-security-validation.md) | Authentication, tenant isolation and release gates |
 | [Testing and release](docs/testing-release.md) | CI, browser harness, integration tests and screenshot evidence |
 | [Deployment and operations](docs/deployment-operations.md) | Kubernetes, AWS target, scaling and recovery runbooks |
+| [Release evidence](docs/release-evidence-2026-12-05.md) | Exact tested commit, CI runs, demonstrated guarantees and unresolved gates |
 
 ## Workspace
 
@@ -185,8 +186,8 @@ dated coverage remains unverified until the strict normalizer accepts it.
 Create a **coverage** check for the intended service date. All other
 non-mock identities are rejected without outbound traffic. Mock payer
 coverage and benefits still run locally; Stedi benefits and dependents
-are not implemented. If the payer does not echo the requested service date
-or returns ambiguous coverage, the check stays in Needs review.
+are not implemented. A date echo or explicitly bounded supporting coverage period is required;
+ambiguous coverage stays in Needs review.
 
 This is a sandbox-only integration: no live payer requests are authorized.
 Do not configure a production key. The environment flag is operator

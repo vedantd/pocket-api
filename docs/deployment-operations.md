@@ -9,7 +9,7 @@
 | Local npm + Compose | Persistent synthetic developer database; application processes managed by the local launcher |
 | Disposable CI | Independent test databases and browser contexts; mock provider by default |
 | Disposable kind cluster | Kubernetes base, local overlay, migration job, restricted queue exporter; smoke script deletes its own cluster |
-| AWS target | Proposed private synthetic-only deployment; provisioned resources, live rollout and load-test results are not established by this guide |
+| AWS target | Terraform and private deployment overlay implemented and statically validated; no provisioned resources or live rollout established |
 | Clinical production | Out of scope; no authorization for PHI or production provider traffic |
 
 ## Kubernetes: implemented local topology
@@ -47,7 +47,20 @@ On a Docker-capable machine with kind, kubectl, curl and openssl, stop any proce
 bash infra/kubernetes/local-smoke.sh
 ```
 
-The script builds images, creates a randomly named disposable cluster and private kubeconfig, waits for a migration job, provisions restricted API, worker and scaler logins, deploys workloads, checks the web-to-API route, replaces one API pod and scrapes the private exporter. It checks the empty-queue metrics and removes its own cluster on exit. It does not establish zero downtime under traffic, worker scale-out correctness, AWS availability or recovery from database loss.
+The script builds images, creates a randomly named disposable cluster and private kubeconfig, waits for a migration job, provisions restricted API, worker and scaler logins, deploys workloads, checks the web-to-API route, replaces one API pod and scrapes the private exporter. It checks the empty-queue metrics and removes its own cluster on exit. The base smoke does not establish zero downtime under traffic, worker scale-out correctness, AWS availability or recovery from database loss.
+
+For a separate real KEDA exercise in the owned disposable cluster, install
+Helm as well and run:
+
+```sh
+CLEARCHECK_TEST_KEDA=yes bash infra/kubernetes/local-smoke.sh
+```
+
+The [December 5 CI run](https://github.com/vedantd/pocket-api/actions/runs/47579441334)
+observed a desired worker count of three from a baseline of one, drained
+500 synthetic jobs with one claim each, and returned to one worker.
+The test uses synthetic delays and test-specific scale-down settings;
+this is not a production throughput benchmark or AWS scaling evidence.
 
 ## AWS target architecture — proposal, not deployment evidence
 
@@ -76,7 +89,8 @@ The proposal isolates ingress, database, migration and runtime access. No infras
 
 ## Scaling model
 
-Start with separate API and worker capacity decisions. API replicas respond to HTTP saturation; worker replicas respond to sustained ready-job age and throughput, not total historical check count. Delay/retry work and expired leases need separate interpretation. The exporter exposes aggregate queue metrics through a restricted role, not patient or tenant details. Autoscaling policy and production alert thresholds require measured baselines.
+Start with separate API and worker capacity decisions. API replicas respond to HTTP saturation; worker replicas respond to sustained ready-job age and throughput, not total historical check count. Delay/retry work and expired leases need separate interpretation. The exporter exposes aggregate queue metrics through a restricted role, not patient or tenant details. The opt-in KEDA policy is implemented and tested in kind. Production
+alert thresholds and capacity assumptions still require measured baselines.
 
 Illustrative connection budget, based on the base manifest settings (not measured usage):
 
