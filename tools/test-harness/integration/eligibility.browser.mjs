@@ -270,9 +270,32 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
           await invite
             .getByLabel("Email")
             .fill("staff-" + randomUUID() + "@example.invalid");
+          const inviteRole = invite.getByRole("combobox", {
+            name: "Role",
+            exact: true,
+          });
+          await inviteRole.click();
           await invite
-            .getByLabel("Role", { exact: true })
-            .selectOption("staff");
+            .getByRole("option", { name: "Staff", exact: true })
+            .waitFor();
+          await page.screenshot({
+            path: resolve(screenshotDir, "team-role-open.png"),
+          });
+          await page.keyboard.press("Escape");
+          await inviteRole.waitFor();
+          await page.waitForFunction(
+            () =>
+              document.activeElement?.getAttribute("aria-label") === "Role",
+          );
+          assert.equal(await invite.getByRole("listbox").count(), 0);
+          await inviteRole.click();
+          await invite
+            .getByRole("option", { name: "Staff", exact: true })
+            .click();
+          assert.equal(
+            await invite.locator('input[name="role"]').inputValue(),
+            "staff",
+          );
           await page.screenshot({
             path: resolve(screenshotDir, "team-invite.png"),
           });
