@@ -384,6 +384,43 @@ test("CC-HEALTHIE-STEDI-001: mapped clinical sync reaches real worker and tenant
         [clinic.id, appointmentId],
       );
       assert.equal(holds.rows[0].count, 1);
+      const retirePath = visitPath + "/retire-source-review";
+      await outsider.request(retirePath, {
+        method: "POST",
+        expected: 403,
+        body: { revision: held.revision },
+      });
+      await client.request(retirePath, {
+        method: "POST",
+        expected: 409,
+        body: { revision: held.revision - 1 },
+      });
+      const retired = await (
+        await client.request(retirePath, {
+          method: "POST",
+          body: { revision: held.revision },
+        })
+      ).json();
+      assert.deepEqual(retired, {
+        ...held,
+        status: "cancelled",
+        revision: held.revision + 1,
+      });
+      await client.request(retirePath, {
+        method: "POST",
+        expected: 409,
+        body: { revision: retired.revision },
+      });
+      assert.deepEqual(await sync(pending), review);
+      assert.deepEqual(await (await client.request(visitPath)).json(), retired);
+      assert.deepEqual(await (await client.request(checkPath)).json(), blocked);
+      const retiredAudit = await owner.query(
+        `SELECT id FROM app.audit_events
+         WHERE organization_id = $1 AND resource_id = $2
+           AND action = 'APPOINTMENT_CANCELLED'`,
+        [clinic.id, appointmentId],
+      );
+      assert.equal(retiredAudit.rowCount, 1);
       // A completed result must also become historical, without rewriting
       // its evidence or falsely labelling the source appointment cancelled.
       assert.deepEqual(
