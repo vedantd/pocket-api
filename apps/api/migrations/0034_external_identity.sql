@@ -37,8 +37,8 @@ ALTER TABLE app.auth_rate_limits ADD CONSTRAINT auth_rate_limits_scope_check
     'google_start_ip', 'google_callback_ip'
   ));
 
--- The maintenance role can remove expired authorization transactions
--- without reading any challenge or identity data.
+-- Both API opportunistic cleanup and maintenance can remove expired
+-- transactions through the same bounded command; no UPDATE grant needed.
 CREATE FUNCTION app.prune_oauth_transactions()
 RETURNS integer
 LANGUAGE plpgsql SECURITY DEFINER
@@ -55,4 +55,4 @@ BEGIN
   RETURN removed;
 END $$;
 REVOKE ALL ON FUNCTION app.prune_oauth_transactions() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION app.prune_oauth_transactions() TO clearcheck_maintenance;
+GRANT EXECUTE ON FUNCTION app.prune_oauth_transactions() TO clearcheck_api, clearcheck_maintenance;

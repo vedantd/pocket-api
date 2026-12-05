@@ -16,13 +16,7 @@ export class OAuthTransactionService {
     const nonce = randomToken();
     const verifier = randomToken();
     await this.db.transaction(async (client) => {
-      await client.query(
-        `DELETE FROM app.oauth_transactions WHERE state_hash IN (
-           SELECT state_hash FROM app.oauth_transactions
-           WHERE expires_at <= statement_timestamp()
-           ORDER BY expires_at LIMIT 100 FOR UPDATE SKIP LOCKED
-         )`,
-      );
+      await client.query("SELECT app.prune_oauth_transactions()");
       await client.query(
         `INSERT INTO app.oauth_transactions
          (state_hash, browser_hash, nonce, verifier, expires_at)
