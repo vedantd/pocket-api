@@ -148,26 +148,26 @@ export function AppointmentForm({
       ) : (
         <form className="stack" onSubmit={submit}>
           <fieldset disabled={busy || blocked}>
-          <label>
-            Appointment policy
-            <select name="policyId" required>
-              {enabled.map((policy) => (
-                <option key={policy.id} value={policy.id}>
-                  {policy.payerName} · {policy.maskedMemberId} ·{" "}
-                  {policy.priority}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Appointment service
-            <select name="serviceType">
-              <option value="PT">Physical therapy</option>
-              <option value="OT">Occupational therapy</option>
-              <option value="ST">Speech therapy</option>
-            </select>
-          </label>
-          <ScheduleFields />
+            <label>
+              Appointment policy
+              <select name="policyId" required>
+                {enabled.map((policy) => (
+                  <option key={policy.id} value={policy.id}>
+                    {policy.payerName} · {policy.maskedMemberId} ·{" "}
+                    {policy.priority}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Appointment service
+              <select name="serviceType">
+                <option value="PT">Physical therapy</option>
+                <option value="OT">Occupational therapy</option>
+                <option value="ST">Speech therapy</option>
+              </select>
+            </label>
+            <ScheduleFields />
           </fieldset>
           {error && <p role="alert">{error}</p>}
           <button type="submit" disabled={busy || blocked}>
