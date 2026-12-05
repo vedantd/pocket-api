@@ -1,5 +1,6 @@
 import { BadRequestException, Inject, Injectable } from "@nestjs/common";
 import { TenantDatabase } from "../database/tenant-database";
+import { VerificationsService } from "../verifications/verifications.service";
 import { demoMapping, demoVisit } from "./ehr-demo-fixture";
 import { importR4Visit } from "./import-r4-visit";
 
@@ -7,6 +8,8 @@ import { importR4Visit } from "./import-r4-visit";
 export class EhrDemoService {
   constructor(
     @Inject(TenantDatabase) private readonly tenant: TenantDatabase,
+    @Inject(VerificationsService)
+    private readonly verifications: VerificationsService,
   ) {}
 
   async sync(actorId: string, organizationId: string, serviceDate: string) {
@@ -35,7 +38,7 @@ export class EhrDemoService {
         return row.id;
       },
     );
-    return importR4Visit(
+    const imported = await importR4Visit(
       this.tenant,
       actorId,
       organizationId,
@@ -43,5 +46,15 @@ export class EhrDemoService {
       demoVisit(serviceDate),
       demoMapping,
     );
+    if (imported.kind !== "IMPORTED") return imported;
+
+    // Import is already committed. If queue submission fails, replaying the
+    // sync recovers it using the same durable, actor-independent key.
+    const verification = await this.verifications.submitEhrDemoCoverage(
+      actorId,
+      organizationId,
+      imported.appointmentId,
+    );
+    return { ...imported, verification };
   }
 }
