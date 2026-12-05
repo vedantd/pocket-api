@@ -1,0 +1,24 @@
+groups:
+  - name: clearcheck-queue
+    rules:
+      - alert: ClearCheckQueueExporterUnavailable
+        expr: (up{job="clearcheck-queue"} == 0) or absent(up{job="clearcheck-queue"})
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: Queue telemetry is unavailable
+      - alert: ClearCheckQueueAgeElevated
+        expr: clearcheck_queue_oldest_ready_seconds > 120
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Oldest runnable verification exceeds initial queue-age threshold
+      - alert: ClearCheckExpiredLeasesPersist
+        expr: clearcheck_queue_expired_leases > 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: Expired verification leases persist beyond recovery interval
