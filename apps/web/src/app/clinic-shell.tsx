@@ -34,9 +34,7 @@ export function ClinicShell({
   >("verifications");
   const canAudit = clinic.role === "owner" || clinic.role === "administrator";
   const activeView =
-    (view === "audit" || view === "team") && !canAudit
-      ? "verifications"
-      : view;
+    (view === "audit" || view === "team") && !canAudit ? "verifications" : view;
   return (
     <main className="clinic-shell">
       <aside className="clinic-sidebar" aria-label="Clinic navigation">
