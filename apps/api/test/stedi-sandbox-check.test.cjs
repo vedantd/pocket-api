@@ -144,10 +144,7 @@ test("provider issues map only to bounded diagnostic categories", async () => {
     [{ errors: [{ code: "41" }] }, "PROVIDER_ERROR_ACCESS"],
     [{ errors: [{ code: "42" }] }, "PROVIDER_ERROR_CONNECTIVITY"],
     [{ errors: [{ code: secret }] }, "PROVIDER_ERROR_OTHER"],
-    [
-      { errors: [{ code: "57" }, { code: "75" }] },
-      "PROVIDER_ERROR_MIXED",
-    ],
+    [{ errors: [{ code: "57" }, { code: "75" }] }, "PROVIDER_ERROR_MIXED"],
     [
       { warnings: [{ code: "request::270::member_id_required" }] },
       "PROVIDER_WARNING_MEMBER_ID",
