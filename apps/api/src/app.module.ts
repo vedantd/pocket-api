@@ -9,6 +9,7 @@ import { UsersModule } from "./users/users.module";
 import { OrganizationsModule } from "./organizations/organizations.module";
 import { InsuranceModule } from "./insurance/insurance.module";
 import { PatientsModule } from "./patients/patients.module";
+import { LocationsModule } from "./locations/locations.module";
 import { HealthModule } from "./health/health.module";
 import type { Environment } from "./config/environment";
 
@@ -28,6 +29,7 @@ export class AppModule {
         PatientsModule,
         InsuranceModule,
         AppointmentsModule,
+        LocationsModule,
       ],
     };
   }

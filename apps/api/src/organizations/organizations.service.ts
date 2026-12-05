@@ -82,6 +82,11 @@ export class OrganizationsService {
         action: "ORGANIZATION_CREATED",
         resourceId: organization.id,
       });
+      await client.query(
+        `INSERT INTO app.clinic_locations (organization_id,id,name,is_default)
+         VALUES ($1,$1,'Main location',true)`,
+        [organization.id],
+      );
       return summary({ ...organization, role: "owner" });
     });
   }

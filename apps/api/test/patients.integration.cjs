@@ -80,6 +80,16 @@ test("restricted HTTP patient endpoints enforce role, tenancy, dates and paginat
     "INSERT INTO app.organization_memberships (organization_id,user_id,role) VALUES ($1,$2,'viewer')",
     [a, viewer.id],
   );
+  const locationPath = (org) => "/organizations/" + org + "/locations";
+  const sites = await request("GET", locationPath(a), viewer.cookie);
+  assert.equal(sites.status, 200);
+  assert.deepEqual(await sites.json(), {
+    locations: [{ id: a, name: "Main location", isDefault: true }],
+  });
+  assert.equal(
+    (await request("GET", locationPath(b), viewer.cookie)).status,
+    403,
+  );
   const input = {
     firstName: " Synthetic ",
     lastName: "Patient",
