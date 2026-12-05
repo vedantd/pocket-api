@@ -6,6 +6,31 @@ const base = { DATABASE_URL: "postgresql://127.0.0.1:1/test" };
 
 test("configuration validates port, database URL and environment", () => {
   assert.equal(readEnvironment(base).port, 3001);
+  assert.equal(readEnvironment(base).healthieLocalHttpEnabled, false);
+  assert.equal(
+    readEnvironment({
+      ...base,
+      HOST: "127.0.0.1",
+      NODE_ENV: "development",
+      HEALTHIE_LOCAL_HTTP_ENABLED: "true",
+    }).healthieLocalHttpEnabled,
+    true,
+  );
+  for (const patch of [
+    { NODE_ENV: "test" },
+    { HOST: "0.0.0.0" },
+    { DATABASE_URL: "postgresql://remote.invalid/test" },
+  ]) {
+    assert.throws(() =>
+      readEnvironment({
+        ...base,
+        HOST: "127.0.0.1",
+        NODE_ENV: "development",
+        HEALTHIE_LOCAL_HTTP_ENABLED: "true",
+        ...patch,
+      }),
+    );
+  }
   assert.equal(
     readEnvironment({
       ...base,
@@ -48,4 +73,13 @@ test("liveness is independent of database readiness; errors are safe", async (t)
   });
   assert.equal((await fetch(origin + "/v1/health/ready")).status, 503);
   assert.equal((await fetch(origin + "/docs")).status, 404);
+  assert.equal(
+    (
+      await fetch(
+        origin +
+          "/v1/organizations/00000000-0000-4000-8000-000000000001/ehr/healthie",
+      )
+    ).status,
+    404,
+  );
 });
