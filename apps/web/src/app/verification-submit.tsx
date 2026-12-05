@@ -34,7 +34,23 @@ export function VerificationSubmit({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const pending = useRef(false);
-  const enabled = policies.filter((policy) => policy.enabled);
+  const enabled = policies.filter(
+    (policy) =>
+      policy.enabled &&
+      policy.relationship === "self" &&
+      (policy.payerId === "MOCK" ||
+        (policy.payerId === "87726" &&
+          clinic.npi === "1999999984" &&
+          patient.firstName === "John" &&
+          patient.lastName === "Doe" &&
+          patient.dateOfBirth === "1970-01-01" &&
+          policy.maskedMemberId.endsWith("2649") &&
+          policy.maskedGroupNumber === null)),
+  );
+  const [policyId, setPolicyId] = useState("");
+  const selected =
+    enabled.find((policy) => policy.id === policyId) ?? enabled[0];
+  const coverageOnly = selected?.payerId !== "MOCK";
 
   async function send(request: Attempt) {
     if (pending.current) return;
@@ -76,13 +92,15 @@ export function VerificationSubmit({
     event.preventDefault();
     if (attempt || pending.current || clinic.role === "viewer") return;
     const data = new FormData(event.currentTarget);
-    const policyId = String(data.get("policyId"));
+    const chosenPolicy = String(data.get("policyId"));
     const kind = String(data.get("kind"));
     const priority = String(data.get("priority"));
     const serviceType = String(data.get("serviceType"));
     const serviceDate = String(data.get("serviceDate"));
     if (
-      !enabled.some((policy) => policy.id === policyId) ||
+      !selected ||
+      selected.id !== chosenPolicy ||
+      (coverageOnly && kind !== "COVERAGE") ||
       !["COVERAGE", "BENEFITS"].includes(kind) ||
       !["NORMAL", "SAME_DAY"].includes(priority) ||
       !["PT", "OT", "ST"].includes(serviceType) ||
@@ -97,7 +115,7 @@ export function VerificationSubmit({
         kind: kind as VerificationKind,
         priority: priority as Priority,
         patientId: patient.id,
-        policyId,
+        policyId: chosenPolicy,
         serviceDate,
         serviceType: serviceType as ServiceType,
       },
@@ -106,7 +124,13 @@ export function VerificationSubmit({
 
   if (clinic.role === "viewer") return null;
   if (enabled.length === 0) {
-    return <p>Add an enabled synthetic policy to submit a check.</p>;
+    return (
+      <p>
+        No supported insurance for verification. Add a mock policy or the
+        published Stedi self-subscriber fixture. Other policies can be recorded
+        but cannot be verified yet.
+      </p>
+    );
   }
   return (
     <section className="stack" aria-label="Submit eligibility verification">
@@ -119,7 +143,12 @@ export function VerificationSubmit({
         <fieldset disabled={busy || attempt !== null}>
           <label>
             Insurance policy
-            <select name="policyId" required>
+            <select
+              name="policyId"
+              value={selected?.id ?? ""}
+              onChange={(event) => setPolicyId(event.target.value)}
+              required
+            >
               {enabled.map((policy) => (
                 <option key={policy.id} value={policy.id}>
                   {policy.payerName} · {policy.maskedMemberId} ·{" "}
@@ -130,11 +159,17 @@ export function VerificationSubmit({
           </label>
           <label>
             Check type
-            <select name="kind">
+            <select name="kind" key={selected?.id}>
               <option value="COVERAGE">Coverage</option>
-              <option value="BENEFITS">Benefits</option>
+              {!coverageOnly && <option value="BENEFITS">Benefits</option>}
             </select>
           </label>
+          {coverageOnly && (
+            <p className="small">
+              Stedi sandbox supports coverage only. The worker validates the
+              full fixture and requires explicit sandbox configuration.
+            </p>
+          )}
           <label>
             Service date
             <input
