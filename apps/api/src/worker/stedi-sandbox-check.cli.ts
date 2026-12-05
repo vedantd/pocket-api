@@ -1,0 +1,18 @@
+import { readSandboxKey } from "./stedi-sandbox-cli";
+import { checkStediSandboxCoverage } from "./stedi-sandbox-check";
+
+async function main() {
+  const key = readSandboxKey(process.env);
+  const serviceDate = new Date().toISOString().slice(0, 10);
+  const result = await checkStediSandboxCoverage(key, serviceDate);
+  // No member information, provider reference or raw response in CI.
+  console.log("Stedi synthetic UHC coverage: " + result);
+  if (result !== "ACTIVE") process.exitCode = 1;
+}
+
+if (require.main === module) {
+  void main().catch(() => {
+    console.error("Stedi sandbox check refused or failed.");
+    process.exitCode = 1;
+  });
+}
