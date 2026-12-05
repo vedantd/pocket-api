@@ -3,7 +3,9 @@ import { checkStediSandboxCoverage } from "./stedi-sandbox-check";
 
 async function main() {
   const key = readSandboxKey(process.env);
-  const serviceDate = new Date().toISOString().slice(0, 10);
+  const serviceDate =
+    process.env.STEDI_SANDBOX_SERVICE_DATE ??
+    new Date().toISOString().slice(0, 10);
   const result = await checkStediSandboxCoverage(
     key,
     serviceDate,
