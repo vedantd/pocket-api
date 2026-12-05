@@ -69,7 +69,10 @@ test("Google ID token verification rejects invalid claims and signatures", async
   assert.equal(
     (
       await verify(
-        await sign({ email: "synthetic@example.invalid", hd: "example.invalid" }),
+        await sign({
+          email: "synthetic@example.invalid",
+          hd: "example.invalid",
+        }),
       )
     ).authoritativeEmail,
     true,
@@ -88,6 +91,8 @@ test("Google ID token verification rejects invalid claims and signatures", async
   ]) {
     await assert.rejects(verify(await sign(overrides)), { status: 401 });
   }
-  await assert.rejects(verify(await sign({}, other.privateKey)), { status: 401 });
+  await assert.rejects(verify(await sign({}, other.privateKey)), {
+    status: 401,
+  });
   await assert.rejects(verify("invalid"), { status: 401 });
 });

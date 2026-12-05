@@ -93,7 +93,10 @@ test("CC-GOOGLE-001: HTTP callback establishes only an app session", async (t) =
         headers: { Cookie: cookie },
         redirect: "manual",
       });
-      assert.equal(replay.headers.get("location"), appOrigin + "/?auth=google-error");
+      assert.equal(
+        replay.headers.get("location"),
+        appOrigin + "/?auth=google-error",
+      );
       assert.equal(exchanges, 1);
       assert.equal(
         replay.headers
@@ -106,7 +109,10 @@ test("CC-GOOGLE-001: HTTP callback establishes only an app session", async (t) =
         headers: { ...headers, Origin: appOrigin },
       });
       assert.equal(logout.status, 204);
-      assert.equal((await fetch(origin + "/v1/auth/me", { headers })).status, 401);
+      assert.equal(
+        (await fetch(origin + "/v1/auth/me", { headers })).status,
+        401,
+      );
     } finally {
       await app.close();
     }

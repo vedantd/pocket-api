@@ -68,8 +68,7 @@ export async function verifyGoogleIdToken(
     // Third-party addresses need separate verification; do not provision them.
     const authoritativeEmail =
       domain === "gmail.com" ||
-      (typeof payload.hd === "string" &&
-        payload.hd.toLowerCase() === domain);
+      (typeof payload.hd === "string" && payload.hd.toLowerCase() === domain);
     if (!authoritativeEmail) throw new Error("Email not authoritative");
     return { subject: payload.sub, email, authoritativeEmail };
   } catch {
@@ -82,7 +81,11 @@ export async function verifyGoogleIdToken(
 export class GoogleOidcService {
   constructor(@Inject(AUTH_CONFIG) private readonly config: Environment) {}
 
-  authorizationUrl(transaction: { state: string; nonce: string; challenge: string }) {
+  authorizationUrl(transaction: {
+    state: string;
+    nonce: string;
+    challenge: string;
+  }) {
     if (!this.config.google) throw new UnauthorizedException();
     return googleAuthorizationUrl(this.config.google, transaction);
   }
