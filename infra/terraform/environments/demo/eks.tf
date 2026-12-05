@@ -128,3 +128,25 @@ resource "aws_eks_node_group" "demo" {
 
   depends_on = [aws_iam_role_policy_attachment.nodes, aws_route_table_association.nodes]
 }
+
+# Enable the actual AWS enforcement agent, not just NetworkPolicy objects.
+# The selected compatible add-on version is shown in the reviewed plan.
+data "aws_eks_addon_version" "vpc_cni" {
+  addon_name         = "vpc-cni"
+  kubernetes_version = aws_eks_cluster.demo.version
+  most_recent        = false
+}
+
+resource "aws_eks_addon" "vpc_cni" {
+  cluster_name                = aws_eks_cluster.demo.name
+  addon_name                  = "vpc-cni"
+  addon_version               = data.aws_eks_addon_version.vpc_cni.version
+  resolve_conflicts_on_create = "OVERWRITE"
+  resolve_conflicts_on_update = "PRESERVE"
+
+  configuration_values = jsonencode({
+    enableNetworkPolicy = "true"
+  })
+
+  depends_on = [aws_eks_node_group.demo]
+}
