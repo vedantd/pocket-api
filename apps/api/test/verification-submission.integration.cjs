@@ -369,6 +369,54 @@ test("restricted verification submissions are idempotent, isolated and atomic", 
     );
   }
 
+  const metrics = async (suffix = "", org = a) => {
+    const response = await request(
+      "GET",
+      endpoint(org) + "/metrics" + suffix,
+      owner.cookie,
+    );
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  const totals = await metrics();
+  assert.deepEqual(totals, {
+    total: 2,
+    primary: 2,
+    rechecks: 0,
+    primaryCompleted: 1,
+    rechecksCompleted: 0,
+    execution: {
+      queued: 1,
+      processing: 0,
+      completed: 1,
+      failed: 0,
+      needsReview: 0,
+    },
+    completedCoverage: { active: 1, inactive: 0, unknown: 0 },
+  });
+  assert.equal((await metrics("?kind=BENEFITS")).total, 1);
+  assert.equal((await metrics("?kind=BENEFITS")).completedCoverage.unknown, 0);
+  assert.equal((await metrics("?executionState=COMPLETED")).total, 1);
+  assert.equal((await metrics("", b)).total, 0);
+  const searchedMetrics = await request(
+    "POST",
+    endpoint(a) + "/search/metrics",
+    viewer.cookie,
+    { searchBy: "MEMBER_ID", query: "TEST-ACTIVE" },
+  );
+  assert.equal(searchedMetrics.status, 200);
+  assert.deepEqual(await searchedMetrics.json(), totals);
+  assert.equal(
+    (
+      await request(
+        "GET",
+        endpoint(a) + "/metrics?after=" + coverageCheck.id,
+        owner.cookie,
+      )
+    ).status,
+    400,
+  );
+
   const evidence = await admin.query(
     `SELECT provider,provider_reference FROM app.verification_coverage_evidence
      WHERE organization_id = $1 AND verification_id = $2`,
