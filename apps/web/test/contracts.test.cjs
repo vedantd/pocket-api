@@ -1,0 +1,98 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const {
+  benefitValue,
+  statusLabel,
+  worklistRequest,
+  submitVerification,
+} = require("../src/lib/verifications.ts");
+const { utcSchedule, appointmentLabel } = require("../src/lib/appointments.ts");
+
+const clinic = "11111111-1111-4111-8111-111111111111";
+
+test("sensitive search stays in POST body and metrics omit pagination", () => {
+  const search = { searchBy: "MEMBER_ID", query: " TEST-ACTIVE " };
+  const filters = { kind: "BENEFITS", executionState: "COMPLETED" };
+  const request = worklistRequest(clinic, filters, search, "cursor");
+  assert.equal(
+    request.path,
+    "/v1/organizations/" + clinic + "/verifications/search",
+  );
+  assert.equal(request.options.method, "POST");
+  assert.deepEqual(request.options.body, {
+    ...filters,
+    after: "cursor",
+    searchBy: "MEMBER_ID",
+    query: "TEST-ACTIVE",
+  });
+  const metrics = worklistRequest(clinic, filters, search, "cursor", true);
+  assert.equal(metrics.path.endsWith("/search/metrics"), true);
+  assert.equal(Object.hasOwn(metrics.options.body, "after"), false);
+});
+
+test("benefits preserve missing, zero, currency, basis points and visit counts", () => {
+  assert.equal(benefitValue("COPAY", null), "Unavailable");
+  assert.equal(benefitValue("COPAY", 0), "$0.00");
+  assert.equal(benefitValue("DEDUCTIBLE", 25000), "$250.00");
+  assert.equal(benefitValue("COINSURANCE", 2000), "20.00%");
+  assert.equal(benefitValue("VISIT_LIMIT", 12), "12");
+});
+
+test("coverage does not override unfinished or failed execution", () => {
+  for (const [executionState, expected] of [
+    ["QUEUED", "Queued"],
+    ["PROCESSING", "Processing"],
+    ["FAILED", "Failed"],
+    ["NEEDS_REVIEW", "Needs review"],
+  ]) {
+    assert.equal(
+      statusLabel({ executionState, coverageState: "ACTIVE" }),
+      expected,
+    );
+  }
+  assert.equal(
+    statusLabel({ executionState: "COMPLETED", coverageState: "UNKNOWN" }),
+    "Coverage unknown",
+  );
+});
+
+test("UTC scheduling rejects impossible dates and invalid time zones", () => {
+  assert.deepEqual(utcSchedule("2026-11-01T05:30", "America/New_York"), {
+    scheduledAt: "2026-11-01T05:30:00.000Z",
+    timeZone: "America/New_York",
+  });
+  assert.throws(() => utcSchedule("2026-02-30T05:30", "UTC"));
+  assert.throws(() => utcSchedule("2026-11-01T05:30", "Invalid/Zone"));
+  assert.equal(
+    appointmentLabel({
+      scheduledAt: "2026-12-05T02:00:00.000Z",
+      timeZone: "America/New_York",
+    }).includes("Dec 4, 2026"),
+    true,
+  );
+});
+
+test("verification retries preserve the exact key and request body", async (t) => {
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    requests.push({
+      url,
+      key: options.headers.get("Idempotency-Key"),
+      body: options.body,
+    });
+    if (requests.length === 1) throw new Error("Connection interrupted");
+    return Response.json({ id: "accepted", executionState: "QUEUED" });
+  });
+  const key = "22222222-2222-4222-8222-222222222222";
+  const input = {
+    appointmentId: "33333333-3333-4333-8333-333333333333",
+    kind: "BENEFITS",
+    priority: "NORMAL",
+  };
+  await assert.rejects(submitVerification(clinic, input, key));
+  const result = await submitVerification(clinic, input, key);
+  assert.equal(result.id, "accepted");
+  assert.equal(requests.length, 2);
+  assert.deepEqual(requests[0], requests[1]);
+  assert.equal(requests[0].key, key);
+});
