@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { EntryFrame } from "./entry-frame";
 import {
@@ -14,6 +14,7 @@ import {
   startRegistration,
 } from "../lib/api";
 import type { Actor, Clinic } from "../lib/api";
+import { acceptInvitation } from "../lib/team";
 import { ClinicShell } from "./clinic-shell";
 
 type Screen = "login" | "register" | "verify";
@@ -53,6 +54,7 @@ export function SessionWorkspace() {
   const [screen, setScreen] = useState<Screen>("login");
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
+  const pending = useRef(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [selected, setSelected] = useState("");
@@ -78,7 +80,8 @@ export function SessionWorkspace() {
   }
 
   async function run(operation: () => Promise<void>) {
-    if (busy) return;
+    if (pending.current) return;
+    pending.current = true;
     setBusy(true);
     setError("");
     setNotice("");
@@ -87,6 +90,7 @@ export function SessionWorkspace() {
     } catch (failure) {
       setError(message(failure));
     } finally {
+      pending.current = false;
       setBusy(false);
     }
   }
@@ -135,6 +139,27 @@ export function SessionWorkspace() {
       setSession(result);
       setSelected(clinic.id);
       setCreating(false);
+    });
+  }
+
+  async function joinClinic(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (session.state !== "authenticated" || pending.current) return;
+    const form = event.currentTarget;
+    const token = String(new FormData(form).get("invitation") ?? "").trim();
+    if (!/^[A-Za-z0-9_-]{43}$/.test(token)) {
+      setError("Enter a valid invitation code.");
+      return;
+    }
+    form.reset();
+    await run(async () => {
+      const result = await acceptInvitation(token);
+      const updated = await loadSession();
+      setSession(updated);
+      setSelected(result.organizationId);
+      setOpened(false);
+      setCreating(false);
+      setNotice("Invitation accepted. Select your clinic to continue.");
     });
   }
 
@@ -329,6 +354,20 @@ export function SessionWorkspace() {
             </button>
           </div>
         )}
+        <form className="stack" onSubmit={joinClinic}>
+          <label>
+            Invitation code
+            <input
+              name="invitation"
+              autoComplete="one-time-code"
+              pattern="[A-Za-z0-9_-]{43}"
+              required
+            />
+          </label>
+          <button className="secondary" type="submit" disabled={busy}>
+            Join invited clinic
+          </button>
+        </form>
         {creating || session.clinics.length === 0 ? (
           <form className="stack" onSubmit={addClinic}>
             <label>
