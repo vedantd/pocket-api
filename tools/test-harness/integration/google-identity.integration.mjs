@@ -7,7 +7,9 @@ import { createClient } from "../src/fixtures/client.mjs";
 
 const require = createRequire(import.meta.url);
 const { Database } = require("../../../apps/api/dist/database/database.js");
-const { SessionService } = require("../../../apps/api/dist/auth/session.service.js");
+const {
+  SessionService,
+} = require("../../../apps/api/dist/auth/session.service.js");
 const {
   ExternalIdentityService,
 } = require("../../../apps/api/dist/auth/external-identity.service.js");
@@ -70,9 +72,12 @@ test("CC-IDENTITY-001: Google subjects cannot take over existing accounts", asyn
       assert.equal(actor.userId, ids[0]);
       await sessions.revoke(token);
       await assert.rejects(sessions.authenticate(token), { status: 401 });
-      await assert.rejects(worker.query("SELECT * FROM app.external_identities"), {
-        code: "42501",
-      });
+      await assert.rejects(
+        worker.query("SELECT * FROM app.external_identities"),
+        {
+          code: "42501",
+        },
+      );
     } finally {
       await db.onApplicationShutdown();
       await worker.onApplicationShutdown();
@@ -89,16 +94,17 @@ test("CC-IDENTITY-002: OAuth state is browser-bound and redeemed once", async ()
       const transactions = new OAuthTransactionService(db);
       const first = await transactions.start();
       const other = await transactions.start();
-      await assert.rejects(
-        transactions.consume(first.state, other.browser),
-        { status: 401 },
-      );
+      await assert.rejects(transactions.consume(first.state, other.browser), {
+        status: 401,
+      });
       const results = await Promise.allSettled(
         Array.from({ length: 4 }, () =>
           transactions.consume(first.state, first.browser),
         ),
       );
-      const accepted = results.filter((result) => result.status === "fulfilled");
+      const accepted = results.filter(
+        (result) => result.status === "fulfilled",
+      );
       assert.equal(accepted.length, 1);
       assert.ok(
         results.every(
@@ -108,19 +114,23 @@ test("CC-IDENTITY-002: OAuth state is browser-bound and redeemed once", async ()
       );
       assert.equal(accepted[0].value.nonce, first.nonce);
       assert.equal(
-        createHash("sha256").update(accepted[0].value.verifier).digest("base64url"),
+        createHash("sha256")
+          .update(accepted[0].value.verifier)
+          .digest("base64url"),
         first.challenge,
       );
       await owner.query(
         "UPDATE app.oauth_transactions SET created_at = now() - interval '20 minutes', expires_at = now() - interval '10 minutes'",
       );
-      await assert.rejects(
-        transactions.consume(other.state, other.browser),
-        { status: 401 },
-      );
-      await assert.rejects(worker.query("SELECT * FROM app.oauth_transactions"), {
-        code: "42501",
+      await assert.rejects(transactions.consume(other.state, other.browser), {
+        status: 401,
       });
+      await assert.rejects(
+        worker.query("SELECT * FROM app.oauth_transactions"),
+        {
+          code: "42501",
+        },
+      );
       await assert.rejects(db.query("SELECT app.prune_oauth_transactions()"), {
         code: "42501",
       });
