@@ -8,21 +8,21 @@ const appOrigin = "http://localhost:3000";
 // browser origin used for CSRF assertions, not a running frontend.
 export async function withApi(operation) {
   return withPostgres(async (database) => {
-    const { createApplication } = require(
-      "../../../../apps/api/dist/application.js"
-    );
-    const { readEnvironment } = require(
-      "../../../../apps/api/dist/config/environment.js"
-    );
-    const { EmailDelivery } = require(
-      "../../../../apps/api/dist/users/email-delivery.js"
-    );
-    const { Database } = require(
-      "../../../../apps/api/dist/database/database.js"
-    );
-    const { assertRestrictedApiRole } = require(
-      "../../../../apps/api/dist/database/runtime-role.js"
-    );
+    const {
+      createApplication,
+    } = require("../../../../apps/api/dist/application.js");
+    const {
+      readEnvironment,
+    } = require("../../../../apps/api/dist/config/environment.js");
+    const {
+      EmailDelivery,
+    } = require("../../../../apps/api/dist/users/email-delivery.js");
+    const {
+      Database,
+    } = require("../../../../apps/api/dist/database/database.js");
+    const {
+      assertRestrictedApiRole,
+    } = require("../../../../apps/api/dist/database/runtime-role.js");
     const app = await createApplication(
       readEnvironment({
         NODE_ENV: "test",
