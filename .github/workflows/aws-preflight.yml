@@ -1,0 +1,19 @@
+name: AWS target preflight tests
+on:
+  pull_request:
+    paths:
+      - 'infra/terraform/verify-aws-target.sh'
+      - 'infra/terraform/tests/verify-aws-target.sh'
+      - '.github/workflows/aws-preflight.yml'
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: bash -n infra/terraform/verify-aws-target.sh infra/terraform/tests/verify-aws-target.sh
+      - run: bash infra/terraform/tests/verify-aws-target.sh
