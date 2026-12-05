@@ -136,3 +136,26 @@ test("internal batch rejects mismatched patient or policy scope before paging", 
     assert.deepEqual(result, { kind: "REVIEW", reason: "SCOPE_MISMATCH" });
   }
 });
+
+test("completed reads without an active patient, policy or appointment fail acceptance", async () => {
+  for (const [record, nodes] of [
+    [{ ...context, patient: { ...context.patient, active: false } }, ["500"]],
+    [{ ...context, policies: [] }, ["500"]],
+    [context, []],
+  ]) {
+    assert.deepEqual(
+      await checkHealthieSandboxReads(config, input, {
+        patient: async () => record,
+        appointments: async () => ({
+          kind: "PAGE",
+          appointments: nodes.map((id) => ({
+            externalId: id,
+            externalPatientId: "200",
+          })),
+          nextCursor: null,
+        }),
+      }),
+      { kind: "REVIEW", reason: "FIXTURE_INCOMPLETE" },
+    );
+  }
+});
