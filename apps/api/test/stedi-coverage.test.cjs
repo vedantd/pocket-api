@@ -1,0 +1,159 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const {
+  buildStediCoverageRequest,
+  normalizeStediCoverage,
+  STEDI_ELIGIBILITY_URL,
+} = require("../dist/worker/stedi-coverage");
+
+const patient = {
+  firstName: "Synthetic",
+  lastName: "Example",
+  dateOfBirth: "1990-01-01",
+};
+const snapshot = {
+  kind: "COVERAGE",
+  clinic: { npi: "1234567893" },
+  patient,
+  policy: {
+    payerId: "00123",
+    memberId: "SYNTHETIC-MEMBER",
+    relationship: "self",
+    subscriber: patient,
+  },
+  serviceDate: "2026-12-04",
+};
+
+function fixture(status = "ACTIVE_COVERAGE") {
+  return {
+    id: "ec_12345678-1234-1234-1234-123456789abc",
+    payerId: "00123",
+    subscriber: {
+      memberId: "SYNTHETIC-MEMBER",
+      dateOfBirth: "1990-01-01",
+      name: { person: { firstName: "SYNTHETIC", lastName: "EXAMPLE" } },
+      dates: {
+        service: { start: "2026-12-04" },
+        plan: { start: "2026-01-01", end: "2026-12-31" },
+      },
+    },
+    plans: [
+      {
+        benefits: {
+          statuses: [{ status, service: { system: "STC", value: "30" } }],
+        },
+      },
+    ],
+    x12: "synthetic raw response, never persisted",
+  };
+}
+
+test("maps minimum subscriber-only coverage request with explicit service date", () => {
+  assert.equal(
+    STEDI_ELIGIBILITY_URL,
+    "https://healthcare.us.stedi.com/2026-06-01/eligibility-check",
+  );
+  assert.deepEqual(buildStediCoverageRequest(snapshot), {
+    payerId: "00123",
+    provider: { npi: "1234567893" },
+    subscriber: {
+      memberId: "SYNTHETIC-MEMBER",
+      dateOfBirth: "1990-01-01",
+      name: { person: { firstName: "Synthetic", lastName: "Example" } },
+    },
+    encounter: {
+      services: [{ system: "STC", value: "30" }],
+      dates: { service: { start: "2026-12-04" } },
+    },
+  });
+  assert.equal(
+    buildStediCoverageRequest({ ...snapshot, kind: "BENEFITS" }),
+    null,
+  );
+  assert.equal(
+    buildStediCoverageRequest({
+      ...snapshot,
+      policy: { ...snapshot.policy, relationship: "child" },
+    }),
+    null,
+  );
+});
+
+test("normalizes explicit status with matching identity and date only", () => {
+  for (const [status, coverage] of [
+    ["ACTIVE_COVERAGE", "ACTIVE"],
+    ["INACTIVE", "INACTIVE"],
+  ]) {
+    const raw = fixture(status);
+    assert.deepEqual(normalizeStediCoverage(raw, snapshot), {
+      kind: "EVIDENCE",
+      evidence: {
+        coverage,
+        provider: "STEDI",
+        providerReference: raw.id,
+        effectiveDate: "2026-01-01",
+        terminationDate: "2026-12-31",
+      },
+    });
+  }
+});
+
+test("does not infer coverage when payer, identity, dates or status are uncertain", () => {
+  const changes = [
+    (r) => {
+      r.errors = [{ code: "42" }];
+    },
+    (r) => {
+      r.warnings = [{}];
+    },
+    (r) => {
+      r.payerId = "123";
+    },
+    (r) => {
+      r.subscriber.memberId = "DIFFERENT";
+    },
+    (r) => {
+      r.subscriber.dateOfBirth = "1990-01-02";
+    },
+    (r) => {
+      r.subscriber.dates.service.start = "2026-12-03";
+    },
+    (r) => {
+      r.subscriber.dates.plan.end = "2026-11-30";
+    },
+    (r) => {
+      r.subscriber.dates.plan.start = "2026-02-30";
+    },
+    (r) => {
+      r.plans.push(r.plans[0]);
+    },
+    (r) => {
+      r.plans[0].benefits.statuses[0].service.value = "35";
+    },
+    (r) => {
+      r.plans[0].benefits.statuses[0].status = "CANNOT_PROCESS";
+    },
+    (r) => {
+      r.plans[0].benefits.statuses.push({
+        status: "INACTIVE",
+        service: { system: "STC", value: "30" },
+      });
+    },
+    (r) => {
+      r.dependent = {};
+    },
+    (r) => {
+      r.id = "invalid";
+    },
+  ];
+  for (const change of changes) {
+    const raw = fixture();
+    change(raw);
+    assert.deepEqual(normalizeStediCoverage(raw, snapshot), {
+      kind: "UNCERTAIN",
+    });
+  }
+  assert.deepEqual(normalizeStediCoverage(null, snapshot), {
+    kind: "UNCERTAIN",
+  });
+});
