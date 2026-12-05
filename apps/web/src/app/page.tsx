@@ -1,3 +1,5 @@
+import { SessionWorkspace } from "./session-workspace";
+
 export default function Home() {
   return (
     <main className="entry">
@@ -17,26 +19,7 @@ export default function Home() {
         <p className="environment">Synthetic demo · No real patient data</p>
       </section>
       <section className="entry-panel" aria-label="Workspace">
-        <p className="eyebrow">WORKSPACE</p>
-        <h2>Welcome to ClearCheck</h2>
-        <p>
-          The clinic dashboard is being connected to the existing verification
-          API. Account access and clinic selection are the next integration.
-        </p>
-        <div className="feature-list">
-          <div>
-            <strong>Eligibility</strong>
-            <span>Coverage and benefits verification</span>
-          </div>
-          <div>
-            <strong>Worklist</strong>
-            <span>Track requests and exceptions</span>
-          </div>
-          <div>
-            <strong>Audit history</strong>
-            <span>Trace actions and exports</span>
-          </div>
-        </div>
+        <SessionWorkspace />
       </section>
     </main>
   );

@@ -115,3 +115,80 @@ h2 {
     margin-bottom: 28px;
   }
 }
+
+.stack {
+  display: grid;
+  gap: 16px;
+}
+
+.stack > h2,
+.stack > p {
+  margin: 0;
+}
+
+.stack label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.stack input,
+.stack select {
+  width: 100%;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+}
+
+.stack button {
+  padding: 11px 16px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--accent);
+  color: white;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.stack button.secondary {
+  background: white;
+  color: var(--accent);
+  border-color: var(--line);
+}
+
+.stack button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.stack :is(button, input, select):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.stack .form-error {
+  color: #a02832;
+  border-left: 3px solid currentColor;
+  padding-left: 10px;
+}
+
+.small {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.selection {
+  display: grid;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 14px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}

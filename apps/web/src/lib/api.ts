@@ -106,3 +106,17 @@ export function clinicPath(clinicId: string, suffix: string): string {
   }
   return "/v1/organizations/" + clinicId + suffix;
 }
+
+export function startRegistration(email: string) {
+  return apiRequest<{ accepted: true }>("/v1/auth/register", {
+    method: "POST",
+    body: { email },
+  });
+}
+
+export function completeRegistration(token: string, password: string) {
+  return apiRequest<void>("/v1/auth/register/complete", {
+    method: "POST",
+    body: { token, password },
+  });
+}

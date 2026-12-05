@@ -1,0 +1,329 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
+import {
+  ApiError,
+  completeRegistration,
+  createClinic,
+  getActor,
+  listClinics,
+  login,
+  logout,
+  startRegistration,
+} from "../lib/api";
+import type { Actor, Clinic } from "../lib/api";
+
+type Screen = "login" | "register" | "verify";
+type Session =
+  | { state: "loading" }
+  | { state: "anonymous" }
+  | { state: "unavailable" }
+  | { state: "authenticated"; actor: Actor; clinics: Clinic[] };
+
+function message(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.status === 401) return "Sign in with a verified account.";
+    if (error.status === 403) return "This action is not permitted.";
+    if (error.status === 429) return "Too many attempts. Try again later.";
+    if (error.status === 409)
+      return "The request conflicts with existing data.";
+    if (error.status === 400) return "Check the information and try again.";
+  }
+  return "Unable to complete the request. Please try again.";
+}
+
+async function loadSession(signal?: AbortSignal): Promise<Session> {
+  try {
+    const actor = await getActor(signal);
+    const clinics = await listClinics(signal);
+    return { state: "authenticated", actor, clinics };
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      return { state: "anonymous" };
+    }
+    return { state: "unavailable" };
+  }
+}
+
+export function SessionWorkspace() {
+  const [session, setSession] = useState<Session>({ state: "loading" });
+  const [screen, setScreen] = useState<Screen>("login");
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [selected, setSelected] = useState("");
+  const [creating, setCreating] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadSession(controller.signal).then((result) => {
+      if (!controller.signal.aborted) setSession(result);
+    });
+    return () => controller.abort();
+  }, []);
+
+  async function refresh() {
+    setSession({ state: "loading" });
+    setSession(await loadSession());
+  }
+
+  async function run(operation: () => Promise<void>) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await operation();
+    } catch (failure) {
+      setError(message(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function changeScreen(next: Screen) {
+    setScreen(next);
+    setError("");
+    setNotice("");
+  }
+
+  async function authenticate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const address = String(data.get("email") ?? email).trim();
+    const password = String(data.get("password") ?? "");
+    const token = String(data.get("token") ?? "").trim();
+    form.reset();
+    await run(async () => {
+      setEmail(address);
+      if (screen === "register") {
+        await startRegistration(address);
+        changeScreen("verify");
+        setNotice("Check your mailbox for the registration code.");
+      } else if (screen === "verify") {
+        await completeRegistration(token, password);
+        changeScreen("login");
+        setNotice("Registration complete. Sign in to continue.");
+      } else {
+        await login(address, password);
+        await refresh();
+      }
+    });
+  }
+
+  async function addClinic(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (session.state !== "authenticated") return;
+    const data = new FormData(event.currentTarget);
+    await run(async () => {
+      const clinic = await createClinic(
+        String(data.get("name") ?? "").trim(),
+        String(data.get("npi") ?? "").trim(),
+      );
+      const result = await loadSession();
+      setSession(result);
+      setSelected(clinic.id);
+      setCreating(false);
+    });
+  }
+
+  if (session.state === "loading") {
+    return <output>Checking your session…</output>;
+  }
+  if (session.state === "unavailable") {
+    return (
+      <div className="stack">
+        <h2>Service unavailable</h2>
+        <p>The API could not be reached. Check your local setup.</p>
+        <button type="button" onClick={() => void refresh()}>
+          Retry
+        </button>
+      </div>
+    );
+  }
+  const feedback = (
+    <>
+      {error && (
+        <p role="alert" className="form-error">
+          {error}
+        </p>
+      )}
+      {notice && <output>{notice}</output>}
+    </>
+  );
+  if (session.state === "anonymous") {
+    return (
+      <div className="stack">
+        <p className="eyebrow">ACCOUNT ACCESS</p>
+        <h2>
+          {screen === "login"
+            ? "Sign in"
+            : screen === "register"
+              ? "Create your account"
+              : "Verify your email"}
+        </h2>
+        {feedback}
+        <form key={screen} className="stack" onSubmit={authenticate}>
+          {screen !== "verify" && (
+            <label>
+              Email
+              <input
+                name="email"
+                type="email"
+                autoComplete="email"
+                defaultValue={email}
+                maxLength={254}
+                required
+              />
+            </label>
+          )}
+          {screen === "verify" && (
+            <label>
+              Registration code
+              <input
+                name="token"
+                autoComplete="one-time-code"
+                pattern="[A-Za-z0-9_-]{43}"
+                required
+              />
+            </label>
+          )}
+          {screen !== "register" && (
+            <label>
+              Password
+              <input
+                name="password"
+                type="password"
+                autoComplete={
+                  screen === "login" ? "current-password" : "new-password"
+                }
+                minLength={12}
+                maxLength={128}
+                required
+              />
+            </label>
+          )}
+          <button type="submit" disabled={busy}>
+            {busy
+              ? "Working…"
+              : screen === "login"
+                ? "Sign in"
+                : screen === "register"
+                  ? "Send verification code"
+                  : "Complete registration"}
+          </button>
+        </form>
+        <button
+          className="secondary"
+          type="button"
+          disabled={busy}
+          onClick={() =>
+            changeScreen(screen === "login" ? "register" : "login")
+          }
+        >
+          {screen === "login" ? "Create an account" : "Back to sign in"}
+        </button>
+        {screen === "login" && (
+          <button
+            className="secondary"
+            type="button"
+            disabled={busy}
+            onClick={() => changeScreen("verify")}
+          >
+            I have a registration code
+          </button>
+        )}
+        <p className="small">
+          Local demo: use a synthetic email ending in .invalid and retrieve the
+          code from Mailpit at localhost:8025.
+        </p>
+      </div>
+    );
+  }
+
+  const clinic = session.clinics.find((item) => item.id === selected);
+  return (
+    <div className="stack">
+      <p className="eyebrow">CLINIC ACCESS</p>
+      <h2>{clinic ? clinic.name : "Choose a clinic"}</h2>
+      <p className="small">Signed in as {session.actor.email}</p>
+      {feedback}
+      {session.clinics.length > 0 && (
+        <label>
+          Clinic
+          <select
+            value={selected}
+            disabled={busy}
+            onChange={(event) => setSelected(event.target.value)}
+          >
+            <option value="">Select a clinic</option>
+            {session.clinics.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name} ({item.role})
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {clinic && (
+        <div className="selection">
+          <strong>{clinic.name}</strong>
+          <span>
+            NPI {clinic.npi} · {clinic.role}
+          </span>
+          <span>The verification dashboard is the next release.</span>
+        </div>
+      )}
+      {creating || session.clinics.length === 0 ? (
+        <form className="stack" onSubmit={addClinic}>
+          <label>
+            Clinic name
+            <input name="name" maxLength={120} required />
+          </label>
+          <label>
+            Synthetic NPI
+            <input
+              name="npi"
+              inputMode="numeric"
+              pattern="[0-9]{10}"
+              placeholder="1234567893"
+              required
+            />
+          </label>
+          <button type="submit" disabled={busy}>
+            {busy ? "Creating…" : "Create clinic"}
+          </button>
+        </form>
+      ) : (
+        <button
+          className="secondary"
+          type="button"
+          disabled={busy}
+          onClick={() => setCreating(true)}
+        >
+          Create another clinic
+        </button>
+      )}
+      <button
+        className="secondary"
+        type="button"
+        disabled={busy}
+        onClick={() =>
+          void run(async () => {
+            await logout();
+            setSelected("");
+            setCreating(false);
+            setEmail("");
+            changeScreen("login");
+            setSession({ state: "anonymous" });
+          })
+        }
+      >
+        Sign out
+      </button>
+    </div>
+  );
+}
