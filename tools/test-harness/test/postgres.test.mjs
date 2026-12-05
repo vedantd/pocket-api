@@ -93,3 +93,16 @@ test("refuses remote Docker and refuses deletion on ownership mismatch", async (
   );
   assert.equal(foreign.calls.some((call) => call.args[0] === "rm"), false);
 });
+
+test("preserves scenario failure when cleanup also fails", async () => {
+  const fake = fakeDocker({ wrongLabel: true });
+  await assert.rejects(
+    withPostgres(async () => {
+      throw new Error("scenario failed");
+    }, fake),
+    (error) =>
+      error instanceof AggregateError &&
+      error.errors.length === 2 &&
+      error.errors[0].message === "scenario failed",
+  );
+});
