@@ -117,3 +117,14 @@ export async function completeBenefitsVerification(
   );
   return result.rows[0]?.accepted === true;
 }
+
+export async function beginBenefitsDispatch(
+  db: Database,
+  lease: Lease,
+): Promise<boolean> {
+  const result = await db.query<{ accepted: boolean }>(
+    "SELECT app.begin_benefits_dispatch($1,$2,$3) AS accepted",
+    [lease.organizationId, lease.verificationId, lease.leaseToken],
+  );
+  return result.rows[0]?.accepted === true;
+}
