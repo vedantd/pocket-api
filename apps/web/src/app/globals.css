@@ -168,6 +168,52 @@ input::placeholder {
   line-height: 1.7;
 }
 
+.entry-workflow {
+  display: grid;
+  gap: 0;
+  max-width: 460px;
+  padding: 4px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.entry-workflow > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+}
+
+.entry-workflow > div + div {
+  border-top: 1px solid var(--line);
+}
+
+.entry-workflow strong {
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.entry-workflow p {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.workflow-index {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 9px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
 .environment {
   margin-top: 20px;
   font-size: 12px;
@@ -363,6 +409,10 @@ input::placeholder {
 
   .intro .brand {
     margin-bottom: 0;
+  }
+
+  .entry-workflow {
+    display: none;
   }
 
   .clinic-shell {
