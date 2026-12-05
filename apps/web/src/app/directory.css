@@ -235,3 +235,24 @@
   border-radius: 8px;
   padding: 10px 14px;
 }
+
+.onboarding-panel {
+  border-color: var(--line);
+  max-width: 720px;
+}
+.policy-saved {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.patient-profile {
+  max-width: 1200px;
+  width: 100%;
+  margin-inline: auto;
+}
+.profile-tabs button:not(:disabled):hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}

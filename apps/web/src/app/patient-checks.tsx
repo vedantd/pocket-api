@@ -81,9 +81,14 @@ export function PatientChecks({
         <section className="worklist-card patient-panel">
           <h3>Insurance required</h3>
           <p className="small">
-            Add an enabled insurance policy before scheduling a visit or checking coverage.
+            Add an enabled insurance policy before scheduling a visit or
+            checking coverage.
           </p>
-          <button type="button" className="directory-primary" onClick={onInsurance}>
+          <button
+            type="button"
+            className="directory-primary"
+            onClick={onInsurance}
+          >
             Manage insurance
           </button>
         </section>
@@ -105,7 +110,8 @@ export function PatientChecks({
           <section className="clinical-action-card">
             <h3>Schedule a visit</h3>
             <p className="small">
-              Choose an insurance policy, service and clinic-local appointment time.
+              Choose an insurance policy, service and clinic-local appointment
+              time.
             </p>
             <button type="button" onClick={() => setScheduling(true)}>
               Schedule appointment

@@ -10,8 +10,8 @@ export function EntryFrame({ children }: { children: ReactNode }) {
           <p className="eyebrow">ELIGIBILITY WORKSPACE</p>
           <h1>Know coverage before the visit.</h1>
           <p className="intro-copy">
-            Verify insurance, understand benefits and resolve coverage exceptions
-            in one workspace for rehabilitation teams.
+            Verify insurance, understand benefits and resolve coverage
+            exceptions in one workspace for rehabilitation teams.
           </p>
         </div>
         <section className="entry-workflow" aria-label="Verification workflow">

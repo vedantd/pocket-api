@@ -81,7 +81,11 @@ function PatientForm({
   return (
     <FocusedDialog
       title={patient ? "Edit patient" : "Add patient"}
-      description="Use synthetic patient information only."
+      description={
+        patient
+          ? "Update the patient’s synthetic demographic information."
+          : "Step 1 of 2 · Patient details. Use synthetic information only."
+      }
       busy={busy}
       onClose={onCancel}
     >
@@ -128,7 +132,11 @@ function PatientForm({
             </button>
           ) : (
             <button type="submit" disabled={busy || blocked}>
-              {busy ? "Saving…" : "Save patient"}
+              {busy
+                ? "Saving…"
+                : patient
+                  ? "Save changes"
+                  : "Save and continue"}
             </button>
           )}
         </footer>
@@ -158,6 +166,7 @@ function PatientDetails({
     initialTab,
   );
   const [notice, setNotice] = useState("");
+  const [onboarding, setOnboarding] = useState(initialTab === "insurance");
   const [reload, setReload] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
 
@@ -188,7 +197,7 @@ function PatientDetails({
         </button>
       </div>
       <h2 tabIndex={-1} ref={heading}>
-        Patient record
+        {patient ? `${patient.firstName} ${patient.lastName}` : "Patient record"}
       </h2>
       {failed ? (
         <div role="alert" className="stack">
@@ -205,9 +214,7 @@ function PatientDetails({
               {patient.lastName.slice(0, 1)}
             </span>
             <div className="profile-name">
-              <h3>
-                {patient.firstName} {patient.lastName}
-              </h3>
+              <h3>Patient details</h3>
               <p className="small">
                 Date of birth: {formatDob(patient.dateOfBirth)}
               </p>
@@ -258,7 +265,10 @@ function PatientDetails({
                 key={value}
                 type="button"
                 aria-current={tab === value ? "page" : undefined}
-                onClick={() => setTab(value)}
+                onClick={() => {
+                  if (value !== "insurance") setOnboarding(false);
+                  setTab(value);
+                }}
               >
                 {label}
               </button>
@@ -301,11 +311,16 @@ function PatientDetails({
             <PolicyWorkspace
               clinic={clinic}
               patientId={patient.id}
+              onboarding={onboarding}
+              onFinishOnboarding={() => setOnboarding(false)}
               onChanged={() => {
                 setPolicyRevision((value) => value + 1);
                 onSaved();
               }}
-              onVerify={() => setTab("actions")}
+              onVerify={() => {
+                setOnboarding(false);
+                setTab("actions");
+              }}
             />
           )}
           {tab === "actions" && (

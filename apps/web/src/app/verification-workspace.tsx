@@ -91,7 +91,11 @@ function WorklistResults({
 
   if (result.state === "loading") {
     return (
-      <output className="workspace-message">Loading verifications…</output>
+      <div className="worklist-card workspace-loading" aria-busy="true">
+        <output>Loading verifications…</output>
+        <div className="loading-placeholder" aria-hidden="true" />
+        <div className="loading-placeholder" aria-hidden="true" />
+      </div>
     );
   }
   if (result.state === "error") {
@@ -253,6 +257,7 @@ export function VerificationWorkspace({
       return { ...current, filters };
     });
     setCursors([null]);
+    setRevision((value) => value + 1);
     onSelect(null);
   }
 

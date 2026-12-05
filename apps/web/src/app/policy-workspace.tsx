@@ -318,7 +318,10 @@ function PolicyPage({
     <>
       {error && <p role="alert">{error}</p>}
       {page.policies.length === 0 ? (
-        <p>No insurance policies recorded.</p>
+        <div className="verification-empty">
+          <h3>No insurance policies yet</h3>
+          <p>Insurance added to this patient will appear here.</p>
+        </div>
       ) : (
         <div className="table-scroll">
           <table>
@@ -411,15 +414,19 @@ export function PolicyWorkspace({
   patientId,
   onChanged,
   onVerify,
+  onboarding,
+  onFinishOnboarding,
 }: {
   clinic: Clinic;
   patientId: string;
   onChanged: () => void;
   onVerify: () => void;
+  onboarding: boolean;
+  onFinishOnboarding: () => void;
 }) {
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [revision, setRevision] = useState(0);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(onboarding && clinic.role !== "viewer");
   const [saved, setSaved] = useState(false);
   const cursor = cursors.at(-1) ?? null;
 
@@ -431,6 +438,28 @@ export function PolicyWorkspace({
 
   return (
     <section className="stack record-section" aria-label="Insurance policies">
+      {onboarding && clinic.role !== "viewer" && (
+        <div className="worklist-card patient-panel onboarding-panel">
+          <p className="eyebrow">STEP 2 OF 2</p>
+          <h3>Add insurance coverage</h3>
+          <p className="small">
+            The patient record is saved. Add a policy now to prepare a coverage
+            check, or return to insurance later.
+          </p>
+          <div className="directory-actions">
+            <button
+              type="button"
+              className="directory-primary"
+              onClick={() => setAdding(true)}
+            >
+              Add insurance
+            </button>
+            <button type="button" onClick={onFinishOnboarding}>
+              Skip for now
+            </button>
+          </div>
+        </div>
+      )}
       <div className="directory-heading">
         <div>
           <h3>Insurance policies</h3>
@@ -440,7 +469,7 @@ export function PolicyWorkspace({
           <button className="secondary" type="button" onClick={refresh}>
             Refresh policies
           </button>
-          {clinic.role !== "viewer" && (
+          {clinic.role !== "viewer" && !onboarding && (
             <button
               className="directory-primary"
               type="button"
@@ -452,9 +481,13 @@ export function PolicyWorkspace({
         </div>
       </div>
       {saved && (
-        <div className="profile-notice">
+        <div className="profile-notice policy-saved">
           <output>Insurance saved.</output>
-          <button type="button" onClick={onVerify}>
+          <button
+            type="button"
+            className="directory-primary"
+            onClick={onVerify}
+          >
             Continue to verification
           </button>
         </div>
@@ -470,6 +503,7 @@ export function PolicyWorkspace({
           onSaved={() => {
             setAdding(false);
             setSaved(true);
+            onFinishOnboarding();
             refresh();
           }}
         />

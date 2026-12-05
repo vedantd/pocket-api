@@ -310,3 +310,19 @@
 .compact-metrics .metric-card strong {
   font-size: 28px;
 }
+
+.workspace-loading {
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+  min-height: 180px;
+  color: var(--muted);
+}
+.loading-placeholder {
+  height: 22px;
+  border-radius: 6px;
+  background: var(--surface-subtle);
+}
+.loading-placeholder:last-child {
+  width: 65%;
+}
