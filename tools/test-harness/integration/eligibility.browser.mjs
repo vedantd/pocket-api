@@ -388,7 +388,9 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
             exact: true,
           });
           await memberSelect.click();
-          await insurance.getByRole("option", { name: "TEST-INACTIVE" }).click();
+          await insurance
+            .getByRole("option", { name: "TEST-INACTIVE" })
+            .click();
           assert.equal(
             await insurance.locator('input[name="memberId"]').inputValue(),
             "TEST-INACTIVE",
@@ -529,6 +531,17 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
           await newCheck
             .getByRole("button", { name: /Jordan Latest Sample/ })
             .click();
+          const checkKind = newCheck.getByRole("combobox", {
+            name: "Check type",
+          });
+          await checkKind.click();
+          await newCheck.getByRole("option", { name: "Benefits" }).click();
+          assert.equal(
+            await newCheck.locator('input[name="kind"]').inputValue(),
+            "BENEFITS",
+          );
+          await checkKind.click();
+          await newCheck.getByRole("option", { name: "Coverage" }).click();
           await newCheck.getByLabel("Service date").fill("2026-12-05");
           await page.screenshot({
             path: resolve(screenshotDir, "new-check.png"),

@@ -154,17 +154,20 @@ export function AppointmentForm({
       ) : (
         <form className="stack" onSubmit={submit}>
           <fieldset disabled={busy || blocked}>
-            <label>
-              Appointment policy
-              <select name="policyId" required>
-                {enabled.map((policy) => (
-                  <option key={policy.id} value={policy.id}>
-                    {policy.payerName} · {policy.maskedMemberId} ·{" "}
-                    {policy.priority}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="ds-field">
+              <span>Appointment policy</span>
+              <SelectField
+                label="Appointment policy"
+                name="policyId"
+                defaultValue={enabled[0]?.id ?? ""}
+                required
+                disabled={busy || blocked}
+                options={enabled.map((policy) => ({
+                  value: policy.id,
+                  label: `${policy.payerName} · ${policy.maskedMemberId} · ${policy.priority}`,
+                }))}
+              />
+            </div>
             <div className="ds-field">
               <span>Appointment service</span>
               <SelectField

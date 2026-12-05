@@ -13,6 +13,7 @@ import type {
   VerificationKind,
   Priority,
 } from "../lib/verifications";
+import { SelectField } from "./select-field";
 
 interface Attempt {
   key: string;
@@ -150,37 +151,39 @@ export function VerificationSubmit({
       {error && <p role="alert">{error}</p>}
       <form className="stack" onSubmit={submit}>
         <fieldset disabled={busy || attempt !== null}>
-          <label>
-            Insurance policy
-            <select
+          <div className="ds-field">
+            <span>Insurance policy</span>
+            <SelectField
+              label="Insurance policy"
               name="policyId"
               value={selected?.id ?? ""}
-              onChange={(event) => setPolicyId(event.target.value)}
+              onValueChange={setPolicyId}
               required
-            >
-              {enabled.map((policy) => (
-                <option key={policy.id} value={policy.id}>
-                  {policy.payerName} · {policy.maskedMemberId} ·{" "}
-                  {policy.priority}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Check type
-            <select
+              disabled={busy || attempt !== null}
+              options={enabled.map((policy) => ({
+                value: policy.id,
+                label: `${policy.payerName} · ${policy.maskedMemberId} · ${policy.priority}`,
+              }))}
+            />
+          </div>
+          <div className="ds-field">
+            <span>Check type</span>
+            <SelectField
+              label="Check type"
               name="kind"
               key={selected?.id}
               defaultValue={initialKind ?? "COVERAGE"}
-            >
-              {initialKind !== "BENEFITS" && (
-                <option value="COVERAGE">Coverage</option>
-              )}
-              {!coverageOnly && initialKind !== "COVERAGE" && (
-                <option value="BENEFITS">Benefits</option>
-              )}
-            </select>
-          </label>
+              disabled={busy || attempt !== null}
+              options={[
+                ...(initialKind !== "BENEFITS"
+                  ? [{ value: "COVERAGE", label: "Coverage" }]
+                  : []),
+                ...(!coverageOnly && initialKind !== "COVERAGE"
+                  ? [{ value: "BENEFITS", label: "Benefits" }]
+                  : []),
+              ]}
+            />
+          </div>
           {coverageOnly && (
             <p className="small">
               Stedi sandbox supports coverage only. The worker validates the
@@ -197,21 +200,33 @@ export function VerificationSubmit({
               required
             />
           </label>
-          <label>
-            Service
-            <select name="serviceType">
-              <option value="PT">Physical therapy</option>
-              <option value="OT">Occupational therapy</option>
-              <option value="ST">Speech therapy</option>
-            </select>
-          </label>
-          <label>
-            Priority
-            <select name="priority">
-              <option value="NORMAL">Normal</option>
-              <option value="SAME_DAY">Same day</option>
-            </select>
-          </label>
+          <div className="ds-field">
+            <span>Service</span>
+            <SelectField
+              label="Service"
+              name="serviceType"
+              defaultValue="PT"
+              disabled={busy || attempt !== null}
+              options={[
+                { value: "PT", label: "Physical therapy" },
+                { value: "OT", label: "Occupational therapy" },
+                { value: "ST", label: "Speech therapy" },
+              ]}
+            />
+          </div>
+          <div className="ds-field">
+            <span>Priority</span>
+            <SelectField
+              label="Priority"
+              name="priority"
+              defaultValue="NORMAL"
+              disabled={busy || attempt !== null}
+              options={[
+                { value: "NORMAL", label: "Normal" },
+                { value: "SAME_DAY", label: "Same day" },
+              ]}
+            />
+          </div>
           <button type="submit">{busy ? "Submitting…" : "Submit check"}</button>
         </fieldset>
       </form>
