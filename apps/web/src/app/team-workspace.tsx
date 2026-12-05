@@ -12,6 +12,7 @@ import {
 } from "../lib/team";
 import type { InvitableRole, Member, MemberPage } from "../lib/team";
 import { FocusedDialog } from "./focused-dialog";
+import { SelectField } from "./select-field";
 import "./workspace.css";
 import "./patient.css";
 import "./operations.css";
@@ -92,13 +93,19 @@ function InviteForm({
           </label>
           <label>
             Role
-            <select name="role" aria-label="Role">
-              <option value="viewer">Viewer</option>
-              <option value="staff">Staff</option>
-              {clinic.role === "owner" && (
-                <option value="administrator">Administrator</option>
-              )}
-            </select>
+            <SelectField
+              label="Role"
+              name="role"
+              defaultValue="viewer"
+              disabled={busy || blocked}
+              options={[
+                { value: "viewer", label: "Viewer" },
+                { value: "staff", label: "Staff" },
+                ...(clinic.role === "owner"
+                  ? [{ value: "administrator", label: "Administrator" }]
+                  : []),
+              ]}
+            />
           </label>
           <p className="small">
             Viewers read clinic records. Staff manage patients and requests.
