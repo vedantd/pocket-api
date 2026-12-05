@@ -1,0 +1,208 @@
+import { apiRequest, clinicPath } from "./api";
+
+export type ExecutionState =
+  | "QUEUED"
+  | "PROCESSING"
+  | "COMPLETED"
+  | "FAILED"
+  | "NEEDS_REVIEW";
+export type CoverageState = "ACTIVE" | "INACTIVE" | "UNKNOWN";
+export type VerificationKind = "COVERAGE" | "BENEFITS";
+export type Priority = "NORMAL" | "SAME_DAY";
+
+interface Check {
+  id: string;
+  executionState: ExecutionState;
+  coverageState: CoverageState;
+  requestedAt: string;
+  kind: VerificationKind;
+  priority: Priority;
+  patientId: string;
+  patientRevision: number;
+  policyId: string;
+  locationId: string;
+  parentId: string | null;
+  appointmentId: string | null;
+  serviceDate: string;
+  serviceType: string | null;
+  finishedAt: string | null;
+  failureCode: string | null;
+}
+
+export interface WorklistItem extends Check {
+  patientName: string;
+  currentPatientRevision: number;
+  payerName: string;
+  maskedMemberId: string;
+  locationName: string;
+}
+
+export interface WorklistPage {
+  verifications: WorklistItem[];
+  nextCursor: string | null;
+}
+
+export interface Metrics {
+  total: number;
+  primary: number;
+  rechecks: number;
+  primaryCompleted: number;
+  rechecksCompleted: number;
+  execution: {
+    queued: number;
+    processing: number;
+    completed: number;
+    failed: number;
+    needsReview: number;
+  };
+  completedCoverage: {
+    active: number;
+    inactive: number;
+    unknown: number;
+  };
+}
+
+export interface Filters {
+  executionState?: ExecutionState;
+  coverageState?: CoverageState;
+  kind?: VerificationKind;
+  priority?: Priority;
+  locationId?: string;
+  patientId?: string;
+  from?: string;
+  through?: string;
+}
+
+export interface Search {
+  searchBy: "PATIENT_NAME" | "MEMBER_ID" | "CHECK_ID";
+  query: string;
+}
+
+export interface BenefitItem {
+  metric:
+    | "COPAY"
+    | "DEDUCTIBLE"
+    | "OUT_OF_POCKET"
+    | "COINSURANCE"
+    | "VISIT_LIMIT";
+  network: string;
+  coverageLevel: string;
+  period: string;
+  total: number | null;
+  remaining: number | null;
+}
+
+export interface VerificationDetail extends Check {
+  appointmentRevision: number | null;
+  evidence: {
+    schemaVersion: number;
+    provider: string;
+    effectiveDate: string | null;
+    terminationDate: string | null;
+    recordedAt: string | null;
+  } | null;
+  benefits: { items: BenefitItem[] } | null;
+}
+
+export function worklistRequest(
+  clinicId: string,
+  filters: Filters,
+  search: Search | null,
+  cursor: string | null,
+  metrics = false,
+) {
+  const path = clinicPath(clinicId, "/verifications");
+  const params: Record<string, string> = {};
+  for (const key of [
+    "executionState",
+    "coverageState",
+    "kind",
+    "priority",
+    "locationId",
+    "patientId",
+    "from",
+    "through",
+  ] as const) {
+    const value = filters[key];
+    if (value) params[key] = value;
+  }
+  if (cursor && !metrics) params.after = cursor;
+  if (search) {
+    return {
+      path: path + (metrics ? "/search/metrics" : "/search"),
+      options: {
+        method: "POST" as const,
+        body: {
+          ...params,
+          searchBy: search.searchBy,
+          query: search.query.trim(),
+        },
+      },
+    };
+  }
+  const query = new URLSearchParams(params).toString();
+  return {
+    path: path + (metrics ? "/metrics" : "") + (query ? "?" + query : ""),
+    options: { method: "GET" as const },
+  };
+}
+
+export function fetchWorklist(
+  clinicId: string,
+  filters: Filters,
+  search: Search | null,
+  cursor: string | null,
+  signal: AbortSignal,
+) {
+  const request = worklistRequest(clinicId, filters, search, cursor);
+  return apiRequest<WorklistPage>(request.path, { ...request.options, signal });
+}
+
+export function fetchMetrics(
+  clinicId: string,
+  filters: Filters,
+  search: Search | null,
+  signal: AbortSignal,
+) {
+  const request = worklistRequest(clinicId, filters, search, null, true);
+  return apiRequest<Metrics>(request.path, { ...request.options, signal });
+}
+
+export function fetchVerification(
+  clinicId: string,
+  verificationId: string,
+  signal: AbortSignal,
+) {
+  return apiRequest<VerificationDetail>(
+    clinicPath(clinicId, "/verifications/" + verificationId),
+    { signal },
+  );
+}
+
+export function benefitValue(
+  metric: BenefitItem["metric"],
+  value: number | null,
+) {
+  if (value === null) return "Unavailable";
+  if (metric === "VISIT_LIMIT") return String(value);
+  if (metric === "COINSURANCE") return (value / 100).toFixed(2) + "%";
+  return "$" + (value / 100).toFixed(2);
+}
+
+export function statusLabel(
+  item: Pick<Check, "executionState" | "coverageState">,
+) {
+  if (item.executionState !== "COMPLETED") {
+    return {
+      QUEUED: "Queued",
+      PROCESSING: "Processing",
+      FAILED: "Failed",
+      NEEDS_REVIEW: "Needs review",
+    }[item.executionState];
+  }
+  return {
+    ACTIVE: "Active coverage",
+    INACTIVE: "Inactive coverage",
+    UNKNOWN: "Coverage unknown",
+  }[item.coverageState];
+}
