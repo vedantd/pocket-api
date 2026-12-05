@@ -44,6 +44,10 @@ test("verification metadata and immutable inputs enforce actual tenant and runti
     "INSERT INTO app.organization_memberships (organization_id,user_id,role) VALUES ($1,$3,'staff'),($2,$3,'staff')",
     [a, b, actor],
   );
+  await admin.query(
+    "INSERT INTO app.clinic_locations (organization_id,id,name,is_default) VALUES ($1,$1,'Main location',true),($2,$2,'Main location',true)",
+    [a, b],
+  );
   const tenant = new TenantDatabase(db);
   const fixture = (org) =>
     tenant.run(actor, org, "clinic:write", async (c) => {
@@ -67,10 +71,28 @@ test("verification metadata and immutable inputs enforce actual tenant and runti
     c.query(
       `INSERT INTO app.verifications
        (organization_id,id,patient_id,policy_id,parent_id,requested_by,
-        kind,priority,patient_revision,service_date,service_type)
-       VALUES ($1,$2,$3,$4,$5,$6,'BENEFITS','NORMAL',1,'2026-12-04','PT')`,
+        kind,priority,patient_revision,service_date,service_type,location_id)
+       VALUES ($1,$2,$3,$4,$5,$6,'BENEFITS','NORMAL',1,'2026-12-04','PT',$1)`,
       [org, id, patient, policy, parent, actor],
     );
+  await tenant.run(actor, a, "clinic:read", async (c) => {
+    assert.deepEqual(
+      (await c.query("SELECT id FROM app.clinic_locations")).rows,
+      [{ id: a }],
+    );
+  });
+  await assert.rejects(
+    tenant.run(actor, a, "clinic:write", (c) =>
+      c.query(
+        `INSERT INTO app.verifications
+         (organization_id,id,patient_id,policy_id,requested_by,kind,priority,
+          patient_revision,service_date,service_type,location_id)
+         VALUES ($1,$2,$3,$4,$5,'BENEFITS','NORMAL',1,'2026-12-04','PT',$6)`,
+        [a, randomUUID(), first.patientId, first.policyId, actor, b],
+      ),
+    ),
+    { code: "23503" },
+  );
   const id = randomUUID();
   await tenant.run(actor, a, "clinic:write", async (c) => {
     await check(c, a, first.patientId, first.policyId, id);
