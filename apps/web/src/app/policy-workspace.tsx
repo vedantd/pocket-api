@@ -172,7 +172,9 @@ function PolicyPage({
                 <tr key={policy.id}>
                   <td>{policy.payerName}</td>
                   <td>{policy.maskedMemberId}</td>
-                  <td>{["Primary", "Secondary", "Tertiary"][policy.priority - 1]}</td>
+                  <td>
+                    {["Primary", "Secondary", "Tertiary"][policy.priority - 1]}
+                  </td>
                   <td>
                     <span
                       className="policy-state"
