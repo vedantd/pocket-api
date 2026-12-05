@@ -240,6 +240,21 @@ async function dev() {
               process.env.HEALTHIE_LOCAL_ORGANIZATION_ID ?? "",
             HEALTHIE_LOCAL_CREDENTIAL_REFERENCE:
               process.env.HEALTHIE_LOCAL_CREDENTIAL_REFERENCE ?? "",
+            ...(process.env.HEALTHIE_LOCAL_SYNC_ENABLED === "true"
+              ? {
+                  HEALTHIE_LOCAL_SYNC_ENABLED: "true",
+                  HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED:
+                    process.env.HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED ?? "",
+                  HEALTHIE_SYNTHETIC_ORGANIZATION_ID:
+                    process.env.HEALTHIE_SYNTHETIC_ORGANIZATION_ID ?? "",
+                  HEALTHIE_SYNTHETIC_PATIENT_ID:
+                    process.env.HEALTHIE_SYNTHETIC_PATIENT_ID ?? "",
+                  HEALTHIE_LOCAL_SYNC_START:
+                    process.env.HEALTHIE_LOCAL_SYNC_START ?? "",
+                  HEALTHIE_LOCAL_SYNC_END:
+                    process.env.HEALTHIE_LOCAL_SYNC_END ?? "",
+                }
+              : {}),
             ...(process.env.HEALTHIE_AUTHORIZATION_SHARD
               ? {
                   HEALTHIE_AUTHORIZATION_SHARD:
