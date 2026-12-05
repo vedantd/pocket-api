@@ -197,7 +197,9 @@ function PatientDetails({
         </button>
       </div>
       <h2 tabIndex={-1} ref={heading}>
-        {patient ? `${patient.firstName} ${patient.lastName}` : "Patient record"}
+        {patient
+          ? `${patient.firstName} ${patient.lastName}`
+          : "Patient record"}
       </h2>
       {failed ? (
         <div role="alert" className="stack">

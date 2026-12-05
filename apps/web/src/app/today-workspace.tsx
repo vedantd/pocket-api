@@ -96,16 +96,29 @@ function TodayContent({
         aria-label="Clinic verification totals"
       >
         {[
-          ["Needs review", metrics.execution.needsReview],
-          ["Failed", metrics.execution.failed],
-          [
-            "In progress",
-            metrics.execution.queued + metrics.execution.processing,
-          ],
-        ].map(([label, count]) => (
-          <div className="today-metric" key={label}>
+          {
+            label: "Needs review",
+            count: metrics.execution.needsReview,
+            tone: "review",
+            detail: "Requires manual follow-up",
+          },
+          {
+            label: "Failed",
+            count: metrics.execution.failed,
+            tone: "danger",
+            detail: "Checks that could not complete",
+          },
+          {
+            label: "In progress",
+            count: metrics.execution.queued + metrics.execution.processing,
+            tone: "progress",
+            detail: "Queued or processing",
+          },
+        ].map(({ label, count, tone, detail }) => (
+          <div className="today-metric" data-tone={tone} key={label}>
             <span>{label}</span>
-            <strong>{count}</strong>
+            <strong>{count.toLocaleString("en-US")}</strong>
+            <span>{detail}</span>
           </div>
         ))}
       </section>
@@ -162,9 +175,13 @@ function TodayContent({
             </table>
           </div>
         ) : (
-          <p className="workspace-message">
-            No failed or needs-review requests.
-          </p>
+          <div className="verification-empty today-empty">
+            <span className="empty-symbol" aria-hidden="true">
+              ✓
+            </span>
+            <h3>No outstanding exceptions</h3>
+            <p>No failed or needs-review requests.</p>
+          </div>
         )}
         <p className="small today-note">
           Showing up to eight requests from the first page of each exception
@@ -173,7 +190,13 @@ function TodayContent({
       </section>
       <section className="worklist-card" aria-label="Schedule preview">
         <div className="worklist-title">
-          <h3>Visits on {date}</h3>
+          <h3>
+            Visits on{" "}
+            {new Intl.DateTimeFormat("en-US", {
+              dateStyle: "long",
+              timeZone: "UTC",
+            }).format(new Date(date + "T00:00:00Z"))}
+          </h3>
           <button type="button" onClick={() => onNavigate("appointments")}>
             View appointments
           </button>
@@ -218,7 +241,10 @@ function TodayContent({
             </table>
           </div>
         ) : (
-          <p className="workspace-message">No visits on this date.</p>
+          <div className="verification-empty today-empty">
+            <h3>No visits on this date</h3>
+            <p>Open appointments to plan upcoming visits.</p>
+          </div>
         )}
         <p className="small today-note">
           First six visits with this local service date. The date is selected

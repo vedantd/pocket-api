@@ -38,3 +38,22 @@
     padding: 12px;
   }
 }
+
+.today-metric[data-tone="review"] strong {
+  color: var(--review);
+}
+.today-metric[data-tone="danger"] strong {
+  color: var(--danger);
+}
+.today-metric[data-tone="progress"] strong {
+  color: var(--accent);
+}
+.today-metric span:last-child {
+  font-size: 12px;
+}
+.today-empty {
+  padding: 28px 20px;
+}
+.today-note {
+  border-top: 1px solid var(--line);
+}

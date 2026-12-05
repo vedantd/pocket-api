@@ -324,17 +324,12 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
           await page.screenshot({
             path: resolve(screenshotDir, "patient-create.png"),
           });
-          await editor.getByRole("button", { name: "Save patient" }).click();
-          await page
-            .getByText("Patient saved. Add insurance to continue.")
-            .waitFor();
-          await page
-            .getByRole("heading", { name: "Insurance policies" })
-            .waitFor();
-          await page
-            .getByRole("button", { name: "Add insurance", exact: true })
+          await editor
+            .getByRole("button", { name: "Save and continue" })
             .click();
           const insurance = page.getByRole("dialog", { name: "Add insurance" });
+          await insurance.waitFor();
+          assert.equal(await editor.count(), 0);
           const payerSelect = insurance.getByRole("combobox", {
             name: "Insurance payer",
           });
@@ -375,7 +370,8 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
           await insurance
             .getByRole("button", { name: "Cancel", exact: true })
             .click();
-          await page.getByText("No insurance policies recorded.").waitFor();
+          await page.getByText("No insurance policies yet").waitFor();
+          await page.getByRole("button", { name: "Skip for now" }).waitFor();
           await page
             .getByRole("button", { name: "Add insurance", exact: true })
             .click();
@@ -411,7 +407,7 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
 
           assert.equal(await page.getByRole("dialog").count(), 0);
           assert.equal(
-            await page.getByRole("button", { name: "Save patient" }).count(),
+            await page.getByRole("button", { name: "Save changes" }).count(),
             0,
           );
           await page
@@ -435,13 +431,13 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
 
           await page.getByRole("button", { name: "Edit patient" }).click();
           await edit.getByLabel("First name").fill("Jordan Updated");
-          await edit.getByRole("button", { name: "Save patient" }).click();
+          await edit.getByRole("button", { name: "Save changes" }).click();
           await page.getByText("Patient details updated.").waitFor();
           await page
             .getByRole("heading", { name: "Jordan Updated Sample" })
             .waitFor();
           assert.equal(
-            await page.getByRole("button", { name: "Save patient" }).count(),
+            await page.getByRole("button", { name: "Save changes" }).count(),
             0,
           );
 
@@ -471,7 +467,7 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
             },
           });
           await edit.getByLabel("First name").fill("Local edit");
-          await edit.getByRole("button", { name: "Save patient" }).click();
+          await edit.getByRole("button", { name: "Save changes" }).click();
           await edit.getByRole("alert").waitFor();
           assert.equal(
             await edit.getByLabel("First name").inputValue(),
