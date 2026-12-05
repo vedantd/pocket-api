@@ -7,18 +7,24 @@ import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { withApi } from "../src/environment/api.mjs";
 import { childEnvironment } from "../src/environment/command.mjs";
-import { createClient, createClinic, createPatientPolicy } from "../src/fixtures/client.mjs";
+import {
+  createClient,
+  createClinic,
+  createPatientPolicy,
+} from "../src/fixtures/client.mjs";
 
 const require = createRequire(import.meta.url);
 const { Database } = require("../../../apps/api/dist/database/database.js");
-const { recoverVerificationLeases } = require(
-  "../../../apps/api/dist/worker/recover-verification-leases.js",
-);
-const { processNextCoverage } = require(
-  "../../../apps/api/dist/worker/process-next-coverage.js",
-);
+const {
+  recoverVerificationLeases,
+} = require("../../../apps/api/dist/worker/recover-verification-leases.js");
+const {
+  processNextCoverage,
+} = require("../../../apps/api/dist/worker/process-next-coverage.js");
 
-const entry = fileURLToPath(new URL("../src/fixtures/crash-worker.mjs", import.meta.url));
+const entry = fileURLToPath(
+  new URL("../src/fixtures/crash-worker.mjs", import.meta.url),
+);
 
 async function killDuringProviderCall(database) {
   const child = fork(entry, [], {
@@ -42,7 +48,11 @@ async function killDuringProviderCall(database) {
   });
   try {
     assert.equal(
-      await Promise.race([entered, done, delay(10000, "timeout", { ref: false })]),
+      await Promise.race([
+        entered,
+        done,
+        delay(10000, "timeout", { ref: false }),
+      ]),
       "provider-entered",
       "Child must enter the synthetic provider after dispatch",
     );
@@ -84,7 +94,8 @@ test("CC-RECOVERY-002: process death after provider dispatch is not replayed", a
     const { id } = await response.json();
     await killDuringProviderCall(context.database);
 
-    const detail = async () => (await client.request(base + "/verifications/" + id)).json();
+    const detail = async () =>
+      (await client.request(base + "/verifications/" + id)).json();
     assert.equal((await detail()).executionState, "PROCESSING");
 
     const db = new Database(context.database.workerUrl);
@@ -109,7 +120,11 @@ test("CC-RECOVERY-002: process death after provider dispatch is not replayed", a
         },
       });
       assert.equal(result, "IDLE");
-      assert.equal(providerCalls, 0, "Ambiguous dispatched work must not replay");
+      assert.equal(
+        providerCalls,
+        0,
+        "Ambiguous dispatched work must not replay",
+      );
       const final = await detail();
       assert.equal(final.executionState, "NEEDS_REVIEW");
       assert.equal(final.coverageState, "UNKNOWN");
