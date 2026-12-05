@@ -95,6 +95,7 @@ interface AppointmentRow {
 
 interface PolicyRow {
   id: string;
+  source_review_required: boolean;
   payer_id: string;
   payer_name: string;
   member_id: string;
@@ -107,6 +108,7 @@ interface PolicyRow {
 
 interface PatientRow {
   id: string;
+  source_review_required: boolean;
   revision: number;
   first_name: string;
   last_name: string;
@@ -124,6 +126,7 @@ const response = (row: CheckRow) => ({
 // Evidence is historical. Compare current local context without mutating
 // the immutable result or claiming current coverage at a different date.
 const currentContext = `(p.revision = v.patient_revision AND i.enabled
+  AND NOT p.source_review_required AND NOT i.source_review_required
   AND (v.appointment_id IS NULL OR (
     a.revision = v.appointment_revision AND a.status = 'scheduled'
     AND a.policy_id = v.policy_id AND a.patient_id = v.patient_id
@@ -633,7 +636,7 @@ export class VerificationsService {
 
       const policies = await client.query<PolicyRow>(
         `SELECT id,payer_id,payer_name,member_id,group_number,relationship,
-                subscriber_first_name,subscriber_last_name,
+                source_review_required,subscriber_first_name,subscriber_last_name,
                 to_char(subscriber_date_of_birth,'YYYY-MM-DD') AS subscriber_date_of_birth
          FROM app.insurance_policies
          WHERE organization_id = $1 AND patient_id = $2 AND id = $3 AND enabled
@@ -644,13 +647,16 @@ export class VerificationsService {
       if (!policy) throw new NotFoundException();
 
       const patients = await client.query<PatientRow>(
-        `SELECT id,revision,first_name,last_name,
+        `SELECT id,revision,first_name,last_name,source_review_required,
                 to_char(date_of_birth,'YYYY-MM-DD') AS date_of_birth
          FROM app.patients WHERE organization_id = $1 AND id = $2 FOR SHARE`,
         [organizationId, patientId],
       );
       const patient = patients.rows[0];
       if (!patient) throw new NotFoundException();
+      if (patient.source_review_required || policy.source_review_required) {
+        throw new ConflictException("Clinical source requires review");
+      }
 
       if (ehrDemo) {
         if (

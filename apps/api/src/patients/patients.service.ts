@@ -16,10 +16,11 @@ interface PatientRow {
   date_of_birth: string;
   created_at: Date;
   revision: number;
+  source_review_required: boolean;
 }
 
 const fields =
-  "id, first_name, last_name, to_char(date_of_birth, 'YYYY-MM-DD') AS date_of_birth, created_at, revision";
+  "id, first_name, last_name, to_char(date_of_birth, 'YYYY-MM-DD') AS date_of_birth, created_at, revision, source_review_required";
 const patient = (row: PatientRow) => ({
   id: row.id,
   firstName: row.first_name,
@@ -27,6 +28,7 @@ const patient = (row: PatientRow) => ({
   dateOfBirth: row.date_of_birth,
   createdAt: row.created_at.toISOString(),
   revision: row.revision,
+  ...(row.source_review_required ? { sourceReviewRequired: true } : {}),
 });
 const pageSize = 50;
 
