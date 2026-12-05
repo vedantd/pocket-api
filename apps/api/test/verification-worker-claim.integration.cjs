@@ -4,6 +4,7 @@ const { randomUUID } = require("node:crypto");
 const { resolve } = require("node:path");
 const { Database } = require("../dist/database/database");
 const { migrate } = require("../dist/database/migrate");
+const { assertRestrictedWorkerRole } = require("../dist/worker/runtime-role");
 const { claimVerification } = require("../dist/worker/claim-verification");
 const { processNextCoverage } = require("../dist/worker/process-next-coverage");
 const {
@@ -61,6 +62,10 @@ test("restricted workers claim distinct jobs and atomically audit ownership", as
   const worker = await login("clearcheck_worker");
   const other = await login("clearcheck_worker");
   const api = await login("clearcheck_api");
+  await assertRestrictedWorkerRole(worker);
+  await assertRestrictedWorkerRole(other);
+  await assert.rejects(assertRestrictedWorkerRole(api));
+  await assert.rejects(assertRestrictedWorkerRole(admin));
 
   // Fixtures predate ordinary HTTP submissions, so the shared test database
   // has deterministic claim order even if earlier tests left queued jobs.
