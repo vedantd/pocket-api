@@ -7,6 +7,13 @@ function record(value: unknown): value is RecordValue {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function fields(value: RecordValue, names: string[]): boolean {
+  return (
+    Object.keys(value).length === names.length &&
+    names.every((name) => Object.hasOwn(value, name))
+  );
+}
+
 function text(value: unknown, max: number): value is string {
   return (
     typeof value === "string" &&
@@ -36,7 +43,10 @@ function date(value: unknown): value is string {
     return false;
   }
   const parsed = new Date(value + "T00:00:00.000Z");
-  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+  return (
+    Number.isFinite(parsed.getTime()) &&
+    parsed.toISOString().slice(0, 10) === value
+  );
 }
 
 function person(value: unknown): boolean {
@@ -54,35 +64,81 @@ export function validateVerificationSnapshot(
   claim: Pick<VerificationClaim, "organizationId" | "schemaVersion" | "snapshot">,
 ): VerificationSnapshotV1 | null {
   const s = claim.snapshot;
-  if (claim.schemaVersion !== 1 || !record(s)) return null;
+  if (
+    claim.schemaVersion !== 1 ||
+    !record(s) ||
+    !fields(s, [
+      "clinic",
+      "location",
+      "patient",
+      "policy",
+      "appointment",
+      "serviceDate",
+      "serviceType",
+      "kind",
+    ])
+  ) {
+    return null;
+  }
   const { clinic, location, patient, policy, appointment } = s;
   if (
     !record(clinic) ||
+    !fields(clinic, ["id", "name", "npi"]) ||
     !id(clinic.id) ||
     clinic.id !== claim.organizationId ||
-    !text(clinic.name, 160) ||
+    !text(clinic.name, 120) ||
     typeof clinic.npi !== "string" ||
     !/^\d{10}$/.test(clinic.npi) ||
     !record(location) ||
+    !fields(location, ["id", "name"]) ||
     !id(location.id) ||
     !text(location.name, 120) ||
     !record(patient) ||
+    !fields(patient, [
+      "id",
+      "revision",
+      "firstName",
+      "lastName",
+      "dateOfBirth",
+    ]) ||
     !id(patient.id) ||
     !revision(patient.revision) ||
     !person(patient) ||
     !record(policy) ||
+    !fields(policy, [
+      "id",
+      "payerId",
+      "payerName",
+      "memberId",
+      "groupNumber",
+      "relationship",
+      "subscriber",
+    ]) ||
     !id(policy.id) ||
     !text(policy.payerId, 80) ||
     !text(policy.payerName, 160) ||
     !text(policy.memberId, 100) ||
     !(policy.groupNumber === null || text(policy.groupNumber, 100)) ||
-    !["self", "spouse", "child", "other"].some((v) => v === policy.relationship) ||
+    !["self", "spouse", "child", "other"].some(
+      (v) => v === policy.relationship,
+    ) ||
     !record(policy.subscriber) ||
+    !fields(policy.subscriber, ["firstName", "lastName", "dateOfBirth"]) ||
     !person(policy.subscriber) ||
-    !(appointment === null ||
-      (record(appointment) && id(appointment.id) && revision(appointment.revision))) ||
+    !(
+      appointment === null ||
+      (record(appointment) &&
+        fields(appointment, ["id", "revision"]) &&
+        id(appointment.id) &&
+        revision(appointment.revision))
+    ) ||
     !date(s.serviceDate) ||
-    !(s.serviceType === null || s.serviceType === "PT" || s.serviceType === "OT" || s.serviceType === "ST") ||
+    !(
+      s.serviceType === null ||
+      s.serviceType === "PT" ||
+      s.serviceType === "OT" ||
+      s.serviceType === "ST"
+    ) ||
     !(s.kind === "COVERAGE" || s.kind === "BENEFITS") ||
     ((s.kind === "BENEFITS" || appointment !== null) && s.serviceType === null)
   ) {
