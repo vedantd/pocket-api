@@ -1,0 +1,57 @@
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Headers,
+  HttpCode,
+  Inject,
+  Post,
+  Req,
+  UnauthorizedException,
+  UseGuards,
+} from "@nestjs/common";
+import { ApiTags } from "@nestjs/swagger";
+import { SessionGuard } from "../auth/session.guard";
+import {
+  RequirePermission,
+  TenantAccessGuard,
+} from "../organizations/tenant-access.guard";
+import type { TenantRequest } from "../organizations/tenant-access.guard";
+import { SubmitVerificationDto } from "./verifications.dto";
+import { VerificationsService } from "./verifications.service";
+
+@ApiTags("verifications")
+@Controller({
+  path: "organizations/:organizationId/verifications",
+  version: "1",
+})
+@UseGuards(SessionGuard, TenantAccessGuard)
+export class VerificationsController {
+  constructor(
+    @Inject(VerificationsService)
+    private readonly verifications: VerificationsService,
+  ) {}
+
+  @Post()
+  @HttpCode(202)
+  @RequirePermission("eligibility:submit")
+  submit(
+    @Req() req: TenantRequest,
+    @Headers("idempotency-key") key: unknown,
+    @Body() input: SubmitVerificationDto,
+  ) {
+    if (!req.actor || !req.tenant) throw new UnauthorizedException();
+    if (
+      typeof key !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(key)
+    ) {
+      throw new BadRequestException("UUID idempotency key required");
+    }
+    return this.verifications.submit(
+      req.actor.userId,
+      req.tenant.organizationId,
+      key.toLowerCase(),
+      input,
+    );
+  }
+}
