@@ -21,6 +21,8 @@ import {
   TenantAccessGuard,
 } from "../organizations/tenant-access.guard";
 import type { TenantRequest } from "../organizations/tenant-access.guard";
+import { BulkVerificationDto } from "./bulk-verification.dto";
+import { submitVerificationBatch } from "./submit-verification-batch";
 import {
   ListVerificationsDto,
   SearchVerificationsDto,
@@ -106,6 +108,24 @@ export class VerificationsController {
       req.tenant.organizationId,
       verificationId,
     );
+  }
+
+  @Post("bulk")
+  @HttpCode(202)
+  @RequirePermission("eligibility:submit")
+  async bulk(@Req() req: TenantRequest, @Body() input: BulkVerificationDto) {
+    const actorId = req.actor?.userId;
+    const organizationId = req.tenant?.organizationId;
+    if (!actorId || !organizationId) throw new UnauthorizedException();
+    const results = await submitVerificationBatch(input.items, (item) =>
+      this.verifications.submit(
+        actorId,
+        organizationId,
+        item.idempotencyKey,
+        item.input,
+      ),
+    );
+    return { results };
   }
 
   @Post()
