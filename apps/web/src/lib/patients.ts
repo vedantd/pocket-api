@@ -1,4 +1,4 @@
-import { apiRequest, clinicPath } from "./api";
+import { apiRequest, clinicPath } from "./api.ts";
 
 export interface PatientInput {
   firstName: string;
