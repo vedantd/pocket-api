@@ -505,3 +505,35 @@ input::placeholder {
     margin-top: 0;
   }
 }
+
+.stack button.google-auth {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 44px;
+  color: #202124;
+  background: #ffffff;
+  border: 1px solid #747775;
+}
+
+.stack button.google-auth:not(:disabled):hover {
+  background: #f8f9fa;
+  border-color: #747775;
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  height: 1px;
+  background: var(--line);
+  flex: 1;
+}
