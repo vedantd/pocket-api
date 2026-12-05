@@ -9,7 +9,6 @@ import {
   completeBenefitsVerification,
   finishVerification,
 } from "./verification-transitions";
-
 import type { BenefitsEvidence } from "./verification-transitions";
 
 type BenefitsProviderResult =
@@ -49,10 +48,7 @@ function validateBenefitsResult(value: unknown): BenefitsProviderResult {
     { kind: "EVIDENCE", evidence: coverageFields },
     "MOCK",
   );
-  if (
-    coverage.kind !== "EVIDENCE" ||
-    coverage.evidence.coverage === "UNKNOWN"
-  ) {
+  if (coverage.kind !== "EVIDENCE" || coverage.evidence.coverage === "UNKNOWN") {
     return uncertain;
   }
   const items = validateBenefitItems(rawItems, coverage.evidence.coverage);
@@ -152,7 +148,11 @@ export async function processNextBenefits(
     timeoutMs,
   );
   if (result.kind === "EVIDENCE") {
-    const accepted = await completeBenefitsVerification(db, claim, result.evidence);
+    const accepted = await completeBenefitsVerification(
+      db,
+      claim,
+      result.evidence,
+    );
     return accepted ? "COMPLETED" : "LEASE_NOT_ACCEPTED";
   }
   if (result.kind === "REJECTED") {
