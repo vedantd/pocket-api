@@ -32,8 +32,8 @@ the API, mock worker, and Next.js development server.
 - Local mailbox: http://localhost:8025
 
 Use only synthetic patient records and email addresses ending in
-`.invalid`. The development worker is explicitly mock-only; no Stedi key
-is needed or passed through to these processes. Use the same
+`.invalid`. The development worker defaults to mock mode; no Stedi key
+is needed in that mode. Use the same
 `localhost:3000` origin in the browser for CSRF checks.
 
 Ctrl-C stops the application processes owned by the start command.
@@ -89,8 +89,8 @@ for the test matrix, live Google smoke test and production limitations.
 
 ## Stedi sandbox (optional)
 
-Configuration placeholders are in `apps/api/.env.example`. The local app and
-worker remain mock-only and never inherit Stedi credentials. For the isolated
+Configuration placeholders are in `apps/api/.env.example`. The app and frontend never inherit Stedi credentials. The worker uses
+mock mode unless explicitly configured for the local sandbox. For the isolated
 sandbox smoke test, create a free Stedi sandbox account and generate a test
 API key. Stedi selects test versus production by the key, not the hostname;
 the key format does not independently establish the environment.
@@ -108,6 +108,28 @@ endpoint, with no database access, no patient inputs, and no raw response
 logging. A successful probe establishes connectivity, not eligibility.
 Never use a production key or real patient data. The confirmation flag is
 operator attestation, not proof of key type. See [Stedi test mode](https://www.stedi.com/docs/healthcare/test-mode).
+
+### Sandbox coverage from the application
+
+After the isolated probe passes, start the local app with the same exported
+sandbox key:
+
+```sh
+COVERAGE_PROVIDER=stedi-sandbox STEDI_SANDBOX_CONFIRMED=true npm run dev
+```
+
+Only the worker receives the Stedi key. Use the published UHC sandbox fixture
+exactly: clinic NPI `1999999984`, patient John Doe, DOB `1970-01-01`,
+payer ID `87726`, member ID `UHC202649`, self relationship, no group number.
+Create a **coverage** check for the intended service date. All other
+non-mock identities are rejected without outbound traffic. Mock payer
+coverage and benefits still run locally; Stedi benefits and dependents
+are not implemented. If the payer does not echo the requested service date
+or returns ambiguous coverage, the check stays in Needs review.
+
+This is a sandbox-only integration: no live payer requests are authorized.
+Do not configure a production key. The environment flag is operator
+attestation, not independently verified key provenance.
 
 ## Manual development
 
