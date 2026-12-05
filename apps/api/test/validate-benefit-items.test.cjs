@@ -1,6 +1,8 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { validateBenefitItems } = require("../dist/worker/validate-benefit-items");
+const {
+  validateBenefitItems,
+} = require("../dist/worker/validate-benefit-items");
 
 const copay = {
   metric: "COPAY",
