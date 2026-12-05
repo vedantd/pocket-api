@@ -110,7 +110,11 @@ async function prepareDatabase() {
   await provisionRoles();
   // Reuse the application's own privilege assertions against both logins.
   // Fail rather than silently repair an existing role with unsafe grants.
-  await command(process.execPath, ["-e", `
+  await command(
+    process.execPath,
+    [
+      "-e",
+      `
     const { Database } = require("./dist/database/database.js");
     const { assertRestrictedApiRole } = require("./dist/database/runtime-role.js");
     const { assertRestrictedWorkerRole } = require("./dist/worker/runtime-role.js");
@@ -127,14 +131,17 @@ async function prepareDatabase() {
       console.error("Local database logins are unavailable or have unsafe privileges");
       process.exitCode = 1;
     });
-  `], {
-    cwd: api,
-    env: environment({
-      NODE_ENV: "development",
-      DATABASE_URL: apiUrl,
-      WORKER_DATABASE_URL: workerUrl,
-    }),
-  });
+  `,
+    ],
+    {
+      cwd: api,
+      env: environment({
+        NODE_ENV: "development",
+        DATABASE_URL: apiUrl,
+        WORKER_DATABASE_URL: workerUrl,
+      }),
+    },
+  );
 }
 
 async function setup() {
@@ -171,10 +178,12 @@ async function waitFor(url, children) {
     }
     try {
       if (
-        (await fetch(url, {
-          signal: AbortSignal.timeout(1500),
-          redirect: "error",
-        })).ok
+        (
+          await fetch(url, {
+            signal: AbortSignal.timeout(1500),
+            redirect: "error",
+          })
+        ).ok
       )
         return;
     } catch {
@@ -263,11 +272,7 @@ async function dev() {
     // and any other developer's processes untouched.
     await Promise.all(
       children.map(async (child) => {
-        if (
-          child.exitCode !== null ||
-          child.signalCode !== null ||
-          !child.pid
-        )
+        if (child.exitCode !== null || child.signalCode !== null || !child.pid)
           return;
         const exited = once(child, "exit");
         child.kill("SIGTERM");
@@ -282,7 +287,8 @@ async function dev() {
 }
 
 async function main() {
-  if (process.platform === "win32") throw new Error("Use WSL2 for local development");
+  if (process.platform === "win32")
+    throw new Error("Use WSL2 for local development");
   if (Number(process.versions.node.split(".")[0]) !== 22) {
     throw new Error("Use Node 22 from .nvmrc");
   }
@@ -307,6 +313,8 @@ async function main() {
 main().catch((error) => {
   // The errors generated above contain only operation names, not connection
   // strings or arbitrary provider responses.
-  console.error(error instanceof Error ? error.message : "Local tooling failed");
+  console.error(
+    error instanceof Error ? error.message : "Local tooling failed",
+  );
   process.exitCode = 1;
 });
