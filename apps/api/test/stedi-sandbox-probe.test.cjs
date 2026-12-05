@@ -20,7 +20,10 @@ test("sandbox probe submits only a fixed example to the pinned HTTPS endpoint", 
       assert.deepEqual(JSON.parse(init.body), {
         encounter: { services: [{ system: "STC", value: "30" }] },
         payerId: "87726",
-        provider: { name: { organization: "Provider Name" }, npi: "1999999984" },
+        provider: {
+          name: { organization: "Provider Name" },
+          npi: "1999999984",
+        },
         subscriber: {
           dateOfBirth: "1971-01-01",
           memberId: "UHC123456",
