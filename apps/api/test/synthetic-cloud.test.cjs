@@ -1,7 +1,10 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { readEnvironment } = require("../dist/config/environment");
-const { cookieOptions, sessionCookieName } = require("../dist/auth/session-http");
+const {
+  cookieOptions,
+  sessionCookieName,
+} = require("../dist/auth/session-http");
 const { EmailDelivery } = require("../dist/users/email-delivery");
 const {
   readWorkerEnvironment,
@@ -74,5 +77,7 @@ test("cloud mail goes only to private synthetic mailbox", async (t) => {
     false,
   );
   assert.equal(fetch.mock.callCount(), 1);
-  assert.throws(() => delivery.takeTestToken("demo@example.invalid", "registration"));
+  assert.throws(() =>
+    delivery.takeTestToken("demo@example.invalid", "registration"),
+  );
 });

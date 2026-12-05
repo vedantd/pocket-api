@@ -1,9 +1,6 @@
 import { isIP } from "node:net";
 import { validateDatabaseUrl } from "./database-url";
-import {
-  assertSyntheticDatabase,
-  readSyntheticCloud,
-} from "./synthetic-cloud";
+import { assertSyntheticDatabase, readSyntheticCloud } from "./synthetic-cloud";
 
 export interface GoogleOAuthConfig {
   clientId: string;

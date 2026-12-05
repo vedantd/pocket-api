@@ -18,11 +18,7 @@ export function readWorkerEnvironment(env: NodeJS.ProcessEnv): string {
   if (syntheticCloud && env.COVERAGE_PROVIDER !== "mock") {
     throw new Error("Synthetic cloud permits only mock coverage");
   }
-  if (
-    nodeEnv !== "development" &&
-    nodeEnv !== "test" &&
-    !syntheticCloud
-  ) {
+  if (nodeEnv !== "development" && nodeEnv !== "test" && !syntheticCloud) {
     throw new Error(
       "Synthetic coverage worker is disabled outside local/test mode",
     );
