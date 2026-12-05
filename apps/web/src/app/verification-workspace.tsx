@@ -210,8 +210,14 @@ function WorklistResults({
   );
 }
 
-export function VerificationWorkspace({ clinic }: { clinic: Clinic }) {
-  const [query, setQuery] = useState<Query>({ filters: {}, search: null });
+export function VerificationWorkspace({
+  clinic,
+  initialKind,
+}: { clinic: Clinic; initialKind?: VerificationKind }) {
+  const [query, setQuery] = useState<Query>({
+    filters: initialKind ? { kind: initialKind } : {},
+    search: null,
+  });
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [revision, setRevision] = useState(0);
   const cursor = cursors.at(-1) ?? null;
@@ -226,7 +232,8 @@ export function VerificationWorkspace({ clinic }: { clinic: Clinic }) {
     const term = String(data.get("query") ?? "").trim();
     const searchBy = String(data.get("searchBy") ?? "PATIENT_NAME");
     if (execution) filters.executionState = execution as ExecutionState;
-    if (kind) filters.kind = kind as VerificationKind;
+    if (initialKind) filters.kind = initialKind;
+    else if (kind) filters.kind = kind as VerificationKind;
     const search: Search | null = term
       ? { searchBy: searchBy as Search["searchBy"], query: term }
       : null;
@@ -241,7 +248,13 @@ export function VerificationWorkspace({ clinic }: { clinic: Clinic }) {
       <header className="workspace-heading">
         <div>
           <p className="eyebrow">ELIGIBILITY OPERATIONS</p>
-          <h2>Verifications</h2>
+          <h2>
+            {initialKind === "COVERAGE"
+              ? "Eligibility checks"
+              : initialKind === "BENEFITS"
+                ? "Benefit checks"
+                : "Verifications"}
+          </h2>
           <p className="small">Track coverage, benefits and exceptions.</p>
         </div>
         <div className="workspace-actions">
@@ -287,14 +300,16 @@ export function VerificationWorkspace({ clinic }: { clinic: Clinic }) {
             <option value="NEEDS_REVIEW">Needs review</option>
           </select>
         </label>
-        <label>
-          Type
-          <select name="kind">
-            <option value="">All checks</option>
-            <option value="COVERAGE">Coverage</option>
-            <option value="BENEFITS">Benefits</option>
-          </select>
-        </label>
+        {!initialKind && (
+          <label>
+            Type
+            <select name="kind">
+              <option value="">All checks</option>
+              <option value="COVERAGE">Coverage</option>
+              <option value="BENEFITS">Benefits</option>
+            </select>
+          </label>
+        )
         <button type="submit">Apply filters</button>
       </form>
       {selected && (
