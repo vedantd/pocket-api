@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { Clinic } from "../lib/api";
+import { appointmentLabel } from "../lib/appointments";
 import { listPolicies } from "../lib/patients";
 import type { Patient, Policy } from "../lib/patients";
 import type { Submission } from "../lib/verifications";
@@ -31,6 +32,7 @@ export function PatientChecks({
   const [locked, setLocked] = useState(false);
   const [scheduling, setScheduling] = useState(false);
   const [scheduleLocked, setScheduleLocked] = useState(false);
+  const [appointmentNotice, setAppointmentNotice] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -62,6 +64,9 @@ export function PatientChecks({
         <h3>Clinical actions</h3>
         <p className="small">Verify coverage or schedule a visit.</p>
       </div>
+      {appointmentNotice && (
+        <output className="profile-notice">{appointmentNotice}</output>
+      )}
       {accepted && (
         <VerificationDetailPanel
           key={accepted.id}
@@ -72,7 +77,7 @@ export function PatientChecks({
       )}
       {error ? (
         <p role="alert">
-          Enabled policies unavailable. Use Refresh policies to try again.
+          Enabled policies unavailable. Return to insurance and refresh policies.
         </p>
       ) : policies?.length === 0 &&
         loaded?.policies.some((p) => p.sourceReviewRequired) ? (
@@ -147,6 +152,12 @@ export function PatientChecks({
                 patient={patient}
                 policies={policies}
                 onLockChange={setScheduleLocked}
+                onCreated={(appointment) => {
+                  setScheduling(false);
+                  setAppointmentNotice(
+                    "Appointment scheduled: " + appointmentLabel(appointment),
+                  );
+                }}
                 showHeading={false}
               />
             </FocusedDialog>

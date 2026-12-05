@@ -150,12 +150,14 @@ function PatientDetails({
   id,
   initialTab,
   onSaved,
+  onFinishOnboarding,
   onClose,
 }: {
   clinic: Clinic;
   id: string;
   initialTab: "overview" | "insurance";
   onSaved: () => void;
+  onFinishOnboarding: () => void;
   onClose: () => void;
 }) {
   const [patient, setPatient] = useState<Patient | null>(null);
@@ -268,7 +270,10 @@ function PatientDetails({
                 type="button"
                 aria-current={tab === value ? "page" : undefined}
                 onClick={() => {
-                  if (value !== "insurance") setOnboarding(false);
+                  if (value !== "insurance") {
+                    setOnboarding(false);
+                    onFinishOnboarding();
+                  }
                   setTab(value);
                 }}
               >
@@ -314,7 +319,10 @@ function PatientDetails({
               clinic={clinic}
               patientId={patient.id}
               onboarding={onboarding}
-              onFinishOnboarding={() => setOnboarding(false)}
+              onFinishOnboarding={() => {
+                setOnboarding(false);
+                onFinishOnboarding();
+              }}
               onChanged={() => {
                 setPolicyRevision((value) => value + 1);
                 onSaved();
@@ -472,6 +480,7 @@ export function PatientWorkspace({
           id={selected}
           initialTab={selected === onboardingId ? "insurance" : "overview"}
           onSaved={refresh}
+          onFinishOnboarding={() => setOnboardingId(null)}
           onClose={() => {
             onSelect(null);
             setOnboardingId(null);

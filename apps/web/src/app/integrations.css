@@ -72,3 +72,18 @@
   gap: 6px;
   min-width: 0;
 }
+
+.integration-connect:not(:disabled):hover {
+  background: var(--accent-hover);
+  color: white;
+  border-color: var(--accent-hover);
+}
+.integration-card {
+  max-width: 960px;
+}
+.integration-details {
+  background: var(--surface-subtle);
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}

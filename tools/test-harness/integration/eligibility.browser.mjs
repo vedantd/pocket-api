@@ -42,6 +42,34 @@ async function request(context, path, options = {}) {
   return response;
 }
 
+async function assertButtonContrast(button) {
+  await button.waitFor();
+  const ratio = () =>
+    button.evaluate(async (element) => {
+      await Promise.all(
+        element.getAnimations().map((animation) => animation.finished),
+      );
+      const style = getComputedStyle(element);
+      const luminance = (color) => {
+        const rgb = color
+          .match(/[0-9.]+/g)
+          .slice(0, 3)
+          .map(Number);
+        const linear = rgb.map((channel) => {
+          const s = channel / 255;
+          return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+        });
+        return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
+      };
+      const a = luminance(style.color);
+      const b = luminance(style.backgroundColor);
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    });
+  assert.ok((await ratio()) >= 4.5, "Primary action text contrast");
+  await button.hover();
+  assert.ok((await ratio()) >= 4.5, "Primary action hover text contrast");
+}
+
 async function isolatedContext(browser) {
   const context = await browser.newContext({
     viewport: { width: 1440, height: 900 },
@@ -371,7 +399,16 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
             .getByRole("button", { name: "Cancel", exact: true })
             .click();
           await page.getByText("No insurance policies yet").waitFor();
-          await page.getByRole("button", { name: "Skip for now" }).waitFor();
+          await page.getByRole("button", { name: "Skip for now" }).click();
+          await page.getByRole("button", { name: "Visits and checks" }).click();
+          await page
+            .getByRole("heading", { name: "Insurance required" })
+            .waitFor();
+          assert.equal(
+            await page.getByRole("button", { name: "New verification" }).count(),
+            0,
+          );
+          await page.getByRole("button", { name: "Manage insurance" }).click();
           await page
             .getByRole("button", { name: "Add insurance", exact: true })
             .click();
@@ -404,8 +441,23 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
             .getByRole("button", { name: "New verification", exact: true })
             .waitFor();
           assert.equal(await page.getByRole("dialog").count(), 0);
-
+          await assertButtonContrast(
+            page.getByRole("button", { name: "New verification", exact: true }),
+          );
+          await page
+            .getByRole("button", { name: "Schedule appointment", exact: true })
+            .click();
+          const patientBooking = page.getByRole("dialog", {
+            name: "Schedule a visit",
+          });
+          await patientBooking.waitFor();
+          await patientBooking
+            .getByRole("button", { name: "Close dialog" })
+            .click();
           assert.equal(await page.getByRole("dialog").count(), 0);
+          await page.screenshot({
+            path: resolve(screenshotDir, "patient-actions.png"),
+          });
           assert.equal(
             await page.getByRole("button", { name: "Save changes" }).count(),
             0,
@@ -516,6 +568,11 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
           await page
             .getByRole("heading", { name: "No matching verifications" })
             .waitFor();
+          await page.getByRole("button", { name: "Clear filters" }).click();
+          await active.waitFor();
+          await assertButtonContrast(
+            page.getByRole("button", { name: "New check", exact: true }),
+          );
           await page
             .getByRole("button", { name: "New check", exact: true })
             .click();
