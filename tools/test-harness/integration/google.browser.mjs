@@ -49,7 +49,9 @@ test("CC-BROWSER-002: Google sign-in through the real web proxy", async () => {
           await page
             .getByRole("button", { name: "Continue with Google" })
             .click();
-          await page.getByRole("heading", { name: "Choose a clinic" }).waitFor();
+          await page
+            .getByRole("heading", { name: "Choose a clinic" })
+            .waitFor();
           await page.getByText("Signed in as " + identity.email).waitFor();
           const actor = await context.request.get(webOrigin + "/v1/auth/me");
           assert.equal(actor.status(), 200);
