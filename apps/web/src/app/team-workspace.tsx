@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
+import { ApiError } from "../lib/api";
 import type { Clinic, ClinicRole } from "../lib/api";
 import {
   inviteMember,
@@ -10,20 +11,30 @@ import {
   updateMember,
 } from "../lib/team";
 import type { InvitableRole, Member, MemberPage } from "../lib/team";
+import { FocusedDialog } from "./focused-dialog";
+import { SelectField } from "./select-field";
 import "./workspace.css";
 import "./patient.css";
 import "./operations.css";
 
-function InviteForm({ clinic }: { clinic: Clinic }) {
+function InviteForm({
+  clinic,
+  onClose,
+  onSaved,
+}: {
+  clinic: Clinic;
+  onClose: () => void;
+  onSaved: (message: string) => void;
+}) {
   const pending = useRef(false);
   const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState("");
+  const [blocked, setBlocked] = useState(false);
+  const [error, setError] = useState("");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending.current) return;
-    const form = event.currentTarget;
-    const data = new FormData(form);
+    if (pending.current || blocked) return;
+    const data = new FormData(event.currentTarget);
     const email = String(data.get("email")).trim().toLowerCase();
     const role = String(data.get("role"));
     if (
@@ -34,26 +45,33 @@ function InviteForm({ clinic }: { clinic: Clinic }) {
         ...(clinic.role === "owner" ? ["administrator"] : []),
       ].includes(role)
     ) {
-      setFeedback("Use a synthetic .invalid email and an allowed role.");
+      setError("Use a synthetic .invalid email and an allowed role.");
       return;
     }
     pending.current = true;
     setBusy(true);
-    setFeedback("");
+    setError("");
     try {
       const result = await inviteMember(
         clinic.id,
         email,
         role as InvitableRole,
       );
-      setFeedback(
+      onSaved(
         result.delivered
           ? "Invitation sent. Retrieve the code from the local test mailbox."
           : "Invitation created, but email delivery was not confirmed.",
       );
-      form.reset();
-    } catch {
-      setFeedback("Invitation not confirmed. Review before trying again.");
+    } catch (failure) {
+      const rejected =
+        failure instanceof ApiError &&
+        [400, 401, 403, 404, 409, 429].includes(failure.status);
+      setBlocked(!rejected);
+      setError(
+        rejected
+          ? "Invitation rejected. Check the email, role and your access."
+          : "Invitation not confirmed. Review the test mailbox before trying again.",
+      );
     } finally {
       pending.current = false;
       setBusy(false);
@@ -61,30 +79,50 @@ function InviteForm({ clinic }: { clinic: Clinic }) {
   }
 
   return (
-    <form className="stack invite-form" onSubmit={submit}>
-      <div>
-        <h3>Invite synthetic team member</h3>
-        <p className="small">Assign access before sending an invitation.</p>
-      </div>
-      <label>
-        Email
-        <input name="email" type="email" maxLength={254} required />
-      </label>
-      <label>
-        Role
-        <select name="role">
-          <option value="viewer">Viewer</option>
-          <option value="staff">Staff</option>
-          {clinic.role === "owner" && (
-            <option value="administrator">Administrator</option>
-          )}
-        </select>
-      </label>
-      <button type="submit" disabled={busy}>
-        Send invitation
-      </button>
-      {feedback && <output>{feedback}</output>}
-    </form>
+    <FocusedDialog
+      title="Invite team member"
+      description="Use a synthetic email ending in .invalid."
+      busy={busy}
+      onClose={onClose}
+    >
+      <form className="stack" onSubmit={submit}>
+        <fieldset disabled={busy || blocked}>
+          <label>
+            Email
+            <input name="email" type="email" maxLength={254} required />
+          </label>
+          <div className="ds-field">
+            <span>Role</span>
+            <SelectField
+              label="Role"
+              name="role"
+              defaultValue="viewer"
+              disabled={busy || blocked}
+              options={[
+                { value: "viewer", label: "Viewer" },
+                { value: "staff", label: "Staff" },
+                ...(clinic.role === "owner"
+                  ? [{ value: "administrator", label: "Administrator" }]
+                  : []),
+              ]}
+            />
+          </div>
+          <p className="small">
+            Viewers read clinic records. Staff manage patients and requests.
+            Administrators manage staff access.
+          </p>
+        </fieldset>
+        {error && <p role="alert">{error}</p>}
+        <footer className="focused-dialog-actions">
+          <button type="button" disabled={busy} onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" disabled={busy || blocked}>
+            {busy ? "Sending…" : "Send invitation"}
+          </button>
+        </footer>
+      </form>
+    </FocusedDialog>
   );
 }
 
@@ -97,11 +135,12 @@ function MemberActions({
   clinic: Clinic;
   member: Member;
   actorId: string;
-  onChanged: () => void;
+  onChanged: (message: string) => void;
 }) {
+  const [mode, setMode] = useState<"role" | "remove" | null>(null);
   const [role, setRole] = useState(member.role);
-  const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [blocked, setBlocked] = useState(false);
   const [error, setError] = useState("");
   const pending = useRef(false);
   const roles: ClinicRole[] =
@@ -109,20 +148,28 @@ function MemberActions({
       ? ["owner", "administrator", "staff", "viewer"]
       : ["staff", "viewer"];
 
-  async function mutate(operation: () => Promise<unknown>) {
-    if (pending.current) return;
+  async function mutate(operation: () => Promise<unknown>, message: string) {
+    if (pending.current || blocked) return;
     pending.current = true;
     setBusy(true);
     setError("");
     try {
       await operation();
-      onChanged();
+      setMode(null);
+      onChanged(message);
     } catch {
-      setError("Change not confirmed. Refresh and check permissions.");
+      setBlocked(true);
+      setError("Change not confirmed. Close and refresh before trying again.");
     } finally {
       pending.current = false;
       setBusy(false);
     }
+  }
+
+  function open(next: "role" | "remove") {
+    setRole(member.role);
+    setError("");
+    setMode(next);
   }
 
   if (member.userId === actorId || !roles.includes(member.role)) {
@@ -130,59 +177,87 @@ function MemberActions({
   }
 
   return (
-    <div className="stack member-actions">
-      <label>
-        New role
-        <select
-          value={role}
-          disabled={busy || confirm}
-          onChange={(event) => setRole(event.target.value as ClinicRole)}
-        >
-          {roles.map((value) => (
-            <option key={value}>{value}</option>
-          ))}
-        </select>
-      </label>
-      <button
-        type="button"
-        disabled={busy || confirm || role === member.role}
-        onClick={() =>
-          void mutate(() => updateMember(clinic.id, member.userId, role))
-        }
-      >
-        Save role
+    <div className="directory-actions">
+      <button type="button" disabled={blocked} onClick={() => open("role")}>
+        Change role
       </button>
-      {confirm ? (
-        <>
-          <button
-            className="operations-danger"
-            type="button"
-            disabled={busy}
-            onClick={() =>
-              void mutate(() => removeMember(clinic.id, member.userId))
-            }
-          >
-            Confirm removal
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => setConfirm(false)}
-          >
-            Keep member
-          </button>
-        </>
-      ) : (
-        <button
-          className="operations-danger"
-          type="button"
-          disabled={busy}
-          onClick={() => setConfirm(true)}
-        >
-          Remove member
-        </button>
+      <button
+        className="operations-danger"
+        type="button"
+        disabled={blocked}
+        onClick={() => open("remove")}
+      >
+        Remove member
+      </button>
+      {blocked && !mode && (
+        <p role="alert">Refresh before making another change.</p>
       )}
-      {error && <p role="alert">{error}</p>}
+      {mode && (
+        <FocusedDialog
+          title={mode === "role" ? "Change member role" : "Remove member"}
+          description={member.email}
+          busy={busy}
+          onClose={() => setMode(null)}
+        >
+          <div className="stack">
+            {mode === "role" ? (
+              <div className="ds-field">
+                <span>New role</span>
+                <SelectField
+                  label="New role"
+                  value={role}
+                  disabled={busy || blocked}
+                  onValueChange={(value) => setRole(value as ClinicRole)}
+                  options={roles.map((value) => ({
+                    value,
+                    label: value[0]?.toUpperCase() + value.slice(1),
+                  }))}
+                />
+              </div>
+            ) : (
+              <p>This member will lose access to this clinic.</p>
+            )}
+            {error && <p role="alert">{error}</p>}
+            <footer className="focused-dialog-actions">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setMode(null)}
+              >
+                Cancel
+              </button>
+              {mode === "role" ? (
+                <button
+                  type="button"
+                  disabled={busy || blocked || role === member.role}
+                  onClick={() =>
+                    void mutate(
+                      () => updateMember(clinic.id, member.userId, role),
+                      "Member role updated.",
+                    )
+                  }
+                >
+                  {busy ? "Saving…" : "Save role"}
+                </button>
+              ) : (
+                <button
+                  className="operations-danger"
+                  type="button"
+                  disabled={busy || blocked}
+                  onClick={() =>
+                    void mutate(
+                      () => removeMember(clinic.id, member.userId),
+                      "Member removed.",
+                    )
+                  }
+                >
+                  {busy ? "Removing…" : "Confirm removal"}
+                </button>
+              )}
+            </footer>
+          </div>
+        </FocusedDialog>
+      )}
     </div>
   );
 }
@@ -200,7 +275,7 @@ function Members({
   cursor: string | null;
   previous: (() => void) | undefined;
   next: (id: string) => void;
-  refresh: () => void;
+  refresh: (message: string) => void;
 }) {
   const [page, setPage] = useState<MemberPage | null>(null);
   const [error, setError] = useState(false);
@@ -292,9 +367,12 @@ export function TeamWorkspace({
 }) {
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [revision, setRevision] = useState(0);
+  const [inviting, setInviting] = useState(false);
+  const [notice, setNotice] = useState("");
   const cursor = cursors.at(-1) ?? null;
 
-  function refresh() {
+  function refresh(message = "") {
+    setNotice(message);
     setCursors([null]);
     setRevision((value) => value + 1);
   }
@@ -310,13 +388,30 @@ export function TeamWorkspace({
           <h2>Team</h2>
           <p className="small">Manage clinic memberships and access roles.</p>
         </div>
-        <button type="button" onClick={refresh}>
-          Refresh
-        </button>
+        <div className="workspace-actions">
+          <button type="button" onClick={() => refresh()}>
+            Refresh
+          </button>
+          <button
+            type="button"
+            className="directory-primary"
+            onClick={() => setInviting(true)}
+          >
+            Invite member
+          </button>
+        </div>
       </header>
-      <div className="worklist-card patient-panel">
-        <InviteForm clinic={clinic} />
-      </div>
+      {notice && <output className="profile-notice">{notice}</output>}
+      {inviting && (
+        <InviteForm
+          clinic={clinic}
+          onClose={() => setInviting(false)}
+          onSaved={(message) => {
+            setInviting(false);
+            refresh(message);
+          }}
+        />
+      )}
       <Members
         key={clinic.id + ":" + revision + ":" + cursor}
         clinic={clinic}

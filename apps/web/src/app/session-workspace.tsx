@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { AccountSecurity } from "./account-security";
 import { EntryFrame } from "./entry-frame";
@@ -19,6 +19,9 @@ import {
 import type { Actor, Clinic } from "../lib/api";
 import { acceptInvitation } from "../lib/team";
 import { ClinicShell } from "./clinic-shell";
+import { SelectField } from "./select-field";
+import { readWorkspaceRoute, workspaceUrl } from "../lib/workspace-route";
+import type { WorkspaceRoute } from "../lib/workspace-route";
 
 type Screen = "login" | "register" | "verify";
 type Session =
@@ -63,13 +66,17 @@ export function SessionWorkspace() {
   const [notice, setNotice] = useState("");
   const [selected, setSelected] = useState("");
   const [creating, setCreating] = useState(false);
-  const [opened, setOpened] = useState(false);
+  const [route, setRoute] = useState<WorkspaceRoute>("auto");
   const [googleEnabled, setGoogleEnabled] = useState(false);
   const [securityOpen, setSecurityOpen] = useState(false);
   const [linkReady, setLinkReady] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
+    const readRoute = () =>
+      setRoute(readWorkspaceRoute(window.location.search));
+    readRoute();
+    window.addEventListener("popstate", readRoute);
     void loadSession(controller.signal).then((result) => {
       if (!controller.signal.aborted) setSession(result);
     });
@@ -99,15 +106,40 @@ export function SessionWorkspace() {
         url.pathname + url.search + url.hash,
       );
     }
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      window.removeEventListener("popstate", readRoute);
+    };
   }, []);
+
+  const navigate = useCallback((next: WorkspaceRoute, replace = false) => {
+    const url = workspaceUrl(next);
+    if (window.location.pathname + window.location.search !== url) {
+      if (replace) window.history.replaceState(null, "", url);
+      else window.history.pushState(null, "", url);
+    }
+    setRoute(next);
+  }, []);
+
+  useEffect(() => {
+    if (
+      session.state === "authenticated" &&
+      route === "auto" &&
+      session.clinics.length === 1
+    ) {
+      const clinic = session.clinics[0];
+      if (clinic) {
+        navigate({ clinicId: clinic.id, view: "verifications" }, true);
+      }
+    }
+  }, [session, route, navigate]);
 
   async function refresh() {
     setSession({ state: "loading" });
     const result = await loadSession();
     if (result.state !== "authenticated") {
       setSelected("");
-      setOpened(false);
+      navigate("auto", true);
     }
     setSession(result);
   }
@@ -175,6 +207,12 @@ export function SessionWorkspace() {
       setSession(result);
       setSelected(clinic.id);
       setCreating(false);
+      if (
+        result.state === "authenticated" &&
+        result.clinics.some((item) => item.id === clinic.id)
+      ) {
+        navigate({ clinicId: clinic.id, view: "verifications" });
+      }
     });
   }
 
@@ -193,9 +231,14 @@ export function SessionWorkspace() {
       const updated = await loadSession();
       setSession(updated);
       setSelected(result.organizationId);
-      setOpened(false);
       setCreating(false);
-      setNotice("Invitation accepted. Select your clinic to continue.");
+      if (
+        updated.state === "authenticated" &&
+        updated.clinics.some((item) => item.id === result.organizationId)
+      ) {
+        navigate({ clinicId: result.organizationId, view: "verifications" });
+      }
+      setNotice("Invitation accepted.");
     });
   }
 
@@ -204,7 +247,7 @@ export function SessionWorkspace() {
       await logout();
       setSelected("");
       setCreating(false);
-      setOpened(false);
+      navigate("auto", true);
       setEmail("");
       changeScreen("login");
       setSecurityOpen(false);
@@ -385,23 +428,42 @@ export function SessionWorkspace() {
         onClose={() => {
           setSecurityOpen(false);
           setLinkReady(false);
-          setOpened(false);
         }}
       />
     );
   }
+  const activeClinic =
+    typeof route === "object"
+      ? session.clinics.find((item) => item.id === route.clinicId)
+      : undefined;
   const clinic = session.clinics.find((item) => item.id === selected);
-  if (clinic && opened) {
+  if (activeClinic && typeof route === "object") {
     return (
       <>
         {feedback}
         <ClinicShell
           actor={session.actor}
-          clinic={clinic}
+          clinic={activeClinic}
+          view={route.view}
+          recordId={route.recordId ?? null}
+          onNavigate={(view, recordId) =>
+            navigate({
+              clinicId: activeClinic.id,
+              view,
+              ...(recordId ? { recordId } : {}),
+            })
+          }
           clinics={session.clinics}
           busy={busy}
-          onSwitch={setSelected}
-          onManage={() => setOpened(false)}
+          onSwitch={(clinicId) => {
+            if (session.clinics.some((item) => item.id === clinicId)) {
+              navigate({ clinicId, view: "verifications" });
+            }
+          }}
+          onManage={() => {
+            setSelected(activeClinic.id);
+            navigate("clinics");
+          }}
           onSecurity={() => setSecurityOpen(true)}
           onRefresh={() => void refresh()}
           onLogout={signOut}
@@ -425,21 +487,20 @@ export function SessionWorkspace() {
           Account security
         </button>
         {session.clinics.length > 0 && (
-          <label>
-            Clinic
-            <select
+          <div className="ds-field">
+            <span>Clinic</span>
+            <SelectField
+              label="Clinic"
               value={selected}
               disabled={busy}
-              onChange={(event) => setSelected(event.target.value)}
-            >
-              <option value="">Select a clinic</option>
-              {session.clinics.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name} ({item.role})
-                </option>
-              ))}
-            </select>
-          </label>
+              onValueChange={setSelected}
+              placeholder="Select a clinic"
+              options={session.clinics.map((item) => ({
+                value: item.id,
+                label: `${item.name} (${item.role})`,
+              }))}
+            />
+          </div>
         )}
         {clinic && (
           <div className="selection">
@@ -449,7 +510,9 @@ export function SessionWorkspace() {
             </span>
             <button
               type="button"
-              onClick={() => setOpened(true)}
+              onClick={() =>
+                navigate({ clinicId: clinic.id, view: "verifications" })
+              }
               disabled={busy}
             >
               Open workspace

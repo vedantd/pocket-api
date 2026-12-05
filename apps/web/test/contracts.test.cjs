@@ -6,7 +6,12 @@ const {
   worklistRequest,
   submitVerification,
 } = require("../src/lib/verifications.ts");
-const { utcSchedule, appointmentLabel } = require("../src/lib/appointments.ts");
+const {
+  utcSchedule,
+  appointmentLabel,
+  clinicSchedule,
+  localAppointmentTime,
+} = require("../src/lib/appointments.ts");
 
 const clinic = "11111111-1111-4111-8111-111111111111";
 
@@ -95,4 +100,67 @@ test("verification retries preserve the exact key and request body", async (t) =
   assert.equal(requests.length, 2);
   assert.deepEqual(requests[0], requests[1]);
   assert.equal(requests[0].key, key);
+});
+
+test("clinic scheduling resolves local time independently of browser zone", () => {
+  assert.deepEqual(clinicSchedule("2026-12-05T09:30", "America/New_York"), {
+    scheduledAt: "2026-12-05T14:30:00.000Z",
+    timeZone: "America/New_York",
+  });
+  assert.deepEqual(clinicSchedule("2026-07-05T09:30", "America/New_York"), {
+    scheduledAt: "2026-07-05T13:30:00.000Z",
+    timeZone: "America/New_York",
+  });
+  assert.equal(
+    localAppointmentTime("2026-12-05T14:30:00.000Z", "America/New_York"),
+    "2026-12-05T09:30",
+  );
+});
+
+test("clinic scheduling rejects daylight-saving gaps and overlaps", () => {
+  assert.throws(
+    () => clinicSchedule("2026-03-08T02:30", "America/New_York"),
+    /does not exist/,
+  );
+  assert.throws(
+    () => clinicSchedule("2026-11-01T01:30", "America/New_York"),
+    /occurs twice/,
+  );
+  assert.throws(() => clinicSchedule("2026-02-30T09:00", "America/New_York"));
+  assert.throws(() => clinicSchedule("2026-12-05T09:00", "Invalid/Zone"));
+});
+
+test("workspace record routes preserve only validated opaque identifiers", () => {
+  const {
+    readWorkspaceRoute,
+    workspaceUrl,
+  } = require("../src/lib/workspace-route.ts");
+  const recordId = "22222222-2222-4222-8222-222222222222";
+  const route = { clinicId: clinic, view: "patients", recordId };
+  assert.deepEqual(readWorkspaceRoute(workspaceUrl(route).slice(1)), route);
+  const appointmentRoute = { ...route, view: "appointments" };
+  assert.deepEqual(
+    readWorkspaceRoute(workspaceUrl(appointmentRoute).slice(1)),
+    appointmentRoute,
+  );
+  assert.deepEqual(
+    readWorkspaceRoute("?clinic=" + clinic + "&view=patients&record=Jane"),
+    { clinicId: clinic, view: "patients" },
+  );
+  assert.deepEqual(
+    readWorkspaceRoute("?clinic=" + clinic + "&view=team&record=" + recordId),
+    { clinicId: clinic, view: "team" },
+  );
+  assert.equal(
+    readWorkspaceRoute("?clinic=invalid&view=patients&record=" + recordId),
+    "clinics",
+  );
+  assert.equal(
+    workspaceUrl({ ...route, recordId: "private-patient-data" }),
+    "/?clinic=" + clinic + "&view=patients",
+  );
+  assert.equal(
+    workspaceUrl({ ...route, view: "audit" }),
+    "/?clinic=" + clinic + "&view=audit",
+  );
 });

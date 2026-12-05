@@ -1,20 +1,27 @@
 "use client";
 
 import { useState } from "react";
+import type { Actor, Clinic } from "../lib/api";
+import type { WorkspaceView } from "../lib/workspace-route";
 import { AppointmentWorkspace } from "./appointment-workspace";
 import { AuditWorkspace } from "./audit-workspace";
 import { Brand } from "./brand";
 import { NavigationIcon } from "./navigation-icon";
 import { PatientWorkspace } from "./patient-workspace";
-import type { Actor, Clinic } from "../lib/api";
+import { SelectField } from "./select-field";
+import { TodayWorkspace } from "./today-workspace";
 import { TeamWorkspace } from "./team-workspace";
 import { VerificationWorkspace } from "./verification-workspace";
+import "./shell.css";
 
 interface Props {
   actor: Actor;
   clinic: Clinic;
   clinics: Clinic[];
   busy: boolean;
+  view: WorkspaceView;
+  recordId: string | null;
+  onNavigate: (view: WorkspaceView, recordId?: string) => void;
   onSwitch: (id: string) => void;
   onManage: () => void;
   onSecurity: () => void;
@@ -22,95 +29,193 @@ interface Props {
   onLogout: () => void;
 }
 
+const titles: Record<WorkspaceView, string> = {
+  today: "Today",
+  verifications: "All checks",
+  eligibility: "Eligibility checks",
+  benefits: "Benefit checks",
+  patients: "Patients",
+  appointments: "Appointments",
+  team: "Team",
+  audit: "Audit history",
+};
+
 export function ClinicShell({
   actor,
   clinic,
   clinics,
   busy,
+  view,
+  recordId,
+  onNavigate,
   onSwitch,
   onManage,
   onSecurity,
   onRefresh,
   onLogout,
 }: Props) {
-  const [view, setView] = useState<
-    "verifications" | "patients" | "appointments" | "audit" | "team"
-  >("verifications");
+  const [requestsOpen, setRequestsOpen] = useState(true);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const canAudit = clinic.role === "owner" || clinic.role === "administrator";
   const activeView =
     (view === "audit" || view === "team") && !canAudit ? "verifications" : view;
+  const requestView = ["verifications", "eligibility", "benefits"].includes(
+    activeView,
+  );
+  const settingsView = activeView === "audit" || activeView === "team";
+  const requestsVisible = requestsOpen || requestView;
+  const settingsVisible = settingsOpen || settingsView;
+
+  function navigate(next: WorkspaceView) {
+    onNavigate(next);
+  }
+
   return (
-    <main className="clinic-shell">
+    <main className="clinic-shell" data-collapsed={collapsed}>
       <aside className="clinic-sidebar" aria-label="Clinic navigation">
-        <Brand />
-        <label className="clinic-picker">
-          Clinic
-          <select
+        <div className="shell-brand">
+          <Brand />
+          <button
+            type="button"
+            className="sidebar-toggle"
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            onClick={() => setCollapsed((value) => !value)}
+          >
+            <NavigationIcon name="sidebar" />
+          </button>
+        </div>
+        <div className="clinic-picker">
+          <span>Clinic</span>
+          <SelectField
+            label="Clinic"
             value={clinic.id}
             disabled={busy}
-            onChange={(event) => onSwitch(event.target.value)}
-          >
-            {clinics.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </select>
-        </label>
+            onValueChange={onSwitch}
+            options={clinics.map((item) => ({
+              value: item.id,
+              label: item.name,
+            }))}
+          />
+        </div>
         <span className="clinic-role">{clinic.role}</span>
         <nav aria-label="Workspace">
           <p className="nav-caption">Workspace</p>
           <button
             type="button"
-            aria-current={activeView === "verifications" ? "page" : undefined}
-            onClick={() => setView("verifications")}
+            aria-label="Today"
+            title="Today"
+            aria-current={activeView === "today" ? "page" : undefined}
+            onClick={() => navigate("today")}
+          >
+            <NavigationIcon name="today" />
+            <span className="nav-label">Today</span>
+          </button>
+          <button
+            type="button"
+            aria-label="Requests"
+            title="Requests"
+            aria-expanded={requestsVisible}
+            data-active={requestView}
+            onClick={() => {
+              if (collapsed) setCollapsed(false);
+              else if (!requestView) setRequestsOpen((value) => !value);
+              else navigate("verifications");
+            }}
           >
             <NavigationIcon name="checks" />
-            Verifications
+            <span className="nav-label">Requests</span>
           </button>
+          {requestsVisible && (
+            <div className="nav-children">
+              {(["verifications", "eligibility", "benefits"] as const).map(
+                (item) => (
+                  <button
+                    key={item}
+                    type="button"
+                    aria-current={activeView === item ? "page" : undefined}
+                    onClick={() => navigate(item)}
+                  >
+                    {titles[item]}
+                  </button>
+                ),
+              )}
+            </div>
+          )}
           <button
             type="button"
+            aria-label="Patients"
+            title="Patients"
             aria-current={activeView === "patients" ? "page" : undefined}
-            onClick={() => setView("patients")}
+            onClick={() => navigate("patients")}
           >
             <NavigationIcon name="patients" />
-            Patients
+            <span className="nav-label">Patients</span>
           </button>
           <button
             type="button"
+            aria-label="Appointments"
+            title="Appointments"
             aria-current={activeView === "appointments" ? "page" : undefined}
-            onClick={() => setView("appointments")}
+            onClick={() => navigate("appointments")}
           >
             <NavigationIcon name="appointments" />
-            Appointments
+            <span className="nav-label">Appointments</span>
           </button>
-          {canAudit && (
-            <button
-              type="button"
-              aria-current={activeView === "audit" ? "page" : undefined}
-              onClick={() => setView("audit")}
-            >
-              <NavigationIcon name="audit" />
-              Audit history
-            </button>
-          )}
-          {canAudit && (
-            <button
-              type="button"
-              aria-current={activeView === "team" ? "page" : undefined}
-              onClick={() => setView("team")}
-            >
-              <NavigationIcon name="team" />
-              Team
-            </button>
-          )}
-          <button type="button" onClick={onManage} disabled={busy}>
-            <NavigationIcon name="clinics" />
-            Manage clinics
+          <p className="nav-caption">Administration</p>
+          <button
+            type="button"
+            aria-label="Settings"
+            title="Settings"
+            aria-expanded={settingsVisible}
+            data-active={settingsView}
+            onClick={() => {
+              if (collapsed) {
+                setCollapsed(false);
+                setSettingsOpen(true);
+              } else if (!settingsView) {
+                setSettingsOpen((value) => !value);
+              }
+            }}
+          >
+            <NavigationIcon name="settings" />
+            <span className="nav-label">Settings</span>
           </button>
+          {settingsVisible && (
+            <div className="nav-children">
+              {canAudit && (
+                <>
+                  <button
+                    type="button"
+                    aria-current={activeView === "team" ? "page" : undefined}
+                    onClick={() => navigate("team")}
+                  >
+                    Team
+                  </button>
+                  <button
+                    type="button"
+                    aria-current={activeView === "audit" ? "page" : undefined}
+                    onClick={() => navigate("audit")}
+                  >
+                    Audit history
+                  </button>
+                </>
+              )}
+              <button type="button" onClick={onManage} disabled={busy}>
+                Manage clinics
+              </button>
+              <button type="button" onClick={onSecurity} disabled={busy}>
+                Account security
+              </button>
+              <button type="button" onClick={onRefresh} disabled={busy}>
+                Refresh access
+              </button>
+            </div>
+          )}
         </nav>
         <div className="sidebar-footer">
-          <div className="sidebar-account">
+          <div className="sidebar-account" title={actor.email}>
             <span className="account-avatar" aria-hidden="true">
               {actor.email.slice(0, 1).toUpperCase()}
             </span>
@@ -120,39 +225,76 @@ export function ClinicShell({
             </div>
           </div>
           <p className="demo-indicator">Synthetic demo only</p>
-          <button type="button" onClick={onSecurity} disabled={busy}>
-            Account security
-          </button>
-          <button type="button" onClick={onRefresh} disabled={busy}>
-            <NavigationIcon name="refresh" />
-            Refresh access
-          </button>
-          <button type="button" onClick={onLogout} disabled={busy}>
+          <button
+            type="button"
+            aria-label="Sign out"
+            title="Sign out"
+            onClick={onLogout}
+            disabled={busy}
+          >
             <NavigationIcon name="logout" />
-            Sign out
+            <span className="nav-label">Sign out</span>
           </button>
         </div>
       </aside>
       <section className="clinic-content" aria-label="Clinic workspace">
-        {activeView === "verifications" && (
-          <VerificationWorkspace key={clinic.id} clinic={clinic} />
-        )}
-        {activeView === "patients" && (
-          <PatientWorkspace key={clinic.id} clinic={clinic} />
-        )}
-        {activeView === "appointments" && (
-          <AppointmentWorkspace key={clinic.id} clinic={clinic} />
-        )}
-        {activeView === "team" && (
-          <TeamWorkspace
-            key={clinic.id}
-            clinic={clinic}
-            actorId={actor.userId}
-          />
-        )}
-        {activeView === "audit" && (
-          <AuditWorkspace key={clinic.id} clinic={clinic} />
-        )}
+        <header className="workspace-breadcrumb">
+          <span>
+            {requestView ? "Requests" : settingsView ? "Settings" : "Workspace"}
+          </span>
+          <span aria-hidden="true">/</span>
+          <strong>{titles[activeView]}</strong>
+        </header>
+        <div className="workspace-body">
+          {activeView === "today" && (
+            <TodayWorkspace
+              key={clinic.id}
+              clinic={clinic}
+              onNavigate={navigate}
+            />
+          )}
+          {requestView && (
+            <VerificationWorkspace
+              key={clinic.id + ":" + activeView}
+              clinic={clinic}
+              selected={recordId}
+              onSelect={(id) => onNavigate(activeView, id ?? undefined)}
+              initialKind={
+                activeView === "eligibility"
+                  ? "COVERAGE"
+                  : activeView === "benefits"
+                    ? "BENEFITS"
+                    : undefined
+              }
+            />
+          )}
+          {activeView === "patients" && (
+            <PatientWorkspace
+              key={clinic.id}
+              clinic={clinic}
+              selected={recordId}
+              onSelect={(id) => onNavigate("patients", id ?? undefined)}
+            />
+          )}
+          {activeView === "appointments" && (
+            <AppointmentWorkspace
+              key={clinic.id}
+              clinic={clinic}
+              selected={recordId}
+              onSelect={(id) => onNavigate("appointments", id ?? undefined)}
+            />
+          )}
+          {activeView === "team" && (
+            <TeamWorkspace
+              key={clinic.id}
+              clinic={clinic}
+              actorId={actor.userId}
+            />
+          )}
+          {activeView === "audit" && (
+            <AuditWorkspace key={clinic.id} clinic={clinic} />
+          )}
+        </div>
       </section>
     </main>
   );

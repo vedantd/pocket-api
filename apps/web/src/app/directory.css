@@ -21,6 +21,7 @@
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
 }
 
 .directory-search label {
@@ -34,9 +35,9 @@
 
 .directory-search input,
 .directory-search button {
-  min-height: 40px;
-  padding: 9px 12px;
-  font: inherit;
+  min-height: var(--control-height);
+  padding: 8px 12px;
+  font-size: 13px;
   border-radius: var(--radius);
 }
 
@@ -144,4 +145,78 @@
     flex-basis: 100%;
     margin: 0;
   }
+}
+
+.patient-profile {
+  gap: 20px;
+}
+
+.profile-back button {
+  border-color: transparent;
+  background: transparent;
+  padding-left: 0;
+  color: var(--muted);
+}
+
+.patient-profile .patient-identity {
+  background: var(--surface);
+  padding: 20px;
+}
+
+.profile-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.profile-name h3 {
+  font-size: 22px;
+  letter-spacing: -0.025em;
+}
+
+.profile-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.profile-tabs button {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  padding: 10px 2px;
+}
+
+.profile-tabs button[aria-current="page"] {
+  border-bottom-color: var(--accent);
+  color: var(--accent);
+}
+
+.profile-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  gap: 16px;
+  margin: 0;
+}
+
+.profile-facts dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.profile-facts dd {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.profile-notice {
+  display: block;
+  border: 1px solid #c9e5d3;
+  background: var(--success-soft);
+  color: var(--success);
+  border-radius: 8px;
+  padding: 10px 14px;
 }

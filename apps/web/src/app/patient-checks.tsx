@@ -6,6 +6,8 @@ import { listPolicies } from "../lib/patients";
 import type { Patient, Policy } from "../lib/patients";
 import type { Submission } from "../lib/verifications";
 import { AppointmentForm } from "./appointment-form";
+import { FocusedDialog } from "./focused-dialog";
+import { VerificationDetailPanel } from "./verification-detail";
 import { VerificationSubmit } from "./verification-submit";
 
 export function PatientChecks({
@@ -23,6 +25,8 @@ export function PatientChecks({
   } | null>(null);
   const [error, setError] = useState(false);
   const [accepted, setAccepted] = useState<Submission | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [locked, setLocked] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -49,9 +53,12 @@ export function PatientChecks({
         <p className="small">Verify coverage or schedule a visit.</p>
       </div>
       {accepted && (
-        <output className="selection">
-          Check accepted: {accepted.id}. Open Verifications to track its status.
-        </output>
+        <VerificationDetailPanel
+          key={accepted.id}
+          clinic={clinic}
+          id={accepted.id}
+          onClose={() => setAccepted(null)}
+        />
       )}
       {error ? (
         <p role="alert">
@@ -59,12 +66,33 @@ export function PatientChecks({
         </p>
       ) : policies ? (
         <div className="clinical-actions">
-          <VerificationSubmit
-            clinic={clinic}
-            patient={patient}
-            policies={policies}
-            onAccepted={setAccepted}
-          />
+          {!accepted && (
+            <button
+              type="button"
+              className="directory-primary"
+              onClick={() => setCreating(true)}
+            >
+              New verification
+            </button>
+          )}
+          {creating && (
+            <FocusedDialog
+              title="New verification"
+              busy={locked}
+              onClose={() => setCreating(false)}
+            >
+              <VerificationSubmit
+                clinic={clinic}
+                patient={patient}
+                policies={policies}
+                onLockChange={setLocked}
+                onAccepted={(result) => {
+                  setCreating(false);
+                  setAccepted(result);
+                }}
+              />
+            </FocusedDialog>
+          )}
           <AppointmentForm
             clinic={clinic}
             patient={patient}

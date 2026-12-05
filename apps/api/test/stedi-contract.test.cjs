@@ -1,8 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const {
-  normalizeStediCoverage,
-} = require("../dist/worker/stedi-coverage");
+const { normalizeStediCoverage } = require("../dist/worker/stedi-coverage");
 const {
   STEDI_SANDBOX_FIXTURE,
 } = require("../dist/worker/stedi-sandbox-coverage-provider");
@@ -61,13 +59,16 @@ test("STEDI-CONTRACT-001: explicit active/inactive general coverage", () => {
 });
 
 for (const code of ["42", "43", "72", "73", "75", "79", "80"]) {
-  test("STEDI-CONTRACT-AAA-" + code + ": payer error is not inactive coverage", () => {
-    const raw = response();
-    raw.errors = [{ code, followupAction: "Please Correct and Resubmit" }];
-    assert.deepEqual(normalizeStediCoverage(raw, snapshot), {
-      kind: "UNCERTAIN",
-    });
-  });
+  test(
+    "STEDI-CONTRACT-AAA-" + code + ": payer error is not inactive coverage",
+    () => {
+      const raw = response();
+      raw.errors = [{ code, followupAction: "Please Correct and Resubmit" }];
+      assert.deepEqual(normalizeStediCoverage(raw, snapshot), {
+        kind: "UNCERTAIN",
+      });
+    },
+  );
 }
 
 const cases = [
