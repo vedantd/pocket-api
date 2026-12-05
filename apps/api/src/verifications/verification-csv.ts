@@ -2,7 +2,10 @@
 // spreadsheet formula prefixes (including those after leading whitespace).
 // A CSV export is a report, not a lossless source-data serialization.
 export function csvCell(value: string | number | null): string {
-  const clean = String(value ?? "").replace(/[\u0000-\u001f\u007f]/g, " ");
+  const clean = Array.from(String(value ?? ""), (character) => {
+    const code = character.charCodeAt(0);
+    return code < 32 || code === 127 ? " " : character;
+  }).join("");
   const safe = /^\s*[=+@-]/u.test(clean) ? "'" + clean : clean;
   return '"' + safe.replaceAll('"', '""') + '"';
 }
