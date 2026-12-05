@@ -1,3 +1,4 @@
+import type { StediDiagnosticSink } from "./stedi-coverage";
 import type { CoverageProviderRequest } from "./coverage-provider";
 import {
   STEDI_SANDBOX_FIXTURE,
@@ -17,6 +18,7 @@ export async function checkStediSandboxCoverage(
   key: string,
   serviceDate: string,
   transport: typeof fetch = fetch,
+  diagnostic?: StediDiagnosticSink,
 ): Promise<SandboxCheckResult> {
   const f = STEDI_SANDBOX_FIXTURE;
   const id = "00000000-0000-4000-8000-000000000001";
@@ -53,11 +55,14 @@ export async function checkStediSandboxCoverage(
     !Number.isFinite(date.getTime()) ||
     date.toISOString().slice(0, 10) !== serviceDate
   ) {
+    diagnostic?.("REQUEST_REJECTED");
     return "REJECTED";
   }
-  const result = await new StediSandboxCoverageProvider(key, transport).verify(
-    request,
-  );
+  const result = await new StediSandboxCoverageProvider(
+    key,
+    transport,
+    diagnostic,
+  ).verify(request);
   if (result.kind !== "EVIDENCE") return result.kind;
   if (result.evidence.provider !== "STEDI") return "UNEXPECTED_RESULT";
   return result.evidence.coverage === "UNKNOWN"

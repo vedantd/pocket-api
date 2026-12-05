@@ -42,6 +42,12 @@ test("revision classification cannot turn stale or conflicting evidence into a r
     classifySourceRevision(prior, newer, false),
     "CHANGED_REQUIRES_REVIEW",
   );
-  assert.equal(classifySourceRevision(prior, "invalid", true), "INVALID_REVISION");
-  assert.equal(classifySourceRevision("invalid", newer, true), "INVALID_REVISION");
+  assert.equal(
+    classifySourceRevision(prior, "invalid", true),
+    "INVALID_REVISION",
+  );
+  assert.equal(
+    classifySourceRevision("invalid", newer, true),
+    "INVALID_REVISION",
+  );
 });

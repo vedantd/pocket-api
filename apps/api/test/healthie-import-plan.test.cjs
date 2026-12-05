@@ -150,8 +150,16 @@ test("import preparation fails closed for unsupported or unversioned data", asyn
       tenant(),
       "APPOINTMENT_UNSUPPORTED",
     ],
-    [[policy], appointment, tenant("stedi"), "ELIGIBILITY_PROVIDER_UNSUPPORTED"],
+    [
+      [policy],
+      appointment,
+      tenant("stedi"),
+      "ELIGIBILITY_PROVIDER_UNSUPPORTED",
+    ],
   ]) {
-    assert.deepEqual(await plan(policies, visit, db), { kind: "REVIEW", reason });
+    assert.deepEqual(await plan(policies, visit, db), {
+      kind: "REVIEW",
+      reason,
+    });
   }
 });

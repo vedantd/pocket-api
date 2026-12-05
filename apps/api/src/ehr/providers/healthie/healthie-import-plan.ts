@@ -45,7 +45,9 @@ export async function prepareHealthieImport(
   appointment: HealthieAppointmentRecord,
   now: Date,
 ): Promise<HealthieImportPlan> {
-  const primary = policies.filter((policy) => policy.sourcePriority === "primary");
+  const primary = policies.filter(
+    (policy) => policy.sourcePriority === "primary",
+  );
   const policy = primary.length === 1 ? primary[0] : undefined;
   if (
     !policy ||
@@ -82,11 +84,16 @@ export async function prepareHealthieImport(
   if (visit.kind !== "READY") return visit;
   // The existing importer supports mock coverage only. Do not silently
   // reinterpret a Stedi mapping or dispatch a provider request.
-  if (resolved.eligibilityProvider !== "mock" || visit.policy.payerId !== "MOCK") {
+  if (
+    resolved.eligibilityProvider !== "mock" ||
+    visit.policy.payerId !== "MOCK"
+  ) {
     return { kind: "REVIEW", reason: "ELIGIBILITY_PROVIDER_UNSUPPORTED" };
   }
   const policyRevision = canonicalSourceRevision(policy.sourceUpdatedAt);
-  const appointmentRevision = canonicalSourceRevision(appointment.sourceUpdatedAt);
+  const appointmentRevision = canonicalSourceRevision(
+    appointment.sourceUpdatedAt,
+  );
   if (!policyRevision || !appointmentRevision) {
     return { kind: "REVIEW", reason: "SOURCE_REVISION_MISSING" };
   }

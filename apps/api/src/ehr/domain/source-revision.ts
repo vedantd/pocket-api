@@ -32,7 +32,9 @@ export function canonicalSourceRevision(value: unknown): string | null {
   ) {
     return null;
   }
-  const instant = new Date(day + "T" + hour + ":" + minute + ":" + second + zone);
+  const instant = new Date(
+    day + "T" + hour + ":" + minute + ":" + second + zone,
+  );
   if (!Number.isFinite(instant.getTime())) return null;
   const utc = instant.toISOString().slice(0, 19);
   if (utc < "1900-01-01" || utc > "9998-12-31T23:59:59") return null;
@@ -64,7 +66,5 @@ export function classifySourceRevision(
   if (next === prior) {
     return sameClinicalContent ? "REPLAY" : "REVISION_CONFLICT";
   }
-  return sameClinicalContent
-    ? "ADVANCE_UNCHANGED"
-    : "CHANGED_REQUIRES_REVIEW";
+  return sameClinicalContent ? "ADVANCE_UNCHANGED" : "CHANGED_REQUIRES_REVIEW";
 }
