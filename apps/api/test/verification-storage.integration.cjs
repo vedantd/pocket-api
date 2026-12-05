@@ -112,6 +112,12 @@ test("verification metadata and immutable inputs enforce actual tenant and runti
       },
     ]);
   });
+  await assert.rejects(
+    tenant.run(actor, a, "eligibility:submit", (c) =>
+      check(c, a, first.patientId, first.policyId, randomUUID()),
+    ),
+    { code: "23505" },
+  );
   const foreignId = randomUUID();
   await tenant.run(actor, b, "clinic:write", (c) =>
     check(c, b, foreign.patientId, foreign.policyId, foreignId),

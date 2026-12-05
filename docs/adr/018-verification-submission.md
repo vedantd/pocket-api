@@ -1,0 +1,7 @@
+# Verification submission concurrency
+
+Each submission uses a UUID idempotency key scoped to the tenant, with a SHA-256 canonical request hash including the requesting actor and normalized input. A replay with the identical actor and input returns the original check even if the clinical context has since changed; mismatched reuse returns 409. The key is not an authentication credential. Existing synthetic rows may lack keys; all HTTP submissions must supply them.
+
+A partial unique index prevents equivalent queued/processing checks, including NULL appointment or therapy fields. Equivalence is tenant, patient, policy, location, optional appointment, check kind, service date and optional service type. Priority, parent lineage and revisions do not bypass this exclusion; a changed clinical revision cannot start the same context until the previous check leaves the in-flight states. An ad hoc request and an appointment-backed request are distinct contexts. A different key for an equivalent in-flight check yields 409, not a silent replay. A terminal check does not prevent a new check with a new key.
+
+Submission must serialize same-key requests before reading mutable clinical data, use the existing authorized transaction, validate current appointment/policy and patient revision, persist a typed snapshot and audit atomically. No external calls in that transaction. The unique indexes are the final arbiter even across API instances. No worker transitions or provider integration yet.
