@@ -20,6 +20,16 @@ if (!url) throw new Error("TEST_DATABASE_URL is required");
 test("restricted workers claim distinct jobs and atomically audit ownership", async (t) => {
   await migrate(url, resolve(__dirname, "../migrations"));
   const admin = new Database(url);
+  const policy = await admin.query(
+    `SELECT p.polcmd, p.polroles = ARRAY[c.relowner] AS owner_only,
+       c.relforcerowsecurity
+     FROM pg_policy p JOIN pg_class c ON c.oid = p.polrelid
+     WHERE c.oid = 'app.verification_coverage_evidence'::regclass
+       AND p.polname = 'verification_evidence_owner_insert'`,
+  );
+  assert.deepEqual(policy.rows, [
+    { polcmd: "a", owner_only: true, relforcerowsecurity: true },
+  ]);
   const roles = [];
   const connections = [];
   t.after(async () => {
