@@ -51,7 +51,10 @@
   z-index: 60;
   min-width: min(100%, var(--radix-select-trigger-width));
   width: var(--radix-select-trigger-width);
-  max-width: min(calc(100vw - 24px), var(--radix-select-content-available-width));
+  max-width: min(
+    calc(100vw - 24px),
+    var(--radix-select-content-available-width)
+  );
   max-height: min(320px, var(--radix-select-content-available-height));
   overflow: hidden;
   border: 1px solid var(--line);

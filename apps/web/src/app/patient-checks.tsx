@@ -77,7 +77,8 @@ export function PatientChecks({
       )}
       {error ? (
         <p role="alert">
-          Enabled policies unavailable. Return to insurance and refresh policies.
+          Enabled policies unavailable. Return to insurance and refresh
+          policies.
         </p>
       ) : policies?.length === 0 &&
         loaded?.policies.some((p) => p.sourceReviewRequired) ? (

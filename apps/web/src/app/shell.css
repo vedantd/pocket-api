@@ -289,7 +289,9 @@
 .clinic-sidebar nav button[data-active="true"]:not([aria-current]) {
   font-weight: 600;
 }
-.clinic-sidebar nav button:not(:disabled):not([aria-current]):not([data-active="true"]):hover {
+.clinic-sidebar
+  nav
+  button:not(:disabled):not([aria-current]):not([data-active="true"]):hover {
   background: var(--surface-subtle);
 }
 .workspace-breadcrumb {

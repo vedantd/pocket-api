@@ -328,7 +328,10 @@
 }
 
 .worklist-filters {
-  grid-template-columns: minmax(130px, 0.9fr) minmax(180px, 1.6fr) minmax(130px, 0.9fr) auto auto;
+  grid-template-columns: minmax(130px, 0.9fr) minmax(180px, 1.6fr) minmax(
+      130px,
+      0.9fr
+    ) auto auto;
 }
 .worklist-filters:not(:has([name="kind"])) {
   grid-template-columns: minmax(130px, 0.9fr) minmax(180px, 2fr) auto auto;
