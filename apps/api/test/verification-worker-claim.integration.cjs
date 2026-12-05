@@ -5,6 +5,10 @@ const { resolve } = require("node:path");
 const { Database } = require("../dist/database/database");
 const { migrate } = require("../dist/database/migrate");
 const { claimVerification } = require("../dist/worker/claim-verification");
+const {
+  beginDispatch,
+  finishVerification,
+} = require("../dist/worker/verification-transitions");
 
 const url = process.env.TEST_DATABASE_URL;
 if (!url) throw new Error("TEST_DATABASE_URL is required");
@@ -154,4 +158,47 @@ test("restricted workers claim distinct jobs and atomically audit ownership", as
   await assert.rejects(api.query("SELECT lease_token FROM app.verifications"), {
     code: "42501",
   });
+  const active = {
+    execution: "COMPLETED",
+    coverage: "ACTIVE",
+    failure: null,
+  };
+  const stale = { ...first, leaseToken: randomUUID() };
+  assert.equal(await beginDispatch(other, stale), false);
+  assert.equal(await finishVerification(other, stale, active), false);
+  assert.equal(await finishVerification(worker, first, active), false);
+  assert.equal(await beginDispatch(worker, first), true);
+  assert.equal(await beginDispatch(other, first), false);
+  assert.equal(await finishVerification(worker, first, active), true);
+  assert.equal(await finishVerification(other, first, active), false);
+  const terminal = await admin.query(
+    `SELECT execution_state,coverage_state,lease_token,finished_at
+     FROM app.verifications WHERE organization_id = $1 AND id = $2`,
+    [first.organizationId, first.verificationId],
+  );
+  assert.equal(terminal.rows[0].execution_state, "COMPLETED");
+  assert.equal(terminal.rows[0].coverage_state, "ACTIVE");
+  assert.equal(terminal.rows[0].lease_token, null);
+  assert.ok(terminal.rows[0].finished_at);
+  const events = await admin.query(
+    "SELECT action FROM app.audit_events WHERE organization_id = $1 AND resource_id = $2 ORDER BY occurred_at,id",
+    [first.organizationId, first.verificationId],
+  );
+  assert.deepEqual(
+    events.rows.map((row) => row.action),
+    ["VERIFICATION_CLAIMED", "VERIFICATION_DISPATCH_STARTED", "VERIFICATION_COMPLETED"],
+  );
+  const invalid = {
+    execution: "FAILED",
+    coverage: "UNKNOWN",
+    failure: "INVALID_SNAPSHOT",
+  };
+  assert.equal(await finishVerification(worker, claims[0], invalid), true);
+  await admin.query(
+    "UPDATE app.verifications SET lease_expires_at = clock_timestamp() - interval '1 second' WHERE organization_id = $1 AND id = $2",
+    [claims[1].organizationId, claims[1].verificationId],
+  );
+  assert.equal(await beginDispatch(worker, claims[1]), false);
+  assert.equal(await finishVerification(worker, claims[1], invalid), false);
+  await assert.rejects(beginDispatch(api, claims[1]), { code: "42501" });
 });

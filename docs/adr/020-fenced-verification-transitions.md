@@ -1,0 +1,7 @@
+# Fenced verification transitions
+
+A successful claim is not authority to call a provider indefinitely. The worker must first commit a one-time dispatch intent with the current tenant, verification, lease token and unexpired database-clock lease. A false result means stop; an uncertain commit means do not dispatch. Once intent is recorded, a crash is conservatively ambiguous even if the request was never transmitted.
+
+Terminal commands require the same live lease. A completed response or definite provider rejection requires a committed dispatch intent. Invalid input can fail before dispatch; uncertain outcomes enter NEEDS_REVIEW. Execution and coverage are independently validated, and the terminal command clears the lease and appends a SYSTEM event atomically. Duplicate/stale/expired ownership returns false. The worker has command execution only; no direct mutation grants. No raw response or arbitrary error message is stored.
+
+The current terminal command persists minimal execution/coverage metadata only. Replace or extend it with atomic normalized evidence persistence before enabling external dispatch. Recovery must distinguish undispatched expiry (bounded retry) from dispatched expiry (manual review). No claim of exactly-once provider execution: a paused worker can outlive its lease, but a stale completion cannot overwrite state. The eventual worker must bound I/O deadlines, avoid automatic transport retries and never retry an ambiguous dispatch. No provider call or worker loop in this increment.
