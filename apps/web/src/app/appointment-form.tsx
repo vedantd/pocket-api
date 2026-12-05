@@ -12,11 +12,7 @@ import type { Appointment } from "../lib/appointments";
 import type { Patient, Policy } from "../lib/patients";
 import type { ServiceType } from "../lib/verifications";
 
-export function ScheduleFields({
-  appointment,
-}: {
-  appointment?: Appointment;
-}) {
+export function ScheduleFields({ appointment }: { appointment?: Appointment }) {
   return (
     <>
       <label>
