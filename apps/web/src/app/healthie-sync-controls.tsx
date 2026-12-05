@@ -191,10 +191,18 @@ export function HealthieSyncControls({
         }}
       />
       <div className="workspace-actions">
-        <button type="button" disabled={busy || mappingLocked} onClick={onAppointments}>
+        <button
+          type="button"
+          disabled={busy || mappingLocked}
+          onClick={onAppointments}
+        >
           View appointments
         </button>
-        <button type="button" disabled={busy || mappingLocked} onClick={onChecks}>
+        <button
+          type="button"
+          disabled={busy || mappingLocked}
+          onClick={onChecks}
+        >
           View eligibility checks
         </button>
       </div>

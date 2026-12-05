@@ -160,8 +160,12 @@ test("CC-BROWSER-004: integration interactions preserve confirmed and uncertain 
             });
             return route.fulfill({ json: { kind: "CONFIRMED" } });
           });
-          await section.getByRole("button", { name: "Discover mappings" }).click();
-          const confirm = section.getByRole("button", { name: "Confirm mappings" });
+          await section
+            .getByRole("button", { name: "Discover mappings" })
+            .click();
+          const confirm = section.getByRole("button", {
+            name: "Confirm mappings",
+          });
           await confirm.waitFor();
           assert.equal(await confirm.isDisabled(), true);
           assert.equal(await sync.isDisabled(), true);
@@ -172,7 +176,9 @@ test("CC-BROWSER-004: integration interactions preserve confirmed and uncertain 
             ["Therapy discipline", "Physical therapy"],
           ]) {
             await section.getByRole("combobox", { name: label }).click();
-            await page.getByRole("option", { name: option, exact: true }).click();
+            await page
+              .getByRole("option", { name: option, exact: true })
+              .click();
           }
           await section.getByLabel("Clinic time zone").fill("America/New_York");
           await confirm.click();

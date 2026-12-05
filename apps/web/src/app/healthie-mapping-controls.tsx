@@ -51,11 +51,15 @@ export function HealthieMappingControls({
         setPreview(value);
         opened = true;
       } else {
-        setError("Mapping discovery unavailable. Check the approved fixture or retry after the sandbox cooldown.");
+        setError(
+          "Mapping discovery unavailable. Check the approved fixture or retry after the sandbox cooldown.",
+        );
       }
     } catch {
       if (!controller.signal.aborted) {
-        setError("Mapping discovery was not confirmed. Try again after the sandbox cooldown.");
+        setError(
+          "Mapping discovery was not confirmed. Try again after the sandbox cooldown.",
+        );
       }
     } finally {
       pending.current = null;
@@ -102,13 +106,19 @@ export function HealthieMappingControls({
       );
       if (controller.signal.aborted) return;
       if (result.kind === "CONFIRMED") {
-        setMessage("Mappings confirmed. Refresh synchronization readiness before importing.");
+        setMessage(
+          "Mappings confirmed. Allow the sandbox cooldown (up to 60 seconds) before importing.",
+        );
       } else {
-        setError("Mappings were not confirmed. Discover a fresh preview before trying again.");
+        setError(
+          "Mappings were not confirmed. Discover a fresh preview before trying again.",
+        );
       }
     } catch {
       if (!controller.signal.aborted) {
-        setError("Mapping confirmation could not be verified. Discover again; existing conflicting mappings cannot be overwritten.");
+        setError(
+          "Mapping confirmation could not be verified. Discover again; existing conflicting mappings cannot be overwritten.",
+        );
       }
     } finally {
       pending.current = null;
@@ -231,7 +241,7 @@ export function HealthieMappingControls({
           </div>
         </div>
       )}
-      {message && <p role="status">{message}</p>}
+      {message && <output>{message}</output>}
       {error && <p role="alert">{error}</p>}
     </div>
   );
