@@ -168,7 +168,8 @@ export function normalizeStediCoverage(
   let effectiveDate: string | null = null;
   let terminationDate: string | null = null;
   const entryDates = obj(entry.dates);
-  if (entry.dates !== undefined && !entryDates) return uncertain("DATE_RANGE_INVALID");
+  if (entry.dates !== undefined && !entryDates)
+    return uncertain("DATE_RANGE_INVALID");
   for (const rawRange of [
     dates?.plan,
     dates?.eligibility,
