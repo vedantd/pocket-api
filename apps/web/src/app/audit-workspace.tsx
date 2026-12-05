@@ -6,6 +6,7 @@ import type { Clinic } from "../lib/api";
 import { fetchAudit } from "../lib/audit";
 import type { AuditPage } from "../lib/audit";
 import "./workspace.css";
+import "./operations.css";
 
 function AuditResults({
   clinicId,
@@ -41,6 +42,10 @@ function AuditResults({
   if (!page) return <output>Loading audit history…</output>;
   return (
     <section className="worklist-card" aria-label="Audit history">
+      <div className="worklist-title">
+        <h3>Activity log</h3>
+        <span>{page.events.length} on this page</span>
+      </div>
       {page.events.length === 0 ? (
         <p className="workspace-message">No audit events on this page.</p>
       ) : (
@@ -58,14 +63,24 @@ function AuditResults({
               {page.events.map((event) => (
                 <tr key={event.id}>
                   <td>
-                    <time dateTime={event.occurredAt}>{event.occurredAt}</time>
+                    <time dateTime={event.occurredAt} className="audit-time">
+                      <strong>{event.occurredAt.slice(0, 10)}</strong>
+                      <small>{event.occurredAt.slice(11, 23)} UTC</small>
+                    </time>
                   </td>
-                  <td>{event.action.replaceAll("_", " ")}</td>
+                  <td className="audit-action">
+                    {event.action.replaceAll("_", " ")}
+                  </td>
                   <td>
-                    {event.actorKind}
-                    {event.actorId && <small>{event.actorId}</small>}
+                    <span
+                      className="operations-pill"
+                      data-state={event.actorKind}
+                    >
+                      {event.actorKind === "USER" ? "User" : "System"}
+                    </span>
+                    {event.actorId && <small className="audit-id">{event.actorId}</small>}
                   </td>
-                  <td>{event.resourceId}</td>
+                  <td className="audit-id">{event.resourceId}</td>
                 </tr>
               ))}
             </tbody>
