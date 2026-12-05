@@ -189,4 +189,61 @@ test("restricted appointment HTTP endpoints preserve local dates and patient-pol
       .size,
     51,
   );
+  const reschedule = visits(a) + "/" + visit.id + "/reschedule";
+  const cancel = visits(a) + "/" + visit.id + "/cancel";
+  const change = {
+    revision: 1,
+    scheduledAt: "2026-12-07T01:30:00Z",
+    timeZone: "America/New_York",
+    policyId: patient.policyId,
+  };
+  assert.equal(visit.revision, 1);
+  assert.equal(
+    (await request("POST", reschedule, viewer.cookie, change)).status,
+    403,
+  );
+  assert.equal(
+    (
+      await request("POST", reschedule, owner.cookie, {
+        ...change,
+        policyId: other.policyId,
+      })
+    ).status,
+    404,
+  );
+  const race = await Promise.all([
+    request("POST", reschedule, owner.cookie, change),
+    request("POST", reschedule, owner.cookie, change),
+  ]);
+  assert.deepEqual(race.map((r) => r.status).sort(), [200, 409]);
+  const updated = await race.find((r) => r.status === 200).json();
+  assert.equal(updated.revision, 2);
+  assert.equal(updated.serviceDate, "2026-12-06");
+  assert.equal(updated.id, visit.id);
+  assert.equal(
+    (await request("POST", cancel, owner.cookie, { revision: 1 })).status,
+    409,
+  );
+  const cancelled = await request("POST", cancel, owner.cookie, {
+    revision: 2,
+  });
+  assert.equal(cancelled.status, 200);
+  assert.equal((await cancelled.json()).status, "cancelled");
+  assert.equal(
+    (
+      await request("POST", reschedule, owner.cookie, {
+        ...change,
+        revision: 3,
+      })
+    ).status,
+    409,
+  );
+  const transitions = await admin.query(
+    "SELECT action FROM app.audit_events WHERE organization_id = $1 AND resource_id = $2 ORDER BY occurred_at,id",
+    [a, visit.id],
+  );
+  assert.deepEqual(
+    transitions.rows.map((row) => row.action),
+    ["APPOINTMENT_CREATED", "APPOINTMENT_RESCHEDULED", "APPOINTMENT_CANCELLED"],
+  );
 });
