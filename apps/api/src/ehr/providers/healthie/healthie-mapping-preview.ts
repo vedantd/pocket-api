@@ -40,4 +40,3 @@ export function parseMappingSelection(body: unknown): Selection {
     timeZone: value.timeZone,
   };
 }
-

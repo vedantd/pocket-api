@@ -39,24 +39,34 @@ test("CC-HEALTHIE-COORD-001: independent replicas share leases, previews and fen
     const uid = actor.userId;
     const org = clinic.id;
     try {
-      const scope = await tenant.run(uid, org, "organization:manage", async (c) => {
-        const result = await c.query(
-          "INSERT INTO app.ehr_connections (organization_id,source_key) VALUES ($1,'healthie') RETURNING id",
-          [org],
-        );
-        const binding = {
-          connectionId: result.rows[0].id,
-          externalOrganizationId: "synthetic-staging",
-          credentialReference: randomUUID(),
-        };
-        await c.query(
-          `INSERT INTO app.ehr_connection_configurations
+      const scope = await tenant.run(
+        uid,
+        org,
+        "organization:manage",
+        async (c) => {
+          const result = await c.query(
+            "INSERT INTO app.ehr_connections (organization_id,source_key) VALUES ($1,'healthie') RETURNING id",
+            [org],
+          );
+          const binding = {
+            connectionId: result.rows[0].id,
+            externalOrganizationId: "synthetic-staging",
+            credentialReference: randomUUID(),
+          };
+          await c.query(
+            `INSERT INTO app.ehr_connection_configurations
              (organization_id,connection_id,provider,environment,external_organization_id,credential_reference)
            VALUES ($1,$2,'healthie','sandbox',$3,$4)`,
-          [org,binding.connectionId,binding.externalOrganizationId,binding.credentialReference],
-        );
-        return binding;
-      });
+            [
+              org,
+              binding.connectionId,
+              binding.externalOrganizationId,
+              binding.credentialReference,
+            ],
+          );
+          return binding;
+        },
+      );
       const key = [org, scope.connectionId];
       const candidates = {
         kind: "CANDIDATES",
@@ -64,58 +74,85 @@ test("CC-HEALTHIE-COORD-001: independent replicas share leases, previews and fen
         appointmentTypes: ["type"],
       };
       const race = await Promise.all([
-        a.acquireRead(uid,org,scope),
-        b.acquireRead(uid,org,scope),
+        a.acquireRead(uid, org, scope),
+        b.acquireRead(uid, org, scope),
       ]);
-      assert.equal(race.filter(Boolean).length,1);
+      assert.equal(race.filter(Boolean).length, 1);
       const token = race.find(Boolean);
-      assert.equal(await b.acquireRead(uid,org,scope),null);
-      const preview = await a.publish(uid,org,scope,token,candidates);
-      assert.equal(preview.kind,"PREVIEW");
-      assert.deepEqual(preview.payer,candidates.payer);
-      assert.equal(await b.acquireRead(uid,org,scope),null);
+      assert.equal(await b.acquireRead(uid, org, scope), null);
+      const preview = await a.publish(uid, org, scope, token, candidates);
+      assert.equal(preview.kind, "PREVIEW");
+      assert.deepEqual(preview.payer, candidates.payer);
+      assert.equal(await b.acquireRead(uid, org, scope), null);
       await assert.rejects(
-        b.acquireConfirmation(other.userId,org,scope,preview.previewId),
+        b.acquireConfirmation(other.userId, org, scope, preview.previewId),
         (error) => error.getStatus() === 403,
       );
       assert.equal(
-        await b.acquireConfirmation(uid,org,{...scope,credentialReference:randomUUID()},preview.previewId),
+        await b.acquireConfirmation(
+          uid,
+          org,
+          { ...scope, credentialReference: randomUUID() },
+          preview.previewId,
+        ),
         null,
       );
       const confirms = await Promise.all([
-        a.acquireConfirmation(uid,org,scope,preview.previewId),
-        b.acquireConfirmation(uid,org,scope,preview.previewId),
+        a.acquireConfirmation(uid, org, scope, preview.previewId),
+        b.acquireConfirmation(uid, org, scope, preview.previewId),
       ]);
-      assert.equal(confirms.filter(Boolean).length,1);
+      assert.equal(confirms.filter(Boolean).length, 1);
       const confirmation = confirms.find(Boolean);
-      assert.deepEqual(confirmation.candidates,candidates);
+      assert.deepEqual(confirmation.candidates, candidates);
       await secondTenant.run(
-        uid,org,"clinic:write",b.fence(org,scope,confirmation.token),
+        uid,
+        org,
+        "clinic:write",
+        b.fence(org, scope, confirmation.token),
       );
-      await a.release(uid,org,scope,token);
+      await a.release(uid, org, scope, token);
       await tenant.run(
-        uid,org,"clinic:write",a.fence(org,scope,confirmation.token),
+        uid,
+        org,
+        "clinic:write",
+        a.fence(org, scope, confirmation.token),
       );
       await owner.query(
         "UPDATE app.ehr_healthie_operations SET lease_until = clock_timestamp() - interval '1 second', next_read_at = clock_timestamp() - interval '1 second' WHERE organization_id = $1 AND connection_id = $2",
         key,
       );
-      const replacement = await b.acquireRead(uid,org,scope);
+      const replacement = await b.acquireRead(uid, org, scope);
       assert.ok(replacement);
       await assert.rejects(
-        tenant.run(uid,org,"clinic:write",a.fence(org,scope,confirmation.token)),
+        tenant.run(
+          uid,
+          org,
+          "clinic:write",
+          a.fence(org, scope, confirmation.token),
+        ),
         /operation expired/,
       );
-      assert.equal(await a.publish(uid,org,scope,confirmation.token,candidates),null);
-      await a.release(uid,org,scope,confirmation.token);
-      await secondTenant.run(uid,org,"clinic:write",b.fence(org,scope,replacement));
-      const next = await b.publish(uid,org,scope,replacement,candidates);
-      assert.equal(next.kind,"PREVIEW");
+      assert.equal(
+        await a.publish(uid, org, scope, confirmation.token, candidates),
+        null,
+      );
+      await a.release(uid, org, scope, confirmation.token);
+      await secondTenant.run(
+        uid,
+        org,
+        "clinic:write",
+        b.fence(org, scope, replacement),
+      );
+      const next = await b.publish(uid, org, scope, replacement, candidates);
+      assert.equal(next.kind, "PREVIEW");
       await owner.query(
         "UPDATE app.ehr_healthie_operations SET preview_until = clock_timestamp() - interval '1 second' WHERE organization_id = $1 AND connection_id = $2",
         key,
       );
-      assert.equal(await a.acquireConfirmation(uid,org,scope,next.previewId),null);
+      assert.equal(
+        await a.acquireConfirmation(uid, org, scope, next.previewId),
+        null,
+      );
     } finally {
       await Promise.all([
         db1.onApplicationShutdown(),
