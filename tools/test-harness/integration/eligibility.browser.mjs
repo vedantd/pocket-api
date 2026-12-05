@@ -330,6 +330,17 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
           await page
             .getByRole("heading", { name: "Jordan Latest Sample" })
             .waitFor();
+          const patientUrl = new URL(page.url());
+          assert.equal(patientUrl.searchParams.get("record"), record.id);
+          assert.ok(!patientUrl.href.includes("Jordan"));
+          await page.goBack();
+          await page
+            .getByRole("heading", { name: "Patient directory" })
+            .waitFor();
+          await page.goForward();
+          await page
+            .getByRole("heading", { name: "Jordan Latest Sample" })
+            .waitFor();
           await page.getByRole("button", { name: "Back to patients" }).click();
           assert.equal(
             await page.getByLabel("Patient name").inputValue(),
@@ -363,6 +374,15 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
             .getByRole("region", { name: "Verification detail" })
             .waitFor();
           assert.equal(await page.getByRole("dialog").count(), 0);
+          const resultUrl = new URL(page.url());
+          assert.match(
+            resultUrl.searchParams.get("record") ?? "",
+            /^[0-9a-f-]{36}$/,
+          );
+          await page.reload();
+          await page
+            .getByRole("region", { name: "Verification detail" })
+            .waitFor();
           await page.getByRole("button", { name: "Close result" }).click();
           await page
             .getByRole("navigation", { name: "Verification status" })
