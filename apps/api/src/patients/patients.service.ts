@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
+import { recordAudit } from "../audit/record-audit";
 import { TenantDatabase } from "../database/tenant-database";
 import type { CreatePatientDto } from "./patients.dto";
 
@@ -55,6 +56,12 @@ export class PatientsService {
         );
         const row = result.rows[0];
         if (!row) throw new Error("Patient insert returned no row");
+        await recordAudit(c, {
+          organizationId,
+          actorId,
+          action: "PATIENT_CREATED",
+          resourceId: row.id,
+        });
         return patient(row);
       },
     );

@@ -90,6 +90,32 @@ test("restricted HTTP patient endpoints enforce role, tenancy, dates and paginat
   const patient = await response.json();
   assert.equal(patient.firstName, "Synthetic");
   assert.equal(patient.dateOfBirth, "1992-02-29");
+  const event = await admin.query(
+    "SELECT actor_id,action,resource_id FROM app.audit_events WHERE organization_id = $1",
+    [a],
+  );
+  assert.deepEqual(event.rows, [
+    { actor_id: owner.id, action: "PATIENT_CREATED", resource_id: patient.id },
+  ]);
+  // A failure in the audit insert must roll back the patient insert.
+  await admin.query(
+    "REVOKE INSERT (organization_id,actor_id,action,resource_id) ON app.audit_events FROM clearcheck_api",
+  );
+  try {
+    assert.equal(
+      (await request("POST", path(a), owner.cookie, input)).status,
+      500,
+    );
+  } finally {
+    await admin.query(
+      "GRANT INSERT (organization_id,actor_id,action,resource_id) ON app.audit_events TO clearcheck_api",
+    );
+  }
+  const remaining = await admin.query(
+    "SELECT count(*)::int AS count FROM app.patients WHERE organization_id = $1",
+    [a],
+  );
+  assert.equal(remaining.rows[0].count, 1);
   assert.equal(
     (await request("GET", path(a) + "/" + patient.id, viewer.cookie)).status,
     200,
