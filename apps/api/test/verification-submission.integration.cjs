@@ -436,4 +436,76 @@ test("restricted verification submissions are idempotent, isolated and atomic", 
     { action: "VERIFICATION_DISPATCH_STARTED", actor_kind: "SYSTEM" },
     { action: "VERIFICATION_COMPLETED", actor_kind: "SYSTEM" },
   ]);
+
+  // New submission with terminal parent must capture the current context.
+  const corrected = await request(
+    "POST",
+    path(a) + "/" + patient.patientId + "/correct",
+    owner.cookie,
+    {
+      firstName: "Rechecked",
+      lastName: "Patient",
+      dateOfBirth: "1992-02-29",
+      revision: 2,
+    },
+  );
+  assert.equal(corrected.status, 200);
+  const recheckKey = randomUUID();
+  const recheckInput = { ...adHoc, parentId: coverageCheck.id };
+  const recheck = await submit(recheckKey, recheckInput);
+  assert.equal(recheck.status, 202);
+  const child = await recheck.json();
+  assert.notEqual(child.id, coverageCheck.id);
+  assert.deepEqual(
+    await (await submit(recheckKey, recheckInput)).json(),
+    child,
+  );
+  assert.equal((await submit(recheckKey, adHoc)).status, 409);
+  assert.equal((await submit(randomUUID(), recheckInput)).status, 409);
+  const childDetail = await request(
+    "GET",
+    endpoint(a) + "/" + child.id,
+    owner.cookie,
+  );
+  const childResult = await childDetail.json();
+  assert.equal(childDetail.status, 200);
+  assert.equal(childResult.parentId, coverageCheck.id);
+  assert.equal(childResult.patientRevision, 3);
+  assert.equal(childResult.executionState, "QUEUED");
+  assert.deepEqual(
+    await (await request("GET", detailPath, viewer.cookie)).json(),
+    result,
+  );
+  assert.equal(
+    (await submit(randomUUID(), { ...adHoc, parentId: child.id })).status,
+    409,
+  );
+  assert.equal(
+    (await submit(randomUUID(), { ...adHoc, parentId: randomUUID() })).status,
+    404,
+  );
+  assert.equal(
+    (
+      await submit(randomUUID(), {
+        ...adHoc,
+        ...other,
+        parentId: coverageCheck.id,
+      })
+    ).status,
+    404,
+  );
+  assert.equal(
+    (
+      await submit(
+        randomUUID(),
+        { ...foreignBody, parentId: coverageCheck.id },
+        b,
+      )
+    ).status,
+    404,
+  );
+  const afterRecheck = await metrics();
+  assert.equal(afterRecheck.primary, 2);
+  assert.equal(afterRecheck.rechecks, 1);
+  assert.equal(afterRecheck.rechecksCompleted, 0);
 });
