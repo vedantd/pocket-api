@@ -1,0 +1,157 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { randomUUID } = require("node:crypto");
+const { resolve } = require("node:path");
+const { Database } = require("../dist/database/database");
+const { migrate } = require("../dist/database/migrate");
+const { claimVerification } = require("../dist/worker/claim-verification");
+
+const url = process.env.TEST_DATABASE_URL;
+if (!url) throw new Error("TEST_DATABASE_URL is required");
+
+test("restricted workers claim distinct jobs and atomically audit ownership", async (t) => {
+  await migrate(url, resolve(__dirname, "../migrations"));
+  const admin = new Database(url);
+  const roles = [];
+  const connections = [];
+  t.after(async () => {
+    try {
+      for (const db of connections) await db.onApplicationShutdown();
+      for (const role of roles) await admin.query(`DROP ROLE "${role}"`);
+    } finally {
+      await admin.onApplicationShutdown();
+    }
+  });
+  async function login(group) {
+    const role = "claim_" + randomUUID().replaceAll("-", "");
+    const password = randomUUID().replaceAll("-", "");
+    await admin.query(
+      `CREATE ROLE "${role}" LOGIN PASSWORD '${password}' IN ROLE ${group}`,
+    );
+    roles.push(role);
+    const runtime = new URL(url);
+    runtime.username = role;
+    runtime.password = password;
+    const db = new Database(runtime.toString());
+    connections.push(db);
+    return db;
+  }
+  const worker = await login("clearcheck_worker");
+  const other = await login("clearcheck_worker");
+  const api = await login("clearcheck_api");
+
+  // Fixtures predate ordinary HTTP submissions, so the shared test database
+  // has deterministic claim order even if earlier tests left queued jobs.
+  const actor = randomUUID();
+  await admin.query(
+    "INSERT INTO app.users (id,email,password_hash,email_verified_at) VALUES ($1,$2,'synthetic',now())",
+    [actor, actor + "@example.invalid"],
+  );
+  async function seed(priority, requestedAt) {
+    const org = randomUUID();
+    const patient = randomUUID();
+    const policy = randomUUID();
+    const id = randomUUID();
+    await admin.transaction(async (c) => {
+      await c.query(
+        "INSERT INTO app.organizations (id,name,npi,created_by) VALUES ($1,'Synthetic clinic','1234567893',$2)",
+        [org, actor],
+      );
+      await c.query(
+        "INSERT INTO app.clinic_locations (organization_id,id,name,is_default) VALUES ($1,$1,'Main location',true)",
+        [org],
+      );
+      await c.query(
+        "INSERT INTO app.patients (organization_id,id,first_name,last_name,date_of_birth) VALUES ($1,$2,'Synthetic','Patient','1990-01-01')",
+        [org, patient],
+      );
+      await c.query(
+        `INSERT INTO app.insurance_policies
+         (organization_id,id,patient_id,payer_id,payer_name,member_id,relationship,priority)
+         VALUES ($1,$2,$3,'MOCK','Mock payer','TEST-1234','self',1)`,
+        [org, policy, patient],
+      );
+      await c.query(
+        `INSERT INTO app.verifications
+         (organization_id,id,patient_id,policy_id,location_id,requested_by,kind,
+          priority,patient_revision,service_date,idempotency_key,request_hash,requested_at,available_at)
+         VALUES ($1,$2,$3,$4,$1,$5,'COVERAGE',$6,1,'2026-12-04',$7,$8,$9,$9)`,
+        [
+          org,
+          id,
+          patient,
+          policy,
+          actor,
+          priority,
+          randomUUID(),
+          Buffer.alloc(32),
+          requestedAt,
+        ],
+      );
+      await c.query(
+        "INSERT INTO app.verification_inputs (organization_id,verification_id,schema_version,snapshot) VALUES ($1,$2,1,$3)",
+        [org, id, { synthetic: id }],
+      );
+    });
+    return { org, id };
+  }
+  const oldest = await seed("NORMAL", "2000-01-01T00:00:00Z");
+  const urgent = await seed("SAME_DAY", "2000-01-01T00:20:00Z");
+  const normal = await seed("NORMAL", "2000-01-01T00:10:00Z");
+  // An aborted claim is not durable and must not leave a system audit event.
+  await assert.rejects(
+    worker.transaction(async (c) => {
+      const result = await c.query("SELECT * FROM app.claim_verification()");
+      assert.equal(result.rows[0].verification_id, oldest.id);
+      throw new Error("synthetic rollback");
+    }),
+    /synthetic rollback/,
+  );
+  const first = await claimVerification(worker);
+  assert.equal(first.verificationId, oldest.id);
+  assert.equal(first.organizationId, oldest.org);
+  assert.equal(first.attemptCount, 1);
+  assert.equal(first.schemaVersion, 1);
+  assert.deepEqual(first.snapshot, { synthetic: oldest.id });
+  assert.ok(first.leaseExpiresAt instanceof Date);
+  const claims = await Promise.all([
+    claimVerification(worker),
+    claimVerification(other),
+  ]);
+  assert.deepEqual(
+    claims.map((claim) => claim.verificationId).sort(),
+    [urgent.id, normal.id].sort(),
+  );
+  assert.equal(new Set([first, ...claims].map((c) => c.leaseToken)).size, 3);
+  for (const fixture of [oldest, urgent, normal]) {
+    const result = await admin.query(
+      `SELECT execution_state,attempt_count,lease_token FROM app.verifications
+       WHERE organization_id = $1 AND id = $2`,
+      [fixture.org, fixture.id],
+    );
+    assert.equal(result.rows[0].execution_state, "PROCESSING");
+    assert.equal(result.rows[0].attempt_count, 1);
+    assert.ok(result.rows[0].lease_token);
+    const events = await admin.query(
+      "SELECT actor_kind,actor_id,action FROM app.audit_events WHERE organization_id = $1 AND resource_id = $2",
+      [fixture.org, fixture.id],
+    );
+    assert.deepEqual(events.rows, [
+      { actor_kind: "SYSTEM", actor_id: null, action: "VERIFICATION_CLAIMED" },
+    ]);
+  }
+  for (const sql of [
+    "SELECT * FROM app.verifications",
+    "SELECT snapshot FROM app.verification_inputs",
+    "UPDATE app.verifications SET execution_state = 'COMPLETED'",
+    "SELECT * FROM app.patients",
+  ]) {
+    await assert.rejects(worker.query(sql), { code: "42501" });
+  }
+  await assert.rejects(api.query("SELECT * FROM app.claim_verification()"), {
+    code: "42501",
+  });
+  await assert.rejects(api.query("SELECT lease_token FROM app.verifications"), {
+    code: "42501",
+  });
+});
