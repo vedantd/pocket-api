@@ -22,8 +22,9 @@ The original stacked PRs remain historical review records. The replacements belo
 | #10 email adapter failures | #20 stubbed Mailpit/Resend requests and failure cases |
 | #10 hourly rollover | #21 pinned rate-limit window |
 | #11 global invitation limits | #27 cross-clinic creator and recipient caps |
-| #11 invitation cap tests | #27 administrator/global-recipient coverage; #32 rolling clinic/creator boundaries (merge required) |
+| #11 invitation cap tests | #27 administrator/global-recipient coverage; #32 rolling clinic/creator boundaries |
 | #12 last-owner protection | #28 serialized concurrent self-demotion test |
+| Stabilization: organization lock inversion | #33 foreign-key KEY SHARE compatibility and mutation exclusion |
 
 ## Stabilization acceptance criteria
 

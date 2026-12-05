@@ -3,13 +3,14 @@ import type { PoolClient } from "pg";
 import type { MembershipRole } from "./membership-policy";
 
 // Every team/settings mutation locks the organization first, then memberships.
-// This serializes owner invariants and avoids opposing lock order.
+// NO KEY UPDATE serializes team mutations without blocking foreign-key KEY SHARE.
+// Clinical transactions can hold a membership lock while inserting child rows.
 export async function lockOrganization(
   client: PoolClient,
   organizationId: string,
 ): Promise<void> {
   const result = await client.query(
-    "SELECT id FROM app.organizations WHERE id = $1 FOR UPDATE",
+    "SELECT id FROM app.organizations WHERE id = $1 FOR NO KEY UPDATE",
     [organizationId],
   );
   if (result.rowCount !== 1) throw new ForbiddenException();
