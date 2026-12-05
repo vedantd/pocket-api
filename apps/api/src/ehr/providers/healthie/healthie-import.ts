@@ -16,7 +16,8 @@ import { prepareHealthieImportWithMapping } from "./healthie-import-plan";
 
 // Internal sandbox import. No routes, credential lookup, external traffic,
 // outbound dispatch or update of existing clinical records. Optional local
-// mock verification submission commits in the same transaction.
+// verification submission commits in the same transaction. Stedi requires
+// an explicit trusted opt-in and an automatic queue writer.
 export async function importHealthieVisit(
   tenant: TenantDatabase,
   actorId: string,
@@ -30,6 +31,7 @@ export async function importHealthieVisit(
     VerificationsService,
     "submitHealthieCoverageInTransaction"
   >,
+  allowStediSandbox = false,
 ) {
   try {
     return await tenant.run(
@@ -49,6 +51,7 @@ export async function importHealthieVisit(
               scope,
               input,
             ),
+          allowStediSandbox && verifications !== undefined,
         );
         if (plan.kind !== "READY") return plan;
 
@@ -107,6 +110,7 @@ export async function importHealthieVisit(
           organizationId,
           scope.connectionId,
           plan.visit,
+          allowStediSandbox && verifications !== undefined,
         );
         if (imported.kind !== "IMPORTED") return imported;
         for (const [type, externalId, revision] of revisions) {
@@ -125,6 +129,7 @@ export async function importHealthieVisit(
             organizationId,
             scope.connectionId,
             imported.appointmentId,
+            allowStediSandbox,
           );
         return { ...imported, verification };
       },
