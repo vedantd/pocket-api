@@ -125,6 +125,74 @@ export class InsuranceService {
     );
   }
 
+  async disable(
+    actorId: string,
+    organizationId: string,
+    patientId: string,
+    policyId: string,
+  ) {
+    return this.tenant.run(
+      actorId,
+      organizationId,
+      "clinic:write",
+      async (client) => {
+        const result = await client.query<PolicyRow>(
+          `UPDATE app.insurance_policies SET enabled = false
+           WHERE organization_id = $1 AND patient_id = $2 AND id = $3 AND enabled
+           RETURNING ${fields}`,
+          [organizationId, patientId, policyId],
+        );
+        const row = result.rows[0];
+        if (!row) {
+          const existing = await client.query<PolicyRow>(
+            `SELECT ${fields} FROM app.insurance_policies
+             WHERE organization_id = $1 AND patient_id = $2 AND id = $3`,
+            [organizationId, patientId, policyId],
+          );
+          const disabled = existing.rows[0];
+          if (!disabled) throw new NotFoundException();
+          return summary(disabled);
+        }
+        await recordAudit(client, {
+          organizationId,
+          actorId,
+          action: "INSURANCE_POLICY_DISABLED",
+          resourceId: policyId,
+        });
+        return summary(row);
+      },
+    );
+  }
+
+  async history(
+    actorId: string,
+    organizationId: string,
+    patientId: string,
+    after?: string,
+  ) {
+    return this.tenant.run(
+      actorId,
+      organizationId,
+      "clinic:read",
+      async (client) => {
+        await requirePatient(client, organizationId, patientId);
+        const result = await client.query<PolicyRow>(
+          `SELECT ${fields} FROM app.insurance_policies
+           WHERE organization_id = $1 AND patient_id = $2
+             AND ($3::uuid IS NULL OR id > $3::uuid)
+           ORDER BY id LIMIT 51`,
+          [organizationId, patientId, after ?? null],
+        );
+        const rows = result.rows.slice(0, 50);
+        return {
+          policies: rows.map(summary),
+          nextCursor:
+            result.rows.length > 50 ? (rows.at(-1)?.id ?? null) : null,
+        };
+      },
+    );
+  }
+
   async list(actorId: string, organizationId: string, patientId: string) {
     return this.tenant.run(
       actorId,
