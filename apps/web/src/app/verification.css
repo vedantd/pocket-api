@@ -1,11 +1,4 @@
 /* Verification-only presentation; use the shared visual tokens. */
-.workspace-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 .export-action {
   display: grid;
   gap: 4px;
@@ -13,7 +6,7 @@
 
 .export-action [role="alert"] {
   max-width: 260px;
-  color: var(--danger, #a32943);
+  color: var(--danger);
   font-size: 12px;
 }
 
@@ -22,11 +15,11 @@
 }
 
 .metric-card[data-tone="success"] strong {
-  color: #20613c;
+  color: var(--success);
 }
 
 .metric-card[data-tone="review"] strong {
-  color: #794b10;
+  color: var(--review);
 }
 
 .metric-card .metric-hint {
@@ -53,18 +46,10 @@
   width: 40px;
   height: 40px;
   border-radius: 12px;
-  background: var(--surface-subtle, #f8fafc);
+  background: var(--surface-subtle);
   border: 1px solid var(--line);
   color: var(--muted);
   font-size: 20px;
-}
-
-.verification-workspace tr[data-selected="true"] {
-  background: var(--accent-soft, #eaf1ff);
-}
-
-.verification-workspace tr[data-selected="true"] td:first-child {
-  box-shadow: inset 3px 0 var(--accent);
 }
 
 .verification-detail {
@@ -76,59 +61,24 @@
   outline-offset: 4px;
 }
 
-.result-summary {
-  display: grid;
-  gap: 14px;
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius, 10px);
-  background: var(--surface-subtle, #f8fafc);
-}
-
-.result-summary-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
 .result-summary-heading h3 {
   margin-top: 4px;
-}
-
-.result-facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 14px;
-  margin: 0;
-}
-
-.result-facts dt {
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.result-facts dd {
-  margin: 3px 0 0;
-  font-weight: 600;
-  overflow-wrap: anywhere;
 }
 
 .review-reason,
 .result-disclaimer {
   padding: 10px 12px;
-  border-radius: var(--radius, 10px);
+  border-radius: var(--radius);
   font-size: 12px;
 }
 
 .review-reason {
-  background: #fff2d9;
-  color: #794b10;
+  background: var(--review-soft);
+  color: var(--review);
 }
 
 .result-disclaimer {
-  background: var(--surface-subtle, #f8fafc);
+  background: var(--surface-subtle);
   color: var(--muted);
   border: 1px solid var(--line);
 }
