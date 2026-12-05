@@ -1,8 +1,14 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { TenantDatabase } from "../../../database/tenant-database";
 import { VerificationsService } from "../../../verifications/verifications.service";
-import { MappingPreviewStore, parseMappingSelection } from "./healthie-mapping-preview";
-import { confirmObservedHealthieMapping, healthieMappingCandidates } from "./healthie-mapping-confirmation";
+import {
+  MappingPreviewStore,
+  parseMappingSelection,
+} from "./healthie-mapping-preview";
+import {
+  confirmObservedHealthieMapping,
+  healthieMappingCandidates,
+} from "./healthie-mapping-confirmation";
 import { collectHealthieSandboxBatch } from "./healthie-read-check";
 import { approvedHealthieFixture } from "./healthie-approved-fixture";
 import { readHealthieConnectionScope } from "./healthie-context";
@@ -103,8 +109,10 @@ export class HealthieLocalSyncService {
       if (
         current.kind !== "READY" ||
         current.scope.connectionId !== prepared.scope.connectionId ||
-        current.scope.credentialReference !== prepared.scope.credentialReference ||
-        current.scope.externalOrganizationId !== prepared.scope.externalOrganizationId
+        current.scope.credentialReference !==
+          prepared.scope.credentialReference ||
+        current.scope.externalOrganizationId !==
+          prepared.scope.externalOrganizationId
       ) {
         return { kind: "UNAVAILABLE" } as const;
       }
@@ -120,11 +128,7 @@ export class HealthieLocalSyncService {
     }
   }
 
-  async confirmMapping(
-    actorId: string,
-    organizationId: string,
-    body: unknown,
-  ) {
+  async confirmMapping(actorId: string, organizationId: string, body: unknown) {
     const prepared = await this.prepare(actorId, organizationId);
     if (prepared.kind !== "READY") return { kind: prepared.kind };
     const selection = parseMappingSelection(body);
@@ -151,7 +155,10 @@ export class HealthieLocalSyncService {
           ...candidates.payer,
           eligibilityProvider: selection.eligibilityProvider,
           payerId: selection.eligibilityProvider === "mock" ? "MOCK" : "87726",
-          payerName: selection.eligibilityProvider === "mock" ? "Synthetic payer" : "Synthetic UHC",
+          payerName:
+            selection.eligibilityProvider === "mock"
+              ? "Synthetic payer"
+              : "Synthetic UHC",
           externalAppointmentTypeId: selection.externalAppointmentTypeId,
           serviceType: selection.serviceType,
           timeZone: selection.timeZone,
