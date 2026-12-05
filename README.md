@@ -1,13 +1,61 @@
 # ClearCheck
 
-An independent, synthetic-data insurance eligibility verification SaaS demo for outpatient rehabilitation clinics. Never use real patient information. This is not a HIPAA-compliance claim or an implementation of Pocket's private code.
+**Insurance eligibility, before the appointment.**
+
+An independent, synthetic-data insurance eligibility verification SaaS demo for outpatient rehabilitation clinics. ClearCheck brings patient and insurance records, appointments, asynchronous coverage and benefits checks, and reviewable results into one clinic workspace.
+
+> Synthetic data only. This is not a HIPAA-compliance claim or an implementation of Pocket's private code. A completed eligibility check does not guarantee reimbursement.
+
+[Quick start](#local-development) · [Demo walkthrough](docs/demo-walkthrough.md) · [Architecture](docs/architecture-guide.md) · [Testing](docs/testing-release.md) · [Operations](docs/deployment-operations.md)
+
+## The workflow
+
+```mermaid
+flowchart LR
+    A["Patient + policy"] --> B["Appointment or ad hoc check"]
+    B --> C["Durable verification"]
+    C --> D["Provider evidence"]
+    D --> E["Clinic worklist"]
+    E --> F["Review or recheck"]
+    classDef step fill:#e0f2fe,stroke:#0369a1,color:#0c4a6e
+    classDef result fill:#dcfce7,stroke:#15803d,color:#14532d
+    class A,B,C,D step
+    class E,F result
+```
+
+## Engineering at a glance
+
+| Area | Design |
+| --- | --- |
+| Application | Next.js workspace, NestJS modular API, TypeScript npm workspaces |
+| Data and security | PostgreSQL 16, transaction-scoped tenant authorization, row-level security, distinct runtime roles |
+| Execution | Durable background processing, idempotent submission, immutable verification context, lease-guarded transitions |
+| Integrations | Synthetic mock coverage and benefits, gated Stedi coverage sandbox, synthetic FHIR ingestion and Healthie connectivity probe |
+| Quality | Unit tests, restricted-role PostgreSQL integration tests, browser harness and CI quality gates |
+
+The design keeps provider I/O off the HTTP request path and separates execution status from actual coverage. Uncertain evidence remains unknown or needs review rather than being reported as inactive. Read the [architecture and engineering guide](docs/architecture-guide.md) for system topology, request sequences, worker recovery, EHR boundaries and design trade-offs.
+
+## Engineering documentation
+
+| Guide | Start here for |
+| --- | --- |
+| [Demo walkthrough](docs/demo-walkthrough.md) | A synthetic end-to-end product tour |
+| [Architecture](docs/architecture-guide.md) | Component, authorization, verification and worker diagrams |
+| [Data model](docs/data-model.md) | Entity relationships, snapshots, idempotency and migrations |
+| [Architecture decisions](docs/architecture-decisions.md) | Alternatives, trade-offs and when to revisit decisions |
+| [API contract](docs/backend-integration.md) | Endpoint semantics, role boundaries and result states |
+| [Security validation](docs/auth-security-validation.md) | Authentication, tenant isolation and release gates |
+| [Testing and release](docs/testing-release.md) | CI, browser harness, integration tests and screenshot evidence |
+| [Deployment and operations](docs/deployment-operations.md) | Kubernetes, AWS target, scaling and recovery runbooks |
 
 ## Workspace
 
 - `apps/api`: NestJS API, PostgreSQL migrations, tenant isolation, clinical directory, verification worklist and durable worker.
 - `apps/web`: Next.js clinic workspace.
 - `compose.yml`: local PostgreSQL and Mailpit infrastructure.
+- [Architecture and engineering guide](docs/architecture-guide.md): diagrams, invariants, trade-offs and scaling considerations.
 - [Backend integration contract](docs/backend-integration.md): API semantics, security boundaries and demo limitations.
+- [Authentication security validation](docs/auth-security-validation.md): identity boundaries, test matrix and release gates.
 
 ## Local development
 
@@ -93,7 +141,7 @@ Configuration placeholders are in `apps/api/.env.example`. The app and frontend 
 mock mode unless explicitly configured for the local sandbox. For the isolated
 sandbox smoke test, create a free Stedi sandbox account and generate a test
 API key. Stedi selects test versus production by the key, not the hostname;
-the key format does not independently establish the environment.
+the sandbox entrypoints additionally require the documented `test_` prefix.
 
 Export `STEDI_API_KEY` locally using your secret manager or hidden shell input.
 Only after checking that the key belongs to a sandbox account, run:
@@ -119,8 +167,10 @@ COVERAGE_PROVIDER=stedi-sandbox STEDI_SANDBOX_CONFIRMED=true npm run dev
 ```
 
 Only the worker receives the Stedi key. Use the published UHC sandbox fixture
-exactly: clinic NPI `1999999984`, patient John Doe, DOB `1970-01-01`,
-payer ID `87726`, member ID `UHC202649`, self relationship, no group number.
+exactly: clinic NPI `1999999984`, patient Jane Doe, DOB `1971-01-01`,
+payer ID `87726`, member ID `UHC123456`, self relationship, no group number.
+The undated fixture was accepted by the authenticated sandbox checkpoint;
+dated coverage remains unverified until the strict normalizer accepts it.
 Create a **coverage** check for the intended service date. All other
 non-mock identities are rejected without outbound traffic. Mock payer
 coverage and benefits still run locally; Stedi benefits and dependents
@@ -162,7 +212,7 @@ In another terminal:
 NODE_ENV=development COVERAGE_PROVIDER=mock WORKER_DATABASE_URL='<restricted worker URL>' npm run worker:coverage -w @clearcheck/api
 ```
 
-The worker script retains its historical name but polls both coverage and benefits. It is disabled outside development/test mode. The standalone Stedi probe is separate from the runtime.
+The worker script retains its historical name but polls both coverage and benefits. Outside development/test mode it requires explicit synthetic-cloud configuration and permits only mock coverage. The standalone Stedi probe is separate from the runtime. This does not imply a deployed cloud environment.
 
 ## Validation
 

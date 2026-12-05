@@ -14,6 +14,7 @@ export interface Environment {
   host: string;
   nodeEnv: "development" | "test" | "production";
   syntheticCloud: boolean;
+  healthieLocalHttpEnabled: boolean;
   swaggerEnabled: boolean;
   databaseUrl: string;
   databasePoolMax: number;
@@ -120,11 +121,24 @@ export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
         redirectUri: appOrigin + "/v1/auth/google/callback",
       }
     : null;
+  const healthieLocalHttpEnabled = env.HEALTHIE_LOCAL_HTTP_ENABLED === "true";
+  if (
+    healthieLocalHttpEnabled &&
+    (nodeEnv !== "development" ||
+      syntheticCloud ||
+      env.HOST !== "127.0.0.1" ||
+      !["localhost", "127.0.0.1", "[::1]"].includes(
+        new URL(databaseUrl).hostname,
+      ))
+  ) {
+    throw new Error("Healthie HTTP integration requires local development");
+  }
   return {
     port,
     host: env.HOST ?? "0.0.0.0",
     nodeEnv,
     syntheticCloud,
+    healthieLocalHttpEnabled,
     swaggerEnabled: swagger === "true",
     databaseUrl,
     databasePoolMax: readPoolLimit(env.DATABASE_POOL_MAX),

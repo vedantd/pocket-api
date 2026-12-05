@@ -5,8 +5,8 @@ import { validateBenefitItems } from "./validate-benefit-items";
 import { validateCoverageResult } from "./validate-coverage-result";
 import { validateVerificationSnapshot } from "./validate-verification-snapshot";
 import {
-  beginBenefitsDispatch,
   completeBenefitsVerification,
+  prepareDispatch,
   finishVerification,
 } from "./verification-transitions";
 import type { BenefitsEvidence } from "./verification-transitions";
@@ -143,7 +143,8 @@ export async function processNextBenefits(
 
   // The database enforces 30s headroom on a 60s lease. If intent cannot
   // be committed, never call the provider, including ambiguous DB errors.
-  if (!(await beginBenefitsDispatch(db, claim))) return "LEASE_NOT_ACCEPTED";
+  const dispatch = await prepareDispatch(db, claim, "BENEFITS");
+  if (dispatch !== "DISPATCH") return dispatch;
 
   const result = await boundedVerify(
     provider,
