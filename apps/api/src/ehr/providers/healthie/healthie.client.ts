@@ -193,7 +193,8 @@ const appointmentsQuery = `query ClearCheckAppointmentPage(
   ) {
     nodes {
       id organization_id appointment_category appointment_type_id
-      user_id date updated_at pm_status(check_for_client_cancel: true)
+      user_id date updated_at confirmed client_confirmed
+      pm_status(check_for_client_cancel: true)
     }
     page_info { has_next_page end_cursor }
   }
@@ -214,6 +215,8 @@ export interface HealthieAppointmentRecord {
   scheduledAt: string;
   sourceUpdatedAt: string;
   sourceStatus: string | null;
+  providerConfirmed: boolean | null;
+  clientConfirmed: boolean | null;
 }
 
 export type HealthieAppointmentPage =
@@ -318,6 +321,9 @@ export async function readHealthieAppointmentPage(
       Date.parse(node.date) < Date.parse(input.start) ||
       Date.parse(node.date) > Date.parse(input.end) ||
       !validInstant(node.updated_at) ||
+      (node.confirmed !== null && typeof node.confirmed !== "boolean") ||
+      (node.client_confirmed !== null &&
+        typeof node.client_confirmed !== "boolean") ||
       (node.pm_status !== null &&
         (typeof node.pm_status !== "string" || node.pm_status.length > 80))
     ) {
@@ -331,6 +337,8 @@ export async function readHealthieAppointmentPage(
       scheduledAt: node.date,
       sourceUpdatedAt: node.updated_at,
       sourceStatus: node.pm_status,
+      providerConfirmed: node.confirmed,
+      clientConfirmed: node.client_confirmed,
     });
   }
   return {
