@@ -52,11 +52,16 @@ export function parseSyncResult(value: unknown): SyncResult {
   return { kind, total, imported, created, review };
 }
 
-export async function getSyncReadiness(
+export interface SyncConfiguration {
+  kind: SyncReadiness;
+  stediSandboxEnabled: boolean;
+}
+
+export async function getSyncConfiguration(
   clinicId: string,
   signal?: AbortSignal,
   transport: typeof fetch = fetch,
-): Promise<SyncReadiness> {
+): Promise<SyncConfiguration> {
   try {
     const result = record(
       await apiRequest<unknown>(
@@ -67,13 +72,33 @@ export async function getSyncReadiness(
     );
     const kind = result.kind;
     if (kind === "READY" || kind === "DISABLED" || kind === "UNAVAILABLE") {
-      return kind;
+      if (
+        result.stediSandboxEnabled !== undefined &&
+        typeof result.stediSandboxEnabled !== "boolean"
+      ) {
+        throw new ApiError(502);
+      }
+      return {
+        kind,
+        stediSandboxEnabled:
+          kind === "READY" && result.stediSandboxEnabled === true,
+      };
     }
     throw new ApiError(502);
   } catch (error) {
-    if (error instanceof ApiError && error.status === 404) return "DISABLED";
+    if (error instanceof ApiError && error.status === 404) {
+      return { kind: "DISABLED", stediSandboxEnabled: false };
+    }
     throw error;
   }
+}
+
+export async function getSyncReadiness(
+  clinicId: string,
+  signal?: AbortSignal,
+  transport: typeof fetch = fetch,
+): Promise<SyncReadiness> {
+  return (await getSyncConfiguration(clinicId, signal, transport)).kind;
 }
 
 export async function runHealthieSync(

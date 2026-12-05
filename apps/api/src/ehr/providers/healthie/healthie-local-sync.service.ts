@@ -73,7 +73,11 @@ export class HealthieLocalSyncService {
   // Readiness does not call Healthie or expose the approved patient/window.
   async status(actorId: string, organizationId: string) {
     const prepared = await this.prepare(actorId, organizationId);
-    return { kind: prepared.kind };
+    if (prepared.kind !== "READY") return { kind: prepared.kind };
+    return {
+      kind: "READY",
+      stediSandboxEnabled: allowHealthieStediSandbox(this.env),
+    } as const;
   }
 
   async previewMapping(actorId: string, organizationId: string) {

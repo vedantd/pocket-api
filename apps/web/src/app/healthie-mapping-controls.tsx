@@ -10,10 +10,12 @@ import { SelectField } from "./select-field";
 
 export function HealthieMappingControls({
   clinicId,
+  stediEnabled,
   disabled,
   onLockChange,
 }: {
   clinicId: string;
+  stediEnabled: boolean;
   disabled: boolean;
   onLockChange: (locked: boolean) => void;
 }) {
@@ -82,7 +84,7 @@ export function HealthieMappingControls({
       pending.current ||
       !preview ||
       !preview.appointmentTypes.includes(appointmentType) ||
-      (provider !== "mock" && provider !== "stedi") ||
+      (provider !== "mock" && !(provider === "stedi" && stediEnabled)) ||
       (serviceType !== "PT" && serviceType !== "OT" && serviceType !== "ST") ||
       !timeZone.trim()
     ) {
@@ -132,7 +134,7 @@ export function HealthieMappingControls({
 
   const canConfirm =
     !!preview &&
-    !!provider &&
+    (provider === "mock" || (provider === "stedi" && stediEnabled)) &&
     !!appointmentType &&
     !!serviceType &&
     !!timeZone.trim();
@@ -182,7 +184,9 @@ export function HealthieMappingControls({
                 disabled={busy || disabled}
                 options={[
                   { value: "mock", label: "Mock coverage" },
-                  { value: "stedi", label: "Stedi UHC sandbox (87726)" },
+                  ...(stediEnabled
+                    ? [{ value: "stedi", label: "Stedi UHC sandbox (87726)" }]
+                    : []),
                 ]}
               />
             </div>
