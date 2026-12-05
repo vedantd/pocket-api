@@ -31,8 +31,7 @@ export function ClinicShell({
   const [view, setView] = useState<
     "verifications" | "patients" | "appointments" | "audit"
   >("verifications");
-  const canAudit =
-    clinic.role === "owner" || clinic.role === "administrator";
+  const canAudit = clinic.role === "owner" || clinic.role === "administrator";
   const activeView = view === "audit" && !canAudit ? "verifications" : view;
   return (
     <main className="clinic-shell">
