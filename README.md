@@ -84,6 +84,9 @@ at every reverse proxy and observability layer. Keep app session cookies
 Secure, HttpOnly, host-only and SameSite=Strict. OAuth does not grant
 clinic membership or roles. Continue to use only synthetic clinical data.
 
+See the [authentication security validation runbook](docs/auth-security-validation.md)
+for the test matrix, live Google smoke test and production limitations.
+
 ## Manual development
 
 Use Node.js 22 (see `.nvmrc`), npm 10 and Docker Compose. From the repository root:
