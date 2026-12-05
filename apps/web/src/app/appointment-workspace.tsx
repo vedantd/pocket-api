@@ -152,7 +152,11 @@ function AppointmentActions({
       ) : (
         <>
           <div className="operations-actions">
-            <button type="button" disabled={blocked} onClick={() => setMode("reschedule")}>
+            <button
+              type="button"
+              disabled={blocked}
+              onClick={() => setMode("reschedule")}
+            >
               Reschedule
             </button>
             <button
@@ -315,7 +319,11 @@ function AppointmentResults({
           appointment={selected}
           onChanged={(updated) => {
             setSelected(updated);
-            setNotice(updated.status === "cancelled" ? "Appointment cancelled." : "Appointment rescheduled.");
+            setNotice(
+              updated.status === "cancelled"
+                ? "Appointment cancelled."
+                : "Appointment rescheduled.",
+            );
             setReload((value) => value + 1);
           }}
           onClose={() => setSelected(null)}
@@ -328,7 +336,9 @@ function AppointmentResults({
         </div>
         {page.appointments.length === 0 ? (
           <p className="workspace-message">
-            {serviceDate ? "No visits on this date." : "No appointments yet. Use New appointment to schedule a visit."}
+            {serviceDate
+              ? "No visits on this date."
+              : "No appointments yet. Use New appointment to schedule a visit."}
           </p>
         ) : (
           <div className="table-scroll">
