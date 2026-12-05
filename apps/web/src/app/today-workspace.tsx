@@ -2,7 +2,11 @@
 
 import { useEffect, useState } from "react";
 import type { Clinic } from "../lib/api";
-import { appointmentLabel, listAppointments } from "../lib/appointments";
+import {
+  appointmentLabel,
+  listAppointments,
+  localAppointmentTime,
+} from "../lib/appointments";
 import type { AppointmentPage } from "../lib/appointments";
 import { fetchMetrics, fetchWorklist, statusLabel } from "../lib/verifications";
 import type { Metrics, WorklistPage } from "../lib/verifications";
@@ -28,12 +32,19 @@ function TodayContent({
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
+  const [date, setDate] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     async function load() {
       try {
+        // The organization has no configured timezone yet; use an explicit
+        // Eastern operational day rather than the browser timezone.
+        const day = localAppointmentTime(
+          new Date().toISOString(),
+          "America/New_York",
+        ).slice(0, 10);
         const [metrics, review, failed, appointments] = await Promise.all([
           fetchMetrics(clinic.id, {}, null, controller.signal),
           fetchWorklist(
@@ -50,9 +61,10 @@ function TodayContent({
             null,
             controller.signal,
           ),
-          listAppointments(clinic.id, null, controller.signal),
+          listAppointments(clinic.id, null, controller.signal, day),
         ]);
         if (controller.signal.aborted) return;
+        setDate(day);
         setData({ metrics, review, failed, appointments });
         timer = setTimeout(() => void load(), 15000);
       } catch {
@@ -161,7 +173,7 @@ function TodayContent({
       </section>
       <section className="worklist-card" aria-label="Schedule preview">
         <div className="worklist-title">
-          <h3>Schedule preview</h3>
+          <h3>Visits on {date}</h3>
           <button type="button" onClick={() => onNavigate("appointments")}>
             View appointments
           </button>
@@ -171,6 +183,7 @@ function TodayContent({
             <table>
               <thead>
                 <tr>
+                  <th scope="col">Patient</th>
                   <th scope="col">Visit time</th>
                   <th scope="col">Time zone</th>
                   <th scope="col">Service</th>
@@ -180,6 +193,7 @@ function TodayContent({
               <tbody>
                 {appointments.appointments.slice(0, 6).map((item) => (
                   <tr key={item.id}>
+                    <td>{item.patientName}</td>
                     <td>{appointmentLabel(item)}</td>
                     <td>{item.timeZone}</td>
                     <td>
@@ -200,11 +214,11 @@ function TodayContent({
             </table>
           </div>
         ) : (
-          <p className="workspace-message">No appointments recorded.</p>
+          <p className="workspace-message">No visits on this date.</p>
         )}
         <p className="small today-note">
-          First six visits from the appointment list; not a date-filtered
-          schedule or a determination of readiness.
+          First six visits with this local service date. The date is selected
+          using Eastern time; no clinic time zone is configured yet.
         </p>
       </section>
     </>
