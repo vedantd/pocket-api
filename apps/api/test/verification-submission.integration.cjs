@@ -632,9 +632,10 @@ test("restricted verification submissions are idempotent, isolated and atomic", 
   await admin.query(
     `INSERT INTO app.verifications
        (organization_id,patient_id,policy_id,location_id,requested_by,
-        kind,priority,patient_revision,service_date,execution_state,finished_at)
+        kind,priority,patient_revision,service_date,execution_state,requested_at,finished_at)
      SELECT organization_id,patient_id,policy_id,location_id,requested_by,
-        'COVERAGE','NORMAL',patient_revision,service_date,'FAILED',clock_timestamp()
+        'COVERAGE','NORMAL',patient_revision,service_date,'FAILED',
+        '2001-01-01T00:00:00.123456Z'::timestamptz,clock_timestamp()
      FROM app.verifications CROSS JOIN generate_series(1,1001)
      WHERE organization_id = $1 AND id = $2`,
     [a, coverageCheck.id],
@@ -650,4 +651,22 @@ test("restricted verification submissions are idempotent, isolated and atomic", 
     [a],
   );
   assert.equal(afterOversized.rows[0].count, 2);
+
+  // All 1001 fixtures have the same microsecond-precision timestamp.
+  // Traverse the complete keyset without omissions or duplicate rows.
+  const fixedFilter = "?from=2001-01-01&through=2001-01-01";
+  const seen = new Set();
+  let cursor = null;
+  for (let page = 0; page < 21; page++) {
+    const suffix = cursor ? fixedFilter + "&after=" + cursor : fixedFilter;
+    const resultPage = await list(suffix);
+    for (const row of resultPage.verifications) {
+      assert.equal(seen.has(row.id), false);
+      seen.add(row.id);
+    }
+    cursor = resultPage.nextCursor;
+    if (cursor === null) break;
+  }
+  assert.equal(cursor, null);
+  assert.equal(seen.size, 1001);
 });
