@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { ApiError } from "../lib/api";
 import type { Clinic } from "../lib/api";
-import { fetchMetrics, fetchWorklist } from "../lib/verifications";
+import { fetchMetrics, fetchWorklist, statusLabel } from "../lib/verifications";
 import type {
   ExecutionState,
   Filters,
@@ -162,6 +162,7 @@ function WorklistResults({
                     <td>
                       <button
                         type="button"
+                        aria-label={`${item.patientName}, ${item.kind === "BENEFITS" ? "Benefits" : "Coverage"} check, ${item.serviceDate}, ${statusLabel(item)}`}
                         aria-expanded={selected === item.id}
                         onClick={() => select(item.id)}
                       >
