@@ -47,9 +47,7 @@ export type EhrImportResult =
     };
 
 function object(value: unknown): ObjectValue | undefined {
-  return value !== null &&
-    typeof value === "object" &&
-    !Array.isArray(value)
+  return value !== null && typeof value === "object" && !Array.isArray(value)
     ? (value as ObjectValue)
     : undefined;
 }
@@ -116,8 +114,7 @@ export function normalizeR4Visit(
     .filter((name) => name?.use === "official");
   const name = officialNames.length === 1 ? officialNames[0] : undefined;
   const given = array(name?.given);
-  const firstName =
-    given.length === 1 ? text(given[0], 100) : undefined;
+  const firstName = given.length === 1 ? text(given[0], 100) : undefined;
   const lastName = text(name?.family, 100);
   if (
     patient?.resourceType !== "Patient" ||
