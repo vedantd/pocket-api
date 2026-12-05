@@ -168,8 +168,14 @@ export function VerificationSubmit({
           </label>
           <label>
             Check type
-            <select name="kind" key={selected?.id} defaultValue={initialKind ?? "COVERAGE"}>
-              {initialKind !== "BENEFITS" && <option value="COVERAGE">Coverage</option>}
+            <select
+              name="kind"
+              key={selected?.id}
+              defaultValue={initialKind ?? "COVERAGE"}
+            >
+              {initialKind !== "BENEFITS" && (
+                <option value="COVERAGE">Coverage</option>
+              )}
               {!coverageOnly && initialKind !== "COVERAGE" && (
                 <option value="BENEFITS">Benefits</option>
               )}
