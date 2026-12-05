@@ -451,6 +451,21 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
             .getByRole("navigation", { name: "Workspace", exact: true })
             .getByRole("button", { name: "All checks", exact: true })
             .click();
+          await searchBy.click();
+          await page
+            .getByRole("option", { name: "Member ID", exact: true })
+            .click();
+          await page
+            .getByRole("textbox", { name: "Search", exact: true })
+            .fill("NO-MATCH");
+          await kind.click();
+          await page
+            .getByRole("option", { name: "Coverage", exact: true })
+            .click();
+          await page.getByRole("button", { name: "Apply filters" }).click();
+          await page
+            .getByRole("heading", { name: "No matching verifications" })
+            .waitFor();
           await page
             .getByRole("button", { name: "New check", exact: true })
             .click();
@@ -471,6 +486,20 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
             .getByRole("region", { name: "Verification detail" })
             .waitFor();
           assert.equal(await page.getByRole("dialog").count(), 0);
+          assert.equal(
+            await page.locator('input[name="searchBy"]').inputValue(),
+            "PATIENT_NAME",
+          );
+          assert.equal(
+            await page.locator('input[name="kind"]').inputValue(),
+            "ALL",
+          );
+          assert.equal(
+            await page
+              .getByRole("textbox", { name: "Search", exact: true })
+              .inputValue(),
+            "",
+          );
           const resultUrl = new URL(page.url());
           assert.match(
             resultUrl.searchParams.get("record") ?? "",
