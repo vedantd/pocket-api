@@ -18,6 +18,7 @@ cleanup() {
     kubectl --context "$context" -n "$ns" get endpointslices -o wide || true
     kubectl --context "$context" -n kube-system get pods -o wide || true
     kubectl --context "$context" -n "$ns" logs deployment/postgres --tail=60 || true
+    kubectl --context "$context" -n "$ns" logs deployment/queue-exporter --tail=60 || true
   fi
   if [[ -n "$pf" ]]; then kill "$pf" 2>/dev/null || true; wait "$pf" 2>/dev/null || true; fi
   kind delete cluster --name "$cluster" >/dev/null 2>&1 || true
@@ -39,9 +40,11 @@ k create namespace "$ns"
 owner="$(openssl rand -hex 24)"
 api="$(openssl rand -hex 24)"
 worker="$(openssl rand -hex 24)"
+scaler="$(openssl rand -hex 24)"
 k create secret generic migration-db --from-literal=password="$owner" --from-literal=url="postgresql://clearcheck_local:$owner@postgres:5432/clearcheck_demo"
 k create secret generic api-db --from-literal=url="postgresql://demo_api:$api@postgres:5432/clearcheck_demo"
 k create secret generic worker-db --from-literal=url="postgresql://demo_worker:$worker@postgres:5432/clearcheck_demo"
+k create secret generic scaler-db --from-literal=url="postgresql://demo_scaler:$scaler@postgres:5432/clearcheck_demo"
 k apply -f infra/kubernetes/overlays/local/dependencies.yaml
 k rollout status deployment/postgres --timeout=180s
 k apply -f infra/kubernetes/jobs/local-migrate.yaml
@@ -60,8 +63,10 @@ done
 k exec -i deploy/postgres -- psql -U clearcheck_local -d clearcheck_demo -v ON_ERROR_STOP=1 >/dev/null <<SQL
 CREATE ROLE demo_api LOGIN PASSWORD '$api' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS IN ROLE clearcheck_api;
 CREATE ROLE demo_worker LOGIN PASSWORD '$worker' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS IN ROLE clearcheck_worker;
+CREATE ROLE demo_scaler LOGIN PASSWORD '$scaler' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS IN ROLE clearcheck_scaler;
+ALTER ROLE demo_scaler SET statement_timeout = '3s';
 SQL
-unset owner api worker
+unset owner api worker scaler
 k apply -k infra/kubernetes/overlays/local
 for deployment in api web worker mailpit; do
   k rollout status "deployment/$deployment" --timeout=190s
@@ -73,4 +78,21 @@ curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 1 
 pod="$(k get pods -l app=api -o jsonpath='{.items[0].metadata.name}')"
 k delete pod "$pod" --wait=true
 k rollout status deployment/api --timeout=190s
+# Check the actual private exporter with an independently restricted DB login.
+k apply -k infra/kubernetes/monitoring/local
+k rollout status deployment/queue-exporter --timeout=190s
+k exec deploy/api -- node -e '
+  (async () => {
+    const response = await fetch("http://queue-exporter:9091/metrics", {
+      signal: AbortSignal.timeout(5000), redirect: "error"
+    });
+    if (response.status !== 200) throw new Error("Queue scrape failed");
+    const text = await response.text();
+    for (const name of ["ready_jobs", "delayed_jobs", "processing_jobs", "expired_leases", "oldest_ready_seconds"]) {
+      if (!text.split("\n").includes("clearcheck_queue_" + name + " 0")) throw new Error("Unexpected empty queue metric");
+    }
+    console.log("Restricted queue exporter smoke passed");
+  })().catch(() => { process.exitCode = 1; });
+'
+curl --fail --silent --show-error --retry 10 --retry-all-errors --retry-delay 1 --max-time 5 http://127.0.0.1:3000/v1/health/ready
 k get deployments
