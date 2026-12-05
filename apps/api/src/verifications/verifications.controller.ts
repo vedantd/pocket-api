@@ -9,6 +9,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
   Req,
   UnauthorizedException,
   UseGuards,
@@ -20,7 +21,11 @@ import {
   TenantAccessGuard,
 } from "../organizations/tenant-access.guard";
 import type { TenantRequest } from "../organizations/tenant-access.guard";
-import { SubmitVerificationDto } from "./verifications.dto";
+import {
+  ListVerificationsDto,
+  SearchVerificationsDto,
+  SubmitVerificationDto,
+} from "./verifications.dto";
 import { VerificationsService } from "./verifications.service";
 
 @ApiTags("verifications")
@@ -34,6 +39,31 @@ export class VerificationsController {
     @Inject(VerificationsService)
     private readonly verifications: VerificationsService,
   ) {}
+
+  @Get()
+  @RequirePermission("clinic:read")
+  list(@Req() req: TenantRequest, @Query() filters: ListVerificationsDto) {
+    if (!req.actor || !req.tenant) throw new UnauthorizedException();
+    return this.verifications.list(
+      req.actor.userId,
+      req.tenant.organizationId,
+      filters,
+    );
+  }
+
+  @Post("search")
+  @HttpCode(200)
+  @RequirePermission("clinic:read")
+  search(@Req() req: TenantRequest, @Body() filters: SearchVerificationsDto) {
+    if (!req.actor || !req.tenant) throw new UnauthorizedException();
+    return this.verifications.list(
+      req.actor.userId,
+      req.tenant.organizationId,
+      filters,
+      filters.searchBy,
+      filters.query,
+    );
+  }
 
   @Get(":verificationId")
   @RequirePermission("clinic:read")
