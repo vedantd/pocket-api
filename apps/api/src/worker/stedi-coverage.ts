@@ -102,12 +102,10 @@ export function normalizeStediCoverage(
   }
   const benefits = obj(obj(response.plans[0])?.benefits);
   if (!Array.isArray(benefits?.statuses)) return uncertain;
-  const statuses = benefits.statuses
-    .map(obj)
-    .filter((entry) => {
-      const svc = obj(entry?.service);
-      return svc?.system === "STC" && svc.value === "30";
-    });
+  const statuses = benefits.statuses.map(obj).filter((entry) => {
+    const svc = obj(entry?.service);
+    return svc?.system === "STC" && svc.value === "30";
+  });
   if (statuses.length !== 1) return uncertain;
   const entry = statuses[0];
   if (!entry) return uncertain;
