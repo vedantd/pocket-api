@@ -151,7 +151,7 @@ function PolicyForm({
           {payer === "mock" ? (
             <label>
               Member ID
-              <select name="memberId" required>
+              <select name="memberId" aria-label="Member ID" required>
                 {members.map((member) => (
                   <option key={member} value={member}>
                     {member}

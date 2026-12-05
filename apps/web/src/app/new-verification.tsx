@@ -73,11 +73,17 @@ export function NewVerification({
       busy={locked}
       onClose={onClose}
     >
-      {error && <p role="alert" className="form-error">{error}</p>}
+      {error && (
+        <p role="alert" className="form-error">
+          {error}
+        </p>
+      )}
       {patient ? (
         <div className="stack">
           <div className="selection">
-            <strong>{patient.firstName} {patient.lastName}</strong>
+            <strong>
+              {patient.firstName} {patient.lastName}
+            </strong>
             <span>Date of birth: {patient.dateOfBirth}</span>
             <button
               type="button"
@@ -109,7 +115,12 @@ export function NewVerification({
           <form className="stack" onSubmit={search}>
             <label>
               Patient name
-              <input name="query" minLength={2} maxLength={100} defaultValue={query} />
+              <input
+                name="query"
+                minLength={2}
+                maxLength={100}
+                defaultValue={query}
+              />
             </label>
             <button type="submit">Find patient</button>
           </form>
@@ -122,7 +133,9 @@ export function NewVerification({
               {item.firstName} {item.lastName} · {item.dateOfBirth}
             </button>
           ))}
-          {patients?.length === 0 && <p>No patients found. Add a patient in Patients first.</p>}
+          {patients?.length === 0 && (
+            <p>No patients found. Add a patient in Patients first.</p>
+          )}
           {more && <p className="small">Search by name to narrow the list.</p>}
           {!patients && !error && <output>Loading patients…</output>}
         </div>
