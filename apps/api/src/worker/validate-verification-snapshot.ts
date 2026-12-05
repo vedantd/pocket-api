@@ -25,7 +25,9 @@ function text(value: unknown, max: number): value is string {
 function id(value: unknown): value is string {
   return (
     typeof value === "string" &&
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      value,
+    )
   );
 }
 
@@ -61,7 +63,10 @@ function person(value: unknown): boolean {
 // Never include snapshot values in validation errors or logs. A rejected
 // snapshot must terminate before dispatch intent or external provider I/O.
 export function validateVerificationSnapshot(
-  claim: Pick<VerificationClaim, "organizationId" | "schemaVersion" | "snapshot">,
+  claim: Pick<
+    VerificationClaim,
+    "organizationId" | "schemaVersion" | "snapshot"
+  >,
 ): VerificationSnapshotV1 | null {
   const s = claim.snapshot;
   if (
