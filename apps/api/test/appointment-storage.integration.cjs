@@ -5,7 +5,9 @@ const { resolve } = require("node:path");
 const { Database } = require("../dist/database/database");
 const { migrate } = require("../dist/database/migrate");
 const { TenantDatabase } = require("../dist/database/tenant-database");
-const { AppointmentsService } = require("../dist/appointments/appointments.service");
+const {
+  AppointmentsService,
+} = require("../dist/appointments/appointments.service");
 
 const url = process.env.TEST_DATABASE_URL;
 if (!url) throw new Error("TEST_DATABASE_URL is required");
@@ -173,7 +175,8 @@ test("appointments enforce tenant/patient/policy consistency and local service d
     assert.equal(patient.rowCount, 0);
   });
   assert.equal(
-    (await db.query("UPDATE app.appointments SET status = 'cancelled'")).rowCount,
+    (await db.query("UPDATE app.appointments SET status = 'cancelled'"))
+      .rowCount,
     0,
   );
   for (const sql of [
