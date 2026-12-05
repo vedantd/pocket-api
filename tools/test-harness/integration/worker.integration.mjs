@@ -86,7 +86,11 @@ test("CC-WORKER-001: two workers preserve mock outcomes and evidence", async () 
         }
         if (pending.size) await delay(500);
       }
-      assert.equal(pending.size, 0, "All mock jobs must reach a terminal state");
+      assert.equal(
+        pending.size,
+        0,
+        "All mock jobs must reach a terminal state",
+      );
     });
 
     // The owner is used solely for read-only assertions on a fresh DB.
