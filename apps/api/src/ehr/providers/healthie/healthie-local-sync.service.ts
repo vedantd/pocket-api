@@ -1,10 +1,8 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { TenantDatabase } from "../../../database/tenant-database";
 import { VerificationsService } from "../../../verifications/verifications.service";
-import {
-  MappingPreviewStore,
-  parseMappingSelection,
-} from "./healthie-mapping-preview";
+import { parseMappingSelection } from "./healthie-mapping-preview";
+import { HealthieOperationStore } from "./healthie-operation-store";
 import {
   confirmObservedHealthieMapping,
   healthieMappingCandidates,
@@ -22,9 +20,7 @@ import { allowHealthieStediSandbox } from "./healthie-stedi-gate";
 
 @Injectable()
 export class HealthieLocalSyncService {
-  private running = false;
-  private nextAttemptAt = 0;
-  private readonly previews = new MappingPreviewStore();
+  private readonly operations: HealthieOperationStore;
 
   constructor(
     @Inject(TenantDatabase) private readonly tenant: TenantDatabase,
@@ -33,7 +29,9 @@ export class HealthieLocalSyncService {
     private readonly connection: HealthieLocalService,
     @Inject(VerificationsService)
     private readonly verifications: VerificationsService,
-  ) {}
+  ) {
+    this.operations = new HealthieOperationStore(tenant);
+  }
 
   private async prepare(actorId: string, organizationId: string) {
     // Status reauthorizes owner permissions even when sync is disabled.
@@ -83,12 +81,12 @@ export class HealthieLocalSyncService {
   async previewMapping(actorId: string, organizationId: string) {
     const prepared = await this.prepare(actorId, organizationId);
     if (prepared.kind !== "READY") return { kind: prepared.kind };
-    if (this.running || Date.now() < this.nextAttemptAt) {
-      return { kind: "REVIEW", reason: "SYNC_BUSY" } as const;
-    }
-    this.running = true;
-    this.nextAttemptAt = Date.now() + 60_000;
-    this.previews.clear();
+    const token = await this.operations.acquireRead(
+      actorId,
+      organizationId,
+      prepared.scope,
+    );
+    if (!token) return { kind: "REVIEW", reason: "SYNC_BUSY" } as const;
     try {
       const resolver = createHealthieSandboxCredentialResolver(this.env);
       const credential = await resolver(
@@ -121,15 +119,22 @@ export class HealthieLocalSyncService {
       ) {
         return { kind: "UNAVAILABLE" } as const;
       }
-      return this.previews.issue(
-        actorId,
-        organizationId,
-        current.scope,
-        candidates,
-        Date.now(),
+      return (
+        (await this.operations.publish(
+          actorId,
+          organizationId,
+          current.scope,
+          token,
+          candidates,
+        )) ?? { kind: "REVIEW", reason: "SYNC_BUSY" }
       );
     } finally {
-      this.running = false;
+      await this.operations.release(
+        actorId,
+        organizationId,
+        prepared.scope,
+        token,
+      );
     }
   }
 
@@ -143,18 +148,16 @@ export class HealthieLocalSyncService {
     ) {
       return { kind: "REVIEW", reason: "STEDI_SANDBOX_DISABLED" } as const;
     }
-    if (this.running) return { kind: "REVIEW", reason: "SYNC_BUSY" } as const;
-    const candidates = this.previews.read(
+    const operation = await this.operations.acquireConfirmation(
       actorId,
       organizationId,
       prepared.scope,
       selection.previewId,
-      Date.now(),
     );
-    if (!candidates) {
+    if (!operation) {
       return { kind: "REVIEW", reason: "PREVIEW_EXPIRED" } as const;
     }
-    this.running = true;
+    const { token, candidates } = operation;
     try {
       return await confirmObservedHealthieMapping(
         this.tenant,
@@ -174,21 +177,27 @@ export class HealthieLocalSyncService {
           serviceType: selection.serviceType,
           timeZone: selection.timeZone,
         },
+        this.operations.fence(organizationId, prepared.scope, token),
       );
     } finally {
-      this.running = false;
+      await this.operations.release(
+        actorId,
+        organizationId,
+        prepared.scope,
+        token,
+      );
     }
   }
 
   async sync(actorId: string, organizationId: string) {
     const prepared = await this.prepare(actorId, organizationId);
     if (prepared.kind !== "READY") return { kind: prepared.kind };
-    if (this.running || Date.now() < this.nextAttemptAt) {
-      return { kind: "REVIEW", reason: "SYNC_BUSY" } as const;
-    }
-    this.running = true;
-    this.nextAttemptAt = Date.now() + 60_000;
-    this.previews.clear();
+    const token = await this.operations.acquireRead(
+      actorId,
+      organizationId,
+      prepared.scope,
+    );
+    if (!token) return { kind: "REVIEW", reason: "SYNC_BUSY" } as const;
     try {
       return await syncHealthieSandbox(
         this.tenant,
@@ -203,9 +212,16 @@ export class HealthieLocalSyncService {
         createHealthieSandboxCredentialResolver(this.env),
         this.verifications,
         new Date(),
+        undefined,
+        this.operations.fence(organizationId, prepared.scope, token),
       );
     } finally {
-      this.running = false;
+      await this.operations.release(
+        actorId,
+        organizationId,
+        prepared.scope,
+        token,
+      );
     }
   }
 }
