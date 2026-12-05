@@ -5,12 +5,12 @@ import { withPostgres } from "../src/environment/postgres.mjs";
 
 const require = createRequire(import.meta.url);
 const { Database } = require("../../../apps/api/dist/database/database.js");
-const { assertRestrictedApiRole } = require(
-  "../../../apps/api/dist/database/runtime-role.js",
-);
-const { assertRestrictedWorkerRole } = require(
-  "../../../apps/api/dist/worker/runtime-role.js",
-);
+const {
+  assertRestrictedApiRole,
+} = require("../../../apps/api/dist/database/runtime-role.js");
+const {
+  assertRestrictedWorkerRole,
+} = require("../../../apps/api/dist/worker/runtime-role.js");
 
 test("CC-DB-001: restricted roles pass and privileged roles fail closed", async () => {
   await withPostgres(async ({ ownerUrl, apiUrl, workerUrl }) => {
@@ -34,7 +34,9 @@ test("CC-DB-001: restricted roles pass and privileged roles fail closed", async 
 
       await owner.query("GRANT SELECT ON app.verifications TO harness_worker");
       await assert.rejects(assertRestrictedWorkerRole(worker));
-      await owner.query("REVOKE SELECT ON app.verifications FROM harness_worker");
+      await owner.query(
+        "REVOKE SELECT ON app.verifications FROM harness_worker",
+      );
       await assertRestrictedWorkerRole(worker);
     } finally {
       await Promise.all([
