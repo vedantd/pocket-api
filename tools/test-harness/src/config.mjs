@@ -29,9 +29,7 @@ export function parseArgs(args, env = {}) {
     scenario: null,
     provider: "mock",
     list: false,
-    origin: loopbackOrigin(
-      env.HARNESS_WEB_ORIGIN ?? "http://127.0.0.1:3000",
-    ),
+    origin: loopbackOrigin(env.HARNESS_WEB_ORIGIN ?? "http://127.0.0.1:3000"),
   };
   const seen = new Set();
   for (let index = 0; index < args.length; index++) {
