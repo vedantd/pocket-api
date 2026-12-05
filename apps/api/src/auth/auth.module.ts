@@ -18,7 +18,11 @@ export class AuthModule {
     return {
       module: AuthModule,
       global: true,
-      controllers: [AuthController, GoogleAuthController, AccountSessionController],
+      controllers: [
+        AuthController,
+        GoogleAuthController,
+        AccountSessionController,
+      ],
       providers: [
         { provide: AUTH_CONFIG, useValue: config },
         SessionService,
