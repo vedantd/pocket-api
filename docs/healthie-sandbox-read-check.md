@@ -22,3 +22,16 @@ Zero appointments or policies may mean an empty fixture, not a failed query.
 This does not import anything, configure a tenant, verify insurance, or
 validate payer mappings. No database or Stedi access is necessary. Never
 include the sandbox API key in the command line or share raw API responses.
+
+## Internal complete read batch
+
+The shared collector retains validated patient, policy and appointment data,
+including provider-supplied policy and appointment revision timestamps, only
+after all bounded pages complete. Scope failures, duplicate appointments,
+cursor cycles, transport failures and exhausted page budgets return review
+without partial records. The diagnostic CLI still returns only counts and
+an active-patient flag; it never prints the internal batch.
+
+This is an internal input boundary for subsequent tenant-authorized mapping and
+transactional reconciliation, not a live synchronization route. No credentials,
+records or new provider calls are introduced by the refactor.

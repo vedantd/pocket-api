@@ -88,7 +88,9 @@ test("EHR configurations and mappings are scoped, immutable and constrained", as
     assert.deepEqual(JSON.parse(options.body).variables, {});
     assert.match(JSON.parse(options.body).query, /currentUser/);
     return Response.json({
-      data: { currentUser: { id: "synthetic-user", organization_id: external } },
+      data: {
+        currentUser: { id: "synthetic-user", organization_id: external },
+      },
     });
   };
   const register = () =>
