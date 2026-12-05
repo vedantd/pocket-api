@@ -457,7 +457,38 @@ export class VerificationsService {
     key: string,
     input: SubmitVerificationDto,
   ) {
-    const { request, hash } = canonicalSubmission(actorId, input);
+    return this.submitWithContext(actorId, organizationId, key, input, false);
+  }
+
+  // Internal demo-only namespace. Public submission keys must be UUIDv4;
+  // the UUIDv8 key preserves the appointment's random bits without overlap.
+  // The original requesting actor is still recorded in the audit and row.
+  async submitEhrDemoCoverage(
+    actorId: string,
+    organizationId: string,
+    appointmentId: string,
+  ) {
+    const key = appointmentId.slice(0, 14) + "8" + appointmentId.slice(15);
+    return this.submitWithContext(
+      actorId,
+      organizationId,
+      key,
+      { appointmentId, kind: "COVERAGE", priority: "NORMAL" },
+      true,
+    );
+  }
+
+  private async submitWithContext(
+    actorId: string,
+    organizationId: string,
+    key: string,
+    input: SubmitVerificationDto,
+    ehrDemo: boolean,
+  ) {
+    const { request, hash } = canonicalSubmission(
+      ehrDemo ? "ehr-demo-coverage-v1" : actorId,
+      input,
+    );
     return this.tenant.run(
       actorId,
       organizationId,
@@ -548,6 +579,39 @@ export class VerificationsService {
         );
         const patient = patients.rows[0];
         if (!patient) throw new NotFoundException();
+
+        if (ehrDemo) {
+          if (
+            !appointment ||
+            appointment.revision !== 1 ||
+            patient.revision !== 1 ||
+            policy.payer_id !== "MOCK" ||
+            policy.member_id !== "TEST-ACTIVE" ||
+            policy.relationship !== "self"
+          ) {
+            throw new ConflictException("Synthetic EHR context changed");
+          }
+          const source = await client.query(
+            `SELECT a.external_id
+             FROM app.ehr_resource_links a
+             JOIN app.ehr_connections c
+               ON c.organization_id = a.organization_id AND c.id = a.connection_id
+             JOIN app.ehr_resource_links p
+               ON p.organization_id = a.organization_id AND p.connection_id = a.connection_id
+             JOIN app.ehr_resource_links i
+               ON i.organization_id = a.organization_id AND i.connection_id = a.connection_id
+             WHERE a.organization_id = $1 AND c.source_key = 'synthetic'
+               AND a.resource_type = 'Appointment' AND a.appointment_id = $2
+               AND p.resource_type = 'Patient' AND p.patient_id = $3
+               AND p.external_id = 'demo-patient'
+               AND i.resource_type = 'Coverage' AND i.policy_id = $4
+               AND i.external_id = 'demo-coverage'`,
+            [organizationId, appointment.id, patient.id, policy.id],
+          );
+          if (!source.rowCount) {
+            throw new ConflictException("Synthetic EHR context changed");
+          }
+        }
 
         const clinics = await client.query<{
           id: string;

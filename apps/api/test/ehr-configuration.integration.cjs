@@ -1,0 +1,132 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { randomUUID } = require("node:crypto");
+const { resolve } = require("node:path");
+const { Database } = require("../dist/database/database");
+const { migrate } = require("../dist/database/migrate");
+const { TenantDatabase } = require("../dist/database/tenant-database");
+
+const url = process.env.TEST_DATABASE_URL;
+if (!url) throw new Error("TEST_DATABASE_URL is required");
+
+test("EHR configurations and mappings are scoped, immutable and constrained", async (t) => {
+  await migrate(url, resolve(__dirname, "../migrations"));
+  const admin = new Database(url);
+  const role = "ehr_config_" + randomUUID().replaceAll("-", "");
+  const password = randomUUID().replaceAll("-", "");
+  await admin.query(
+    `CREATE ROLE "${role}" LOGIN PASSWORD '${password}' IN ROLE clearcheck_api`,
+  );
+  const runtime = new URL(url);
+  runtime.username = role;
+  runtime.password = password;
+  const db = new Database(runtime.toString());
+  t.after(async () => {
+    try {
+      await db.onApplicationShutdown();
+      await admin.query(`DROP ROLE "${role}"`);
+    } finally {
+      await admin.onApplicationShutdown();
+    }
+  });
+
+  const actor = randomUUID();
+  const a = randomUUID();
+  const b = randomUUID();
+  await admin.query(
+    "INSERT INTO app.users (id,email,password_hash,email_verified_at) VALUES ($1,$2,'synthetic',now())",
+    [actor, actor + "@example.invalid"],
+  );
+  await admin.query(
+    "INSERT INTO app.organizations (id,name,npi,created_by) VALUES ($1,'EHR A','1234567893',$3),($2,'EHR B','1234567893',$3)",
+    [a, b, actor],
+  );
+  await admin.query(
+    "INSERT INTO app.organization_memberships (organization_id,user_id,role) VALUES ($1,$3,'owner'),($2,$3,'owner')",
+    [a, b, actor],
+  );
+  const tenant = new TenantDatabase(db);
+  const run = (org, fn) => tenant.run(actor, org, "organization:manage", fn);
+  const connection = async (org) =>
+    run(org, async (c) => {
+      const result = await c.query(
+        "INSERT INTO app.ehr_connections (organization_id,source_key) VALUES ($1,'healthie') RETURNING id",
+        [org],
+      );
+      return result.rows[0].id;
+    });
+  const first = await connection(a);
+  const second = await connection(b);
+  const external = randomUUID();
+  const credential = randomUUID();
+  const configure = (org, id, source, reference, environment = "sandbox") =>
+    run(org, (c) =>
+      c.query(
+        `INSERT INTO app.ehr_connection_configurations
+          (organization_id,connection_id,provider,environment,external_organization_id,credential_reference)
+          VALUES ($1,$2,'healthie',$3,$4,$5)`,
+        [org, id, environment, source, reference],
+      ),
+    );
+  await configure(a, first, external, credential);
+  await assert.rejects(configure(b, second, external, randomUUID()), {
+    code: "23505",
+  });
+  await assert.rejects(configure(b, second, randomUUID(), credential), {
+    code: "23505",
+  });
+  await assert.rejects(
+    configure(b, second, randomUUID(), randomUUID(), "production"),
+    { code: "23514" },
+  );
+  await assert.rejects(configure(a, second, randomUUID(), randomUUID()), {
+    code: "23503",
+  });
+  await configure(b, second, randomUUID(), randomUUID());
+
+  const payer = (org, id, provider = "mock", payerId = "MOCK") =>
+    run(org, (c) =>
+      c.query(
+        `INSERT INTO app.ehr_payer_mappings
+          (organization_id,connection_id,external_plan_id,external_payer_id,
+           eligibility_provider,eligibility_payer_id,payer_name)
+          VALUES ($1,$2,'plan-1','payer-1',$3,$4,'Synthetic payer')`,
+        [org, id, provider, payerId],
+      ),
+    );
+  const service = (org, id, type = "PT") =>
+    run(org, (c) =>
+      c.query(
+        `INSERT INTO app.ehr_service_mappings
+          (organization_id,connection_id,external_type_id,service_type,time_zone)
+          VALUES ($1,$2,'type-1',$3,'America/New_York')`,
+        [org, id, type],
+      ),
+    );
+  await payer(a, first);
+  await payer(b, second);
+  await service(a, first);
+  await service(b, second);
+  await assert.rejects(payer(a, second), { code: "23503" });
+  await assert.rejects(service(a, second), { code: "23503" });
+  await assert.rejects(payer(a, first, "stedi", "MOCK"), { code: "23514" });
+  await assert.rejects(service(a, first, "UNKNOWN"), { code: "23514" });
+
+  for (const table of [
+    "ehr_connection_configurations",
+    "ehr_payer_mappings",
+    "ehr_service_mappings",
+  ]) {
+    const rows = await run(a, (c) =>
+      c.query("SELECT connection_id FROM app." + table),
+    );
+    assert.deepEqual(rows.rows, [{ connection_id: first }]);
+    assert.equal(
+      (await db.query("SELECT connection_id FROM app." + table)).rowCount,
+      0,
+    );
+    await assert.rejects(db.query("DELETE FROM app." + table), {
+      code: "42501",
+    });
+  }
+});
