@@ -18,6 +18,22 @@ export type VerificationOutcome =
       failure: "PROVIDER_UNCERTAIN";
     };
 
+export type DispatchOutcome = "DISPATCH" | "NEEDS_REVIEW" | "LEASE_NOT_ACCEPTED";
+
+export async function prepareDispatch(
+  db: Database,
+  lease: Lease,
+  kind: "COVERAGE" | "BENEFITS",
+): Promise<DispatchOutcome> {
+  const result = await db.query<{ outcome: string }>(
+    "SELECT app.prepare_verification_dispatch($1,$2,$3,$4) AS outcome",
+    [lease.organizationId, lease.verificationId, lease.leaseToken, kind],
+  );
+  const outcome = result.rows[0]?.outcome;
+  if (outcome === "DISPATCH" || outcome === "NEEDS_REVIEW") return outcome;
+  return "LEASE_NOT_ACCEPTED";
+}
+
 export async function beginDispatch(
   db: Database,
   lease: Lease,

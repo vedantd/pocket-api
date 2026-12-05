@@ -512,8 +512,8 @@ test("restricted verification submissions are idempotent, isolated and atomic", 
   assert.equal(afterRecheck.rechecks, 1);
   assert.equal(afterRecheck.rechecksCompleted, 0);
 
-  // Complete the existing HTTP-created benefits check through the fenced
-  // database commands, independently of the worker polling implementation.
+  // The original benefits request predates the demographic correction.
+  // Even the legacy boolean dispatch command must refuse stale context.
   const claimed = await worker.query(
     "SELECT * FROM app.claim_benefits_verification()",
   );
@@ -524,7 +524,7 @@ test("restricted verification submissions are idempotent, isolated and atomic", 
     "SELECT app.begin_benefits_dispatch($1,$2,$3) AS accepted",
     leaseArgs,
   );
-  assert.equal(dispatch.rows[0].accepted, true);
+  assert.equal(dispatch.rows[0].accepted, false);
   const benefitItem = {
     metric: "COPAY",
     network: "IN_NETWORK",
@@ -537,14 +537,15 @@ test("restricted verification submissions are idempotent, isolated and atomic", 
     "SELECT app.complete_benefits_verification($1,$2,$3,'ACTIVE','MOCK',NULL,NULL,NULL,$4::jsonb) AS accepted",
     [...leaseArgs, JSON.stringify([benefitItem])],
   );
-  assert.equal(finalized.rows[0].accepted, true);
+  assert.equal(finalized.rows[0].accepted, false);
   const benefitsPath = endpoint(a) + "/" + first.id;
   const read = await request("GET", benefitsPath, viewer.cookie);
   assert.equal(read.status, 200);
   const detailWithBenefits = await read.json();
-  assert.equal(detailWithBenefits.executionState, "COMPLETED");
-  assert.deepEqual(detailWithBenefits.benefits, { items: [benefitItem] });
-  assert.equal(detailWithBenefits.evidence.provider, "MOCK");
+  assert.equal(detailWithBenefits.executionState, "NEEDS_REVIEW");
+  assert.equal(detailWithBenefits.failureCode, "CLINICAL_CONTEXT_CHANGED");
+  assert.equal(detailWithBenefits.benefits, null);
+  assert.equal(detailWithBenefits.evidence, null);
   assert.equal(
     JSON.stringify(detailWithBenefits).includes("TEST-ACTIVE"),
     false,
