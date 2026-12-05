@@ -1,6 +1,13 @@
 import type { PoolClient } from "pg";
 
-export type AuditAction = "PATIENT_CREATED";
+export type AuditAction =
+  | "PATIENT_CREATED"
+  | "ORGANIZATION_CREATED"
+  | "ORGANIZATION_RENAMED"
+  | "INVITATION_CREATED"
+  | "INVITATION_ACCEPTED"
+  | "MEMBER_ROLE_CHANGED"
+  | "MEMBER_REMOVED";
 
 export interface AuditEvent {
   organizationId: string;
@@ -20,4 +27,16 @@ export async function recordAudit(
      VALUES ($1,$2,$3,$4)`,
     [event.organizationId, event.actorId, event.action, event.resourceId],
   );
+}
+
+// Only for organization mutations that have already verified actor permissions
+// within this transaction (including creation and self-removal).
+export async function recordOrganizationAudit(
+  client: PoolClient,
+  event: AuditEvent,
+): Promise<void> {
+  await client.query("SELECT set_config('app.organization_id', $1, true)", [
+    event.organizationId,
+  ]);
+  await recordAudit(client, event);
 }

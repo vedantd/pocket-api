@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import type { PoolClient } from "pg";
+import { recordOrganizationAudit } from "../audit/record-audit";
 import { Database } from "../database/database";
 import { TenantDatabase } from "../database/tenant-database";
 import type { MembershipRole } from "./membership-policy";
@@ -80,6 +81,12 @@ export class TeamService {
       );
       // A role change supersedes pending invitations; prevent later replay.
       await this.revokeInvitations(client, organizationId, target.email);
+      await recordOrganizationAudit(client, {
+        organizationId,
+        actorId,
+        action: "MEMBER_ROLE_CHANGED",
+        resourceId: targetId,
+      });
       return member({ ...target, role });
     });
   }
@@ -103,6 +110,12 @@ export class TeamService {
         "DELETE FROM app.organization_memberships WHERE organization_id = $1 AND user_id = $2",
         [organizationId, targetId],
       );
+      await recordOrganizationAudit(client, {
+        organizationId,
+        actorId,
+        action: "MEMBER_REMOVED",
+        resourceId: targetId,
+      });
     });
   }
 

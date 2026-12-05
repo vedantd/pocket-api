@@ -91,7 +91,7 @@ test("restricted HTTP patient endpoints enforce role, tenancy, dates and paginat
   assert.equal(patient.firstName, "Synthetic");
   assert.equal(patient.dateOfBirth, "1992-02-29");
   const event = await admin.query(
-    "SELECT actor_id,action,resource_id FROM app.audit_events WHERE organization_id = $1",
+    "SELECT actor_id,action,resource_id FROM app.audit_events WHERE organization_id = $1 AND action = 'PATIENT_CREATED'",
     [a],
   );
   assert.deepEqual(event.rows, [

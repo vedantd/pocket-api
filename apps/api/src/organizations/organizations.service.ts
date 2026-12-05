@@ -5,6 +5,7 @@ import {
   Injectable,
   UnauthorizedException,
 } from "@nestjs/common";
+import { recordOrganizationAudit } from "../audit/record-audit";
 import { Database } from "../database/database";
 import type { CreateOrganizationDto } from "./create-organization.dto";
 
@@ -75,6 +76,12 @@ export class OrganizationsService {
          VALUES ($1, $2, 'owner')`,
         [organization.id, userId],
       );
+      await recordOrganizationAudit(client, {
+        organizationId: organization.id,
+        actorId: userId,
+        action: "ORGANIZATION_CREATED",
+        resourceId: organization.id,
+      });
       return summary({ ...organization, role: "owner" });
     });
   }
@@ -128,6 +135,12 @@ export class OrganizationsService {
       );
       const row = result.rows[0];
       if (!row) throw new ForbiddenException();
+      await recordOrganizationAudit(client, {
+        organizationId,
+        actorId: userId,
+        action: "ORGANIZATION_RENAMED",
+        resourceId: organizationId,
+      });
       return summary({ ...row, role: "owner" });
     });
   }
