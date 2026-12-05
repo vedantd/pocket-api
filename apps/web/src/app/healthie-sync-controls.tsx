@@ -114,7 +114,9 @@ export function HealthieSyncControls({
         <button
           type="button"
           className="integration-connect"
-          disabled={busy || loading || connectionRefreshing || ready !== "READY"}
+          disabled={
+            busy || loading || connectionRefreshing || ready !== "READY"
+          }
           onClick={() => void synchronize()}
         >
           {busy ? "Synchronizing…" : "Sync appointments"}

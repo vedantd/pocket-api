@@ -62,12 +62,16 @@ test("CC-BROWSER-004: integration interactions preserve confirmed and uncertain 
           assert.equal(clinics.length, 1);
           const clinicId = clinics[0].id;
           const path = "/v1/organizations/" + clinicId + "/ehr/healthie";
-          await page.getByRole("button", { name: "Settings", exact: true }).click();
+          await page
+            .getByRole("button", { name: "Settings", exact: true })
+            .click();
           await page.getByRole("button", { name: "Integrations" }).click();
           const section = page.getByRole("region", { name: "Integrations" });
           await section.getByText("Not enabled", { exact: true }).waitFor();
           assert.equal(
-            await section.getByRole("button", { name: "Connect Healthie" }).count(),
+            await section
+              .getByRole("button", { name: "Connect Healthie" })
+              .count(),
             0,
           );
 
@@ -120,22 +124,32 @@ test("CC-BROWSER-004: integration interactions preserve confirmed and uncertain 
             return route.abort("failed");
           });
 
-          const refresh = section.getByRole("button", { name: "Refresh status" });
+          const refresh = section.getByRole("button", {
+            name: "Refresh status",
+          });
           await refresh.click();
-          await section.getByRole("button", { name: "Connect Healthie" }).click();
+          await section
+            .getByRole("button", { name: "Connect Healthie" })
+            .click();
           await section.getByText("Registered", { exact: true }).waitFor();
           assert.equal(connections, 1);
-          const sync = section.getByRole("button", { name: "Sync appointments" });
+          const sync = section.getByRole("button", {
+            name: "Sync appointments",
+          });
           await sync.click();
           await dispatched;
           try {
             assert.equal(await refresh.isDisabled(), true);
             assert.equal(
-              await section.getByRole("button", { name: "Synchronizing…" }).isDisabled(),
+              await section
+                .getByRole("button", { name: "Synchronizing…" })
+                .isDisabled(),
               true,
             );
             assert.equal(
-              await section.getByRole("button", { name: "Refresh readiness" }).isDisabled(),
+              await section
+                .getByRole("button", { name: "Refresh readiness" })
+                .isDisabled(),
               true,
             );
             assert.equal(syncs, 1);
@@ -148,18 +162,29 @@ test("CC-BROWSER-004: integration interactions preserve confirmed and uncertain 
           await refresh.click();
           await section.getByText("Registered", { exact: true }).waitFor();
           await section.getByText("Synchronization interrupted").waitFor();
-          await section.getByRole("button", { name: "Refresh readiness" }).click();
+          await section
+            .getByRole("button", { name: "Refresh readiness" })
+            .click();
           await sync.click();
           await section.getByText(/Synchronization not confirmed/).waitFor();
           assert.equal(await sync.isDisabled(), true);
           assert.equal(syncs, 2);
           assert.equal(
-            await section.getByText("Synchronization completed", { exact: true }).count(),
+            await section
+              .getByText("Synchronization completed", { exact: true })
+              .count(),
             0,
           );
-          await section.getByRole("button", { name: "View appointments" }).click();
-          await page.waitForURL((url) => url.searchParams.get("view") === "appointments");
-          assert.equal(new URL(page.url()).searchParams.get("clinic"), clinicId);
+          await section
+            .getByRole("button", { name: "View appointments" })
+            .click();
+          await page.waitForURL(
+            (url) => url.searchParams.get("view") === "appointments",
+          );
+          assert.equal(
+            new URL(page.url()).searchParams.get("clinic"),
+            clinicId,
+          );
           assert.equal(pageErrors, 0);
         } finally {
           await browser.close();
