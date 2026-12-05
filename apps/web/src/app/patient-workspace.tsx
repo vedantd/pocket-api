@@ -15,6 +15,7 @@ import { PatientChecks } from "./patient-checks";
 import { PolicyWorkspace } from "./policy-workspace";
 import "./workspace.css";
 import "./patient.css";
+import "./directory.css";
 
 function PatientForm({
   patient,
@@ -120,34 +121,56 @@ function PatientDetails({
 
   return (
     <section
-      className="worklist-card patient-panel"
+      className="worklist-card patient-panel patient-record"
       aria-label="Patient detail"
     >
-      <button type="button" onClick={onClose}>
-        Close patient
-      </button>
+      <div className="directory-heading">
+        <h3>Patient record</h3>
+        <button type="button" onClick={onClose}>
+          Close patient
+        </button>
+      </div>
       {failed ? (
         <p role="alert">Patient could not be loaded. Reopen to retry.</p>
       ) : patient ? (
         <>
-          <h3>
-            {patient.firstName} {patient.lastName}
-          </h3>
-          <p>Date of birth: {patient.dateOfBirth}</p>
-          <p>Record revision: {patient.revision}</p>
+          <div className="patient-identity">
+            <span className="patient-avatar" aria-hidden="true">
+              {patient.firstName.slice(0, 1)}
+              {patient.lastName.slice(0, 1)}
+            </span>
+            <div>
+              <h3>
+                {patient.firstName} {patient.lastName}
+              </h3>
+              <p className="small">Synthetic patient</p>
+            </div>
+            <dl className="patient-facts">
+              <div>
+                <dt>Date of birth</dt>
+                <dd>{patient.dateOfBirth}</dd>
+              </div>
+              <div>
+                <dt>Record revision</dt>
+                <dd>{patient.revision}</dd>
+              </div>
+            </dl>
+          </div>
           {clinic.role !== "viewer" && (
-            <PatientForm
-              key={patient.revision}
-              patient={patient}
-              onSave={async (input) => {
-                const updated = await correctPatient(clinic.id, id, {
-                  ...input,
-                  revision: patient.revision,
-                });
-                setPatient(updated);
-                onSaved();
-              }}
-            />
+            <div className="record-section">
+              <PatientForm
+                key={patient.revision}
+                patient={patient}
+                onSave={async (input) => {
+                  const updated = await correctPatient(clinic.id, id, {
+                    ...input,
+                    revision: patient.revision,
+                  });
+                  setPatient(updated);
+                  onSaved();
+                }}
+              />
+            </div>
           )}
           <PolicyWorkspace
             clinic={clinic}
@@ -174,6 +197,7 @@ function PatientList({
   previous,
   next,
   select,
+  selected,
 }: {
   clinic: Clinic;
   query: string;
@@ -181,6 +205,7 @@ function PatientList({
   previous: (() => void) | undefined;
   next: (cursor: string) => void;
   select: (id: string) => void;
+  selected: string | null;
 }) {
   const [page, setPage] = useState<PatientPage | null>(null);
   const [failed, setFailed] = useState(false);
@@ -202,6 +227,10 @@ function PatientList({
   if (!page) return <output>Loading patients…</output>;
   return (
     <section className="worklist-card" aria-label="Patient directory">
+      <div className="worklist-title">
+        <h3>Patient directory</h3>
+        <span>{page.patients.length} on this page</span>
+      </div>
       {page.patients.length === 0 ? (
         <p className="workspace-message">No matching patients.</p>
       ) : (
@@ -216,10 +245,21 @@ function PatientList({
             </thead>
             <tbody>
               {page.patients.map((patient) => (
-                <tr key={patient.id}>
+                <tr key={patient.id} data-selected={selected === patient.id}>
                   <td>
-                    <button type="button" onClick={() => select(patient.id)}>
-                      {patient.firstName} {patient.lastName}
+                    <button
+                      className="patient-name"
+                      type="button"
+                      aria-expanded={selected === patient.id}
+                      onClick={() => select(patient.id)}
+                    >
+                      <span className="patient-avatar" aria-hidden="true">
+                        {patient.firstName.slice(0, 1)}
+                        {patient.lastName.slice(0, 1)}
+                      </span>
+                      <span>
+                        {patient.firstName} {patient.lastName}
+                      </span>
                     </button>
                   </td>
                   <td>{patient.dateOfBirth}</td>
@@ -270,23 +310,26 @@ export function PatientWorkspace({ clinic }: { clinic: Clinic }) {
           <h2>Patients</h2>
           <p className="small">Manage synthetic patient records.</p>
         </div>
-        <button type="button" onClick={refresh}>
-          Refresh
-        </button>
-        {clinic.role !== "viewer" && (
-          <button
-            type="button"
-            onClick={() => {
-              setSelected(null);
-              setAdding((value) => !value);
-            }}
-          >
-            {adding ? "Close form" : "Add patient"}
+        <div className="directory-actions">
+          <button type="button" onClick={refresh}>
+            Refresh
           </button>
-        )}
+          {clinic.role !== "viewer" && (
+            <button
+              className="directory-primary"
+              type="button"
+              onClick={() => {
+                setSelected(null);
+                setAdding((value) => !value);
+              }}
+            >
+              {adding ? "Close form" : "Add patient"}
+            </button>
+          )}
+        </div>
       </header>
       <form
-        className="stack patient-search"
+        className="directory-search"
         onSubmit={(event) => {
           event.preventDefault();
           const data = new FormData(event.currentTarget);
@@ -297,7 +340,12 @@ export function PatientWorkspace({ clinic }: { clinic: Clinic }) {
       >
         <label>
           Patient name
-          <input name="query" minLength={2} maxLength={100} />
+          <input
+            name="query"
+            placeholder="Search by patient name"
+            minLength={2}
+            maxLength={100}
+          />
         </label>
         <button type="submit">Search</button>
       </form>
@@ -336,6 +384,7 @@ export function PatientWorkspace({ clinic }: { clinic: Clinic }) {
             : undefined
         }
         next={(value) => setCursors((items) => [...items, value])}
+        selected={selected}
         select={(id) => {
           setAdding(false);
           setSelected(id);
