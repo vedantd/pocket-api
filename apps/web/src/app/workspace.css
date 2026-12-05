@@ -1,7 +1,9 @@
 .verification-workspace {
   display: grid;
-  gap: 24px;
+  gap: 22px;
   min-width: 0;
+  max-width: 1440px;
+  margin-inline: auto;
 }
 
 .workspace-heading,
@@ -10,93 +12,82 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
   flex-wrap: wrap;
 }
 
-.workspace-heading p,
-.worklist-title h3 {
-  margin: 0;
+.workspace-heading h2 {
+  font-size: clamp(25px, 3vw, 34px);
+  margin: 4px 0 6px;
+  letter-spacing: -0.04em;
 }
 
-.workspace-heading h2 {
-  font-size: 32px;
-  margin: 4px 0;
-  letter-spacing: -0.035em;
+.workspace-heading .small {
+  font-size: 13px;
 }
 
 .workspace-heading button,
-.worklist-filters button,
 .workspace-pagination button {
-  padding: 10px 16px;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: white;
-  color: var(--ink);
-  cursor: pointer;
-}
-
-.verification-workspace button:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
+  box-shadow: 0 1px 2px #18243a08;
 }
 
 .worklist-filters {
   display: grid;
-  grid-template-columns: 1fr 1.5fr 1fr 1fr auto;
+  grid-template-columns: minmax(120px, 1fr) minmax(160px, 1.5fr) minmax(
+      130px,
+      1fr
+    ) minmax(110px, 1fr) auto;
   align-items: end;
   gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
 }
 
 .worklist-filters label {
   display: grid;
   gap: 6px;
   min-width: 0;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
 }
 
 .worklist-filters input,
 .worklist-filters select {
   width: 100%;
-  min-width: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: white;
-  color: var(--ink);
-  font: inherit;
+  font-size: 13px;
 }
 
 .worklist-filters button {
+  min-height: 40px;
   color: white;
   background: var(--accent);
   border-color: var(--accent);
 }
 
-.verification-workspace :is(button, input, select):focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
+.worklist-filters button:not(:disabled):hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
 
 .metric-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
+  gap: 14px;
 }
 
 .metric-card,
 .worklist-card {
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  min-width: 0;
 }
 
 .metric-card {
-  padding: 20px;
+  padding: 18px 20px;
   display: grid;
   gap: 8px;
 }
@@ -105,26 +96,31 @@
 .worklist-title span,
 .workspace-pagination span {
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12px;
+  font-weight: 550;
 }
 
 .metric-card strong {
-  font-size: 32px;
+  font-size: 34px;
+  font-weight: 650;
+  line-height: 1.2;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.045em;
 }
 
 .worklist-title,
 .workspace-pagination {
-  padding: 16px 20px;
+  padding: 14px 18px;
 }
 
 .worklist-title h3 {
-  font-size: 17px;
+  font-size: 16px;
 }
 
 .table-scroll {
   overflow-x: auto;
+  min-width: 0;
+  border-radius: inherit;
 }
 
 .verification-workspace table {
@@ -132,58 +128,76 @@
   border-collapse: collapse;
   text-align: left;
   font-size: 13px;
-  white-space: nowrap;
 }
 
 .verification-workspace th,
 .verification-workspace td {
-  padding: 14px 16px;
+  padding: 13px 16px;
   border-top: 1px solid var(--line);
   vertical-align: middle;
 }
 
 .verification-workspace th {
-  background: #f6f8f6;
+  background: var(--surface-subtle);
   color: var(--muted);
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.045em;
+  white-space: nowrap;
+}
+
+.verification-workspace tbody tr:hover {
+  background: #f8faff;
 }
 
 .verification-workspace td small {
   display: block;
   color: var(--muted);
-  margin-top: 2px;
+  margin-top: 3px;
 }
 
 .check-status {
-  display: inline-block;
-  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
   padding: 4px 9px;
-  font-size: 12px;
-  font-weight: 600;
-  background: #edf0ee;
-  color: #45605a;
+  font-size: 11px;
+  font-weight: 650;
+  background: #edf0f5;
+  color: #46556d;
+  white-space: nowrap;
+}
+
+.check-status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
 }
 
 .check-status[data-state="ACTIVE"] {
-  background: #e3f3e9;
-  color: #17603c;
+  background: #e6f5eb;
+  color: #20613c;
 }
 
 .check-status[data-state="NEEDS_REVIEW"],
 .check-status[data-state="UNKNOWN"] {
-  background: #fff0d3;
-  color: #80500b;
+  background: #fff2d9;
+  color: #794b10;
 }
 
 .check-status[data-state="FAILED"],
 .check-status[data-state="INACTIVE"] {
-  background: #fbe7e7;
-  color: #922d32;
+  background: #fce8ec;
+  color: #973047;
 }
 
 .check-status[data-state="PROCESSING"] {
-  background: #e7effa;
-  color: #285a91;
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .workspace-pagination {
@@ -192,16 +206,14 @@
 
 .workspace-message {
   display: block;
-  padding: 24px;
+  padding: 34px 24px;
   margin: 0;
   color: var(--muted);
+  text-align: center;
 }
 
-@media (max-width: 960px) {
-  .worklist-filters {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
+@media (max-width: 1180px) {
+  .worklist-filters,
   .metric-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -209,10 +221,14 @@
 
 @media (max-width: 480px) {
   .worklist-filters {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .metric-card {
     padding: 14px;
+  }
+
+  .metric-card strong {
+    font-size: 28px;
   }
 }
