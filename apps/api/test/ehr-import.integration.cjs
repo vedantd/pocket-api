@@ -6,6 +6,10 @@ const { Database } = require("../dist/database/database");
 const { migrate } = require("../dist/database/migrate");
 const { TenantDatabase } = require("../dist/database/tenant-database");
 const { importR4Visit } = require("../dist/ehr/import-r4-visit");
+const {
+  importNormalizedVisit,
+} = require("../dist/ehr/import-normalized-visit");
+const { normalizeR4Visit } = require("../dist/ehr/r4-visit");
 
 const url = process.env.TEST_DATABASE_URL;
 if (!url) throw new Error("TEST_DATABASE_URL is required");
@@ -128,6 +132,19 @@ test("EHR import is atomic, replayable and tenant scoped", async (t) => {
   assert.equal(outcomes.filter((item) => item.createdAppointment).length, 1);
 
   const first = outcomes[0];
+  // A different adapter can pass the same canonical contract without FHIR
+  // knowledge in the persistence service. Replay must remain identical.
+  const normalized = normalizeR4Visit(visit(), mapping);
+  const canonicalReplay = await importNormalizedVisit(
+    tenant,
+    actor,
+    a,
+    connection,
+    () => normalized,
+  );
+  assert.equal(canonicalReplay.kind, "IMPORTED");
+  assert.equal(canonicalReplay.appointmentId, first.appointmentId);
+  assert.equal(canonicalReplay.createdAppointment, false);
   const next = visit();
   next.appointment.id = "synthetic-second-visit";
   const second = await run(next);

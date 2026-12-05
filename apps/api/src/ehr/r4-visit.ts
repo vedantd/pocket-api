@@ -1,14 +1,11 @@
 // Intentionally offline: untrusted FHIR data is normalized before persistence.
 // An active Coverage record is not a payer eligibility determination.
 type ObjectValue = Record<string, unknown>;
-type Service = "PT" | "OT" | "ST";
-type Reason =
-  | "PATIENT_INVALID"
-  | "COVERAGE_UNSUPPORTED"
-  | "PAYER_UNMAPPED"
-  | "APPOINTMENT_UNSUPPORTED"
-  | "SERVICE_UNMAPPED"
-  | "TIME_ZONE_INVALID";
+import type {
+  NormalizedVisit,
+  TherapyService,
+  VisitReviewReason,
+} from "./domain/canonical-visit";
 
 export interface EhrMapping {
   payerReference: string;
@@ -16,35 +13,9 @@ export interface EhrMapping {
   payerName: string;
   serviceSystem: string;
   serviceCode: string;
-  serviceType: Service;
+  serviceType: TherapyService;
   timeZone: string;
 }
-
-export type EhrImportResult =
-  | { kind: "REVIEW"; reason: Reason }
-  | {
-      kind: "READY";
-      patient: {
-        externalId: string;
-        firstName: string;
-        lastName: string;
-        dateOfBirth: string;
-      };
-      policy: {
-        externalId: string;
-        payerId: string;
-        payerName: string;
-        memberId: string;
-        relationship: "self";
-        priority: 1 | 2 | 3;
-      };
-      appointment: {
-        externalId: string;
-        scheduledAt: string;
-        timeZone: string;
-        serviceType: Service;
-      };
-    };
 
 function object(value: unknown): ObjectValue | undefined {
   return value !== null && typeof value === "object" && !Array.isArray(value)
@@ -99,14 +70,14 @@ function instant(value: unknown): value is string {
   );
 }
 
-function review(reason: Reason): EhrImportResult {
+function review(reason: VisitReviewReason): NormalizedVisit {
   return { kind: "REVIEW", reason };
 }
 
 export function normalizeR4Visit(
   input: { patient: unknown; coverage: unknown; appointment: unknown },
   mapping: EhrMapping,
-): EhrImportResult {
+): NormalizedVisit {
   const patient = object(input.patient);
   const patientId = id(patient?.id);
   const officialNames = array(patient?.name)
