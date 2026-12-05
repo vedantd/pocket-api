@@ -760,9 +760,7 @@ export class VerificationsService {
         policy.payer_id !== "MOCK" &&
         clinic.npi !== STEDI_SANDBOX_FIXTURE.npi
       ) {
-        throw new ConflictException(
-          "Healthie automatic coverage unavailable",
-        );
+        throw new ConflictException("Healthie automatic coverage unavailable");
       }
 
       const locations = await client.query<{ id: string; name: string }>(
