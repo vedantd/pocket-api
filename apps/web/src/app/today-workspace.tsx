@@ -4,11 +4,7 @@ import { useEffect, useState } from "react";
 import type { Clinic } from "../lib/api";
 import { appointmentLabel, listAppointments } from "../lib/appointments";
 import type { AppointmentPage } from "../lib/appointments";
-import {
-  fetchMetrics,
-  fetchWorklist,
-  statusLabel,
-} from "../lib/verifications";
+import { fetchMetrics, fetchWorklist, statusLabel } from "../lib/verifications";
 import type { Metrics, WorklistPage } from "../lib/verifications";
 import type { WorkspaceView } from "../lib/workspace-route";
 import { VerificationDetailPanel } from "./verification-detail";
@@ -73,9 +69,7 @@ function TodayContent({
   }, [clinic.id]);
 
   if (error) {
-    return (
-      <p role="alert">Workspace unavailable. Use Refresh to try again.</p>
-    );
+    return <p role="alert">Workspace unavailable. Use Refresh to try again.</p>;
   }
   if (!data) return <output>Loading clinic work…</output>;
   const { metrics, review, failed, appointments } = data;
@@ -85,11 +79,17 @@ function TodayContent({
 
   return (
     <>
-      <section className="today-metrics" aria-label="Clinic verification totals">
+      <section
+        className="today-metrics"
+        aria-label="Clinic verification totals"
+      >
         {[
           ["Needs review", metrics.execution.needsReview],
           ["Failed", metrics.execution.failed],
-          ["In progress", metrics.execution.queued + metrics.execution.processing],
+          [
+            "In progress",
+            metrics.execution.queued + metrics.execution.processing,
+          ],
         ].map(([label, count]) => (
           <div className="today-metric" key={label}>
             <span>{label}</span>
@@ -98,8 +98,8 @@ function TodayContent({
         ))}
       </section>
       <p className="small">
-        Counts include all matching requests in this clinic, not unique
-        patients or today's visits.
+        Counts include all matching requests in this clinic, not unique patients
+        or today's visits.
       </p>
       {selected && (
         <VerificationDetailPanel
@@ -141,7 +141,9 @@ function TodayContent({
                     </td>
                     <td>{item.payerName}</td>
                     <td>{item.serviceDate}</td>
-                    <td><VerificationStatus check={item} /></td>
+                    <td>
+                      <VerificationStatus check={item} />
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -180,8 +182,18 @@ function TodayContent({
                   <tr key={item.id}>
                     <td>{appointmentLabel(item)}</td>
                     <td>{item.timeZone}</td>
-                    <td>{{ PT: "Physical therapy", OT: "Occupational therapy", ST: "Speech therapy" }[item.serviceType]}</td>
-                    <td>{item.status === "scheduled" ? "Scheduled" : "Cancelled"}</td>
+                    <td>
+                      {
+                        {
+                          PT: "Physical therapy",
+                          OT: "Occupational therapy",
+                          ST: "Speech therapy",
+                        }[item.serviceType]
+                      }
+                    </td>
+                    <td>
+                      {item.status === "scheduled" ? "Scheduled" : "Cancelled"}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -215,15 +227,26 @@ export function TodayWorkspace({
           <p className="small">Review outstanding requests and plan visits.</p>
         </div>
         <div className="workspace-actions">
-          <button type="button" onClick={() => setRevision((value) => value + 1)}>
+          <button
+            type="button"
+            onClick={() => setRevision((value) => value + 1)}
+          >
             Refresh
           </button>
-          <button type="button" className="directory-primary" onClick={() => onNavigate("patients")}>
+          <button
+            type="button"
+            className="directory-primary"
+            onClick={() => onNavigate("patients")}
+          >
             Patients
           </button>
         </div>
       </header>
-      <TodayContent key={clinic.id + ":" + revision} clinic={clinic} onNavigate={onNavigate} />
+      <TodayContent
+        key={clinic.id + ":" + revision}
+        clinic={clinic}
+        onNavigate={onNavigate}
+      />
     </div>
   );
 }
