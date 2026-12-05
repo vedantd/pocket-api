@@ -50,6 +50,71 @@ coverage, pending checks, inactive coverage, and confirmed active coverage.
 Do not infer appointment readiness from a check with mismatched service date,
 policy or patient revision.
 
+## Design reference: Silna screen recording and navigation screenshot
+
+The supplied 28-second product recording and sidebar/worklist screenshot are
+the visual reference, not a feature checklist or a request to reproduce Silna's
+branding. The reference shows a restrained, light desktop workspace with a
+compact/collapsible sidebar, nested request categories, breadcrumbs, status
+tabs, inline filter chips, searchable data tables, contextual creation
+overlays, staged processing feedback, focused detail views with tabs, and
+a clear completion summary. Adopt these patterns using ClearCheck's own
+identity and only supported functionality.
+
+### Shell and worklists
+
+- Left sidebar: Today / Needs attention, Requests (expandable: Eligibility
+  checks, Benefit checks), Patients, Appointments, Settings. Keep audit/team
+  under Settings. Do not add nonfunctional Prior Auths, Invoices, Developer,
+  Reporting, or Payer Discovery entries simply because they appear in Silna.
+- Account/clinic controls at bottom or compact top switcher; icon-only collapsed
+  navigation retains accessible names/tooltips. Persistent active selection,
+  neutral background, subtle borders, restrained accent and clear breadcrumbs.
+- Main workspace prioritizes the table, not a wall of cards. Compact header
+  with one primary action aligned right, status tabs (All, In progress,
+  Needs review, Completed, Failed), filter chips and search above rows.
+  Tabs and counts reflect real supported status filters; pending groups can
+  require an additive server filter rather than combining paginated results.
+- Table columns follow the staff's task: patient, payer, service date, outcome,
+  requested date; location/priority where useful. Muted header, comfortable
+  row height, subtle separators, aligned pagination, status chips with text.
+  Clicking a row opens its contextual detail and return preserves filters.
+  No patient names/member IDs/DOB in route URLs.
+
+### Focused actions and completion
+
+- New patient and new verification open a focused dialog or side drawer, not
+  an always-visible form below the table. Keep the underlying worklist
+  recognizable; close/cancel restores focus and state. Complex intake may use
+  a dedicated route. Only show actionable steps and avoid nested dialogs.
+- The reference's Create Patient progress sequence (uploading, scanning,
+  extracting, verifying) is inspiration for truthful step feedback. Our
+  manual intake should show only actual stages: saving patient, saving
+  insurance, submitting check, waiting for provider, result. No simulated
+  OCR, document upload, or fake progress.
+- Patient detail has a compact identity header and tabs such as Overview,
+  Insurance, Visits, Verification history. Read-only first; Edit opens
+  explicit form. Request detail has status, coverage evidence and follow-up
+  in a readable report-like layout, with history when available.
+- On confirmed success, replace the mutation form with a clear completion
+  summary and next action. The reference's authorization-approved modal
+  inspires the presentation only; our result must say submitted, active,
+  inactive, or needs review according to actual evidence, never approved.
+- The reference includes a benefits PDF preview and a treatment-plan
+  split view. Use report-like typography for normalized coverage/benefits;
+  document extraction, PDF generation, clinical coding and authorization
+  workflows are outside this sprint.
+
+### Visual acceptance
+
+Review actual browser screenshots for each PR at a typical desktop width
+and narrow viewport. Compare table density, hierarchy, controls, spacing,
+sidebar, drawer transitions, focus, status labels and success states against
+this reference. Use no copied logo, proprietary patient examples, fabricated
+data, or decorative charts. Preserve real loading and error semantics.
+This reference refines FE-01, FE-02, FE-03, FE-04, and FE-07 rather than
+expanding the backend scope.
+
 ## PR sequence
 
 FE-01 — Shell and navigation
