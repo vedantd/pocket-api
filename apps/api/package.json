@@ -11,7 +11,8 @@
     "migrate": "node dist/database/migrate.js",
     "prune:identity": "node dist/database/prune-identity.js",
     "worker:coverage": "node dist/worker/main.js",
-    "stedi:probe": "node dist/worker/stedi-sandbox-cli.js"
+    "stedi:probe": "node dist/worker/stedi-sandbox-cli.js",
+    "healthie:probe": "node dist/ehr/providers/healthie/healthie-probe.cli.js"
   },
   "dependencies": {
     "@nestjs/common": "11.1.6",

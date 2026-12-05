@@ -1,0 +1,43 @@
+# Healthie sandbox connectivity checkpoint
+
+This is an isolated read-only probe, not a clinical import or a production
+connection. The only operation requests the authenticated account ID and
+organization ID. A connected result does not establish patient/appointment
+read permissions or validate the organization against a ClearCheck tenant.
+
+Sources:
+- [Quick start](https://docs.gethealthie.com/guides/quick-start/)
+- [Authentication](https://docs.gethealthie.com/guides/api-concepts/authentication/)
+- [API versioning](https://docs.gethealthie.com/guides/api-concepts/versioning/)
+- [Versioned User schema](https://docs.gethealthie.com/reference/2025-11-30/objects/user)
+
+The client pins the documented 2025-11-30 schema until the resource query
+contracts are validated; do not switch versions implicitly. It sends the
+documented Basic API-key header (no base64 conversion), the API source
+header, and an optional shard header. The destination is fixed to the
+staging host. Redirects, arbitrary documents and production hosts are
+not supported. Errors are bounded codes, not provider messages.
+
+## Run locally
+
+Confirm the key belongs to a dedicated synthetic Healthie sandbox.
+Use a secret manager or hidden shell input, not a command containing
+the key. From the repository root on macOS zsh:
+
+```sh
+read -rs 'HEALTHIE_API_KEY?Healthie sandbox key: '; echo
+export HEALTHIE_API_KEY
+npm run build -w @clearcheck/api
+NODE_ENV=development HEALTHIE_SANDBOX_CONFIRMED=true npm run healthie:probe -w @clearcheck/api
+unset HEALTHIE_API_KEY
+```
+
+For sharded accounts, configure HEALTHIE_AUTHORIZATION_SHARD separately.
+The probe prints only a status and exits nonzero on rejection. No
+database, application server or patient data is required.
+
+Next: extract the canonical visit boundary from the FHIR-specific importer,
+then implement pinned read-only resource queries and mapping tests.
+The eventual connection must verify the expected external organization
+identity and store credential references rather than plaintext keys.
+Never commit the key or use real patient records.
