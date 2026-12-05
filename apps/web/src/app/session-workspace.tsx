@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { AccountSecurity } from "./account-security";
 import { EntryFrame } from "./entry-frame";
@@ -110,14 +110,14 @@ export function SessionWorkspace() {
     };
   }, []);
 
-  function navigate(next: WorkspaceRoute, replace = false) {
+  const navigate = useCallback((next: WorkspaceRoute, replace = false) => {
     const url = workspaceUrl(next);
     if (window.location.pathname + window.location.search !== url) {
       if (replace) window.history.replaceState(null, "", url);
       else window.history.pushState(null, "", url);
     }
     setRoute(next);
-  }
+  }, []);
 
   useEffect(() => {
     if (
@@ -130,7 +130,7 @@ export function SessionWorkspace() {
         navigate({ clinicId: clinic.id, view: "verifications" }, true);
       }
     }
-  }, [session, route]);
+  }, [session, route, navigate]);
 
   async function refresh() {
     setSession({ state: "loading" });

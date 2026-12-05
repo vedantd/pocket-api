@@ -309,7 +309,7 @@ export function VerificationWorkspace({
               <option value="BENEFITS">Benefits</option>
             </select>
           </label>
-        )
+        )}
         <button type="submit">Apply filters</button>
       </form>
       {selected && (
