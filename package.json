@@ -11,6 +11,10 @@
   },
   "packageManager": "npm@10.9.2",
   "scripts": {
+    "dev:setup": "node tools/dev/local.mjs setup",
+    "dev": "node tools/dev/local.mjs start",
+    "dev:status": "node tools/dev/local.mjs status",
+    "dev:stop": "node tools/dev/local.mjs stop",
     "lint": "biome lint .",
     "format": "biome format --write .",
     "format:check": "biome format .",
