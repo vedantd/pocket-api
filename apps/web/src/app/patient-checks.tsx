@@ -14,10 +14,12 @@ export function PatientChecks({
   clinic,
   patient,
   revision,
+  onInsurance,
 }: {
   clinic: Clinic;
   patient: Patient;
   revision: number;
+  onInsurance: () => void;
 }) {
   const [loaded, setLoaded] = useState<{
     revision: number;
@@ -27,6 +29,8 @@ export function PatientChecks({
   const [accepted, setAccepted] = useState<Submission | null>(null);
   const [creating, setCreating] = useState(false);
   const [locked, setLocked] = useState(false);
+  const [scheduling, setScheduling] = useState(false);
+  const [scheduleLocked, setScheduleLocked] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -73,9 +77,23 @@ export function PatientChecks({
       ) : policies?.length === 0 &&
         loaded?.policies.some((p) => p.sourceReviewRequired) ? (
         <p role="alert">Insurance source needs review before new checks.</p>
+      ) : policies && !policies.some((policy) => policy.enabled) ? (
+        <section className="worklist-card patient-panel">
+          <h3>Insurance required</h3>
+          <p className="small">
+            Add an enabled insurance policy before scheduling a visit or checking coverage.
+          </p>
+          <button type="button" className="directory-primary" onClick={onInsurance}>
+            Manage insurance
+          </button>
+        </section>
       ) : policies ? (
         <div className="clinical-actions">
-          {!accepted && (
+          <section className="clinical-action-card">
+            <h3>Verify coverage</h3>
+            <p className="small">
+              Check eligibility or benefits for a service before the visit.
+            </p>
             <button
               type="button"
               className="directory-primary"
@@ -83,7 +101,16 @@ export function PatientChecks({
             >
               New verification
             </button>
-          )}
+          </section>
+          <section className="clinical-action-card">
+            <h3>Schedule a visit</h3>
+            <p className="small">
+              Choose an insurance policy, service and clinic-local appointment time.
+            </p>
+            <button type="button" onClick={() => setScheduling(true)}>
+              Schedule appointment
+            </button>
+          </section>
           {creating && (
             <FocusedDialog
               title="New verification"
@@ -102,11 +129,21 @@ export function PatientChecks({
               />
             </FocusedDialog>
           )}
-          <AppointmentForm
-            clinic={clinic}
-            patient={patient}
-            policies={policies}
-          />
+          {scheduling && (
+            <FocusedDialog
+              title="Schedule a visit"
+              description="Confirm the service and appointment time."
+              busy={scheduleLocked}
+              onClose={() => setScheduling(false)}
+            >
+              <AppointmentForm
+                clinic={clinic}
+                patient={patient}
+                policies={policies}
+                onLockChange={setScheduleLocked}
+              />
+            </FocusedDialog>
+          )}
         </div>
       ) : (
         <output>Loading enabled policies…</output>

@@ -301,7 +301,10 @@ function PatientDetails({
             <PolicyWorkspace
               clinic={clinic}
               patientId={patient.id}
-              onChanged={() => setPolicyRevision((value) => value + 1)}
+              onChanged={() => {
+                setPolicyRevision((value) => value + 1);
+                onSaved();
+              }}
               onVerify={() => setTab("actions")}
             />
           )}
@@ -310,6 +313,7 @@ function PatientDetails({
               clinic={clinic}
               patient={patient}
               revision={policyRevision}
+              onInsurance={() => setTab("insurance")}
             />
           )}
         </>
@@ -451,7 +455,10 @@ export function PatientWorkspace({
           clinic={clinic}
           id={selected}
           initialTab={initialTab}
-          onSaved={refresh}
+          onSaved={() => {
+            setNotice("");
+            refresh();
+          }}
           onClose={() => {
             onSelect(null);
             setNotice("");
@@ -513,7 +520,7 @@ export function PatientWorkspace({
             const patient = await createPatient(clinic.id, input);
             setAdding(false);
             setInitialTab("insurance");
-            setNotice("Patient saved. Add insurance to continue.");
+            setNotice("Patient added successfully.");
             onSelect(patient.id);
             setCursors([null]);
             refresh();

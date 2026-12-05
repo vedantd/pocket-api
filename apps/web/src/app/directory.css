@@ -115,14 +115,29 @@
   gap: 16px;
 }
 
-.clinical-actions > form,
 .clinical-actions > section {
   min-width: 0;
   max-width: none;
   padding: 16px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: var(--surface-subtle);
+  background: var(--surface);
+}
+
+.clinical-action-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 160px;
+}
+
+.clinical-action-card > button {
+  margin-top: auto;
+}
+
+.clinical-action-card p {
+  max-width: 42ch;
 }
 
 .policy-state {

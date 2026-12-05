@@ -63,13 +63,13 @@
 }
 
 .clinic-sidebar nav button[data-active="true"] {
-  background: var(--accent);
-  color: #fff;
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .clinic-sidebar nav button[data-active="true"]:hover {
-  background: var(--accent-hover);
-  color: #fff;
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .clinic-sidebar .nav-children {
@@ -266,4 +266,19 @@
   .clinic-shell[data-collapsed="true"] .clinic-picker {
     display: none;
   }
+}
+
+.clinic-sidebar nav button:not(:disabled):hover {
+  background: var(--surface);
+  border-color: transparent;
+}
+.clinic-sidebar nav button[aria-current="page"]:not(:disabled):hover,
+.clinic-sidebar nav button[data-active="true"]:not(:disabled):hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.clinic-sidebar .account-email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

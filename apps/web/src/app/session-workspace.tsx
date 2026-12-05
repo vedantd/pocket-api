@@ -509,6 +509,7 @@ export function SessionWorkspace() {
               NPI {clinic.npi} · {clinic.role}
             </span>
             <button
+              className="directory-primary"
               type="button"
               onClick={() =>
                 navigate({ clinicId: clinic.id, view: "verifications" })
