@@ -89,8 +89,10 @@
     ) auto;
   align-items: end;
   gap: 12px;
-  padding: 0;
+  padding: 14px;
   background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
 }
 
 .worklist-filters:not(:has([name="kind"])) {
@@ -113,7 +115,7 @@
 }
 
 .worklist-filters button[type="submit"] {
-  min-height: 36px;
+  min-height: var(--control-height);
   color: white;
   background: var(--accent);
   border-color: var(--accent);
@@ -193,15 +195,13 @@
 .verification-workspace th {
   background: var(--surface-subtle);
   color: var(--muted);
-  font-size: 11px;
-  font-weight: 650;
-  text-transform: uppercase;
-  letter-spacing: 0.045em;
+  font-size: 12px;
+  font-weight: 600;
   white-space: nowrap;
 }
 
 .verification-workspace tbody tr:hover {
-  background: #f8faff;
+  background: var(--surface-subtle);
 }
 
 .verification-workspace tr[data-selected="true"],
@@ -284,6 +284,7 @@
 
 @media (max-width: 480px) {
   .worklist-filters,
+  .worklist-filters:not(:has([name="kind"])),
   .metric-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -298,20 +299,14 @@
 }
 
 .compact-metrics {
-  gap: 8px;
+  gap: 12px;
 }
 
 .compact-metrics .metric-card {
-  padding: 10px 12px;
-  box-shadow: none;
-  border-radius: 8px;
-  gap: 3px;
+  padding: 14px 16px;
+  gap: 4px;
 }
 
 .compact-metrics .metric-card strong {
-  font-size: 24px;
-}
-
-.compact-metrics .metric-hint {
-  display: none;
+  font-size: 28px;
 }

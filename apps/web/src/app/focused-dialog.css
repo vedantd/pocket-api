@@ -3,10 +3,10 @@
   max-height: calc(100dvh - 32px);
   padding: 24px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 16px;
   color: var(--ink);
   background: var(--surface);
-  box-shadow: 0 20px 60px #15223326;
+  box-shadow: var(--shadow-dialog);
   overflow: auto;
 }
 
@@ -48,11 +48,15 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 22px;
+  padding-bottom: 18px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--line);
 }
 
 .focused-dialog-header h2 {
   margin: 0 0 6px;
+  font-size: 22px;
+  letter-spacing: -0.025em;
 }
 
 .focused-dialog-header p {
@@ -65,6 +69,8 @@
   flex: 0 0 34px;
   min-height: 34px;
   padding: 2px;
+  border-color: transparent;
+  color: var(--muted);
   font-size: 22px;
   line-height: 1;
 }
