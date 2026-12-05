@@ -1,4 +1,5 @@
 import type { TenantDatabase } from "../../../database/tenant-database";
+import { matchesStediSyntheticIdentity } from "../../../verifications/stedi-synthetic-fixture";
 import type {
   CanonicalVisit,
   VisitReviewReason,
@@ -71,6 +72,7 @@ export async function prepareHealthieImportWithMapping(
   resolveMapping: (
     input: HealthieMappingInput,
   ) => Promise<HealthieMappingResolution>,
+  allowStediSandbox = false,
 ): Promise<HealthieImportPlan> {
   const primary = policies.filter(
     (policy) => policy.sourcePriority === "primary",
@@ -103,11 +105,16 @@ export async function prepareHealthieImportWithMapping(
     now,
   );
   if (visit.kind !== "READY") return visit;
-  // The existing importer supports mock coverage only. Do not silently
-  // reinterpret a Stedi mapping or dispatch a provider request.
+  // Default remains mock-only. The trusted sandbox caller must opt in,
+  // and the source identity must already match the published UHC fixture.
   if (
-    resolved.eligibilityProvider !== "mock" ||
-    visit.policy.payerId !== "MOCK"
+    !(
+      (resolved.eligibilityProvider === "mock" &&
+        visit.policy.payerId === "MOCK") ||
+      (allowStediSandbox &&
+        resolved.eligibilityProvider === "stedi" &&
+        matchesStediSyntheticIdentity(visit.patient, visit.policy))
+    )
   ) {
     return { kind: "REVIEW", reason: "ELIGIBILITY_PROVIDER_UNSUPPORTED" };
   }

@@ -2,6 +2,7 @@ import { ConflictException, NotFoundException } from "@nestjs/common";
 import type { PoolClient } from "pg";
 import { recordAudit } from "../audit/record-audit";
 import type { TenantDatabase } from "../database/tenant-database";
+import { matchesStediSyntheticIdentity } from "../verifications/stedi-synthetic-fixture";
 import type { CanonicalVisit, NormalizedVisit } from "./domain/canonical-visit";
 
 type ResourceType = "Patient" | "Coverage" | "Appointment";
@@ -73,15 +74,22 @@ export async function importNormalizedVisit(
 }
 
 // Caller must establish tenant authorization and validate the connection
-// before entering this provider-neutral, mock-only persistence primitive.
+// before entering this provider-neutral persistence primitive.
 export async function importCanonicalVisitInTransaction(
   client: PoolClient,
   actorId: string,
   organizationId: string,
   connectionId: string,
   visit: CanonicalVisit,
+  allowStediSandbox = false,
 ) {
-  if (visit.policy.payerId !== "MOCK") {
+  if (
+    visit.policy.payerId !== "MOCK" &&
+    !(
+      allowStediSandbox &&
+      matchesStediSyntheticIdentity(visit.patient, visit.policy)
+    )
+  ) {
     return { kind: "REVIEW", reason: "PAYER_UNMAPPED" } as const;
   }
 

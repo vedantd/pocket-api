@@ -9,6 +9,10 @@ import {
 } from "@nestjs/common";
 import { recordAudit } from "../audit/record-audit";
 import { establishTenant, TenantDatabase } from "../database/tenant-database";
+import {
+  matchesStediSyntheticIdentity,
+  STEDI_SANDBOX_FIXTURE,
+} from "./stedi-synthetic-fixture";
 import { verificationCsv } from "./verification-csv";
 import { canonicalSubmission } from "./verification-input";
 import type { VerificationSnapshotV1 } from "./verification-input";
@@ -487,6 +491,7 @@ export class VerificationsService {
     organizationId: string,
     connectionId: string,
     appointmentId: string,
+    allowStediSandbox = false,
   ) {
     await establishTenant(
       client,
@@ -513,7 +518,7 @@ export class VerificationsService {
       key,
       { appointmentId, kind: "COVERAGE", priority: "NORMAL" },
       false,
-      { client, connectionId },
+      { client, connectionId, allowStediSandbox },
     );
   }
 
@@ -523,7 +528,11 @@ export class VerificationsService {
     key: string,
     input: SubmitVerificationDto,
     ehrDemo: boolean,
-    healthie?: { client: PoolClient; connectionId: string },
+    healthie?: {
+      client: PoolClient;
+      connectionId: string;
+      allowStediSandbox: boolean;
+    },
   ) {
     const { request, hash } = canonicalSubmission(
       healthie
@@ -654,19 +663,34 @@ export class VerificationsService {
       }
 
       if (healthie) {
-        // Only known mock fixtures may enter the automatic queue. The worker
-        // routes MOCK locally even with the Stedi sandbox configured.
-        if (
-          !appointment ||
-          appointment.revision !== 1 ||
-          patient.revision !== 1 ||
-          policy.payer_id !== "MOCK" ||
-          ![
+        // Only known synthetic fixtures may enter the automatic queue.
+        const mock =
+          policy.payer_id === "MOCK" &&
+          [
             "TEST-ACTIVE",
             "TEST-INACTIVE",
             "TEST-UNKNOWN",
             "TEST-UNCERTAIN",
-          ].includes(policy.member_id) ||
+          ].includes(policy.member_id);
+        const stedi =
+          healthie.allowStediSandbox &&
+          matchesStediSyntheticIdentity(
+            {
+              firstName: patient.first_name,
+              lastName: patient.last_name,
+              dateOfBirth: patient.date_of_birth,
+            },
+            {
+              payerId: policy.payer_id,
+              memberId: policy.member_id,
+              relationship: policy.relationship,
+            },
+          );
+        if (
+          !appointment ||
+          appointment.revision !== 1 ||
+          patient.revision !== 1 ||
+          !(mock || stedi) ||
           policy.relationship !== "self" ||
           policy.group_number !== null ||
           (policy.subscriber_first_name !== null &&
@@ -731,6 +755,13 @@ export class VerificationsService {
       ]);
       const clinic = clinics.rows[0];
       if (!clinic) throw new NotFoundException();
+      if (
+        healthie &&
+        policy.payer_id !== "MOCK" &&
+        clinic.npi !== STEDI_SANDBOX_FIXTURE.npi
+      ) {
+        throw new ConflictException("Healthie automatic coverage unavailable");
+      }
 
       const locations = await client.query<{ id: string; name: string }>(
         `SELECT id,name FROM app.clinic_locations WHERE organization_id = $1
