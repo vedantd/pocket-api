@@ -1,4 +1,5 @@
 export type WorkspaceView =
+  | "today"
   | "verifications"
   | "eligibility"
   | "benefits"
@@ -13,6 +14,7 @@ export type WorkspaceRoute =
   | { clinicId: string; view: WorkspaceView };
 
 const views: readonly WorkspaceView[] = [
+  "today",
   "verifications",
   "eligibility",
   "benefits",
