@@ -1,29 +1,34 @@
 .patient-panel {
-  padding: 20px;
+  padding: clamp(16px, 2.5vw, 24px);
   display: grid;
-  gap: 12px;
+  gap: 16px;
+  min-width: 0;
 }
 
-.patient-panel h3,
-.patient-panel p {
-  margin: 0;
+.patient-panel > .stack + .stack {
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
 }
 
-.patient-panel form {
-  max-width: 460px;
-}
-
+.patient-panel form,
 .patient-search {
-  max-width: 460px;
+  max-width: 560px;
 }
 
-.patient-panel > button,
+.patient-panel > button {
+  justify-self: start;
+}
+
 .verification-workspace td button {
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: white;
+  background: transparent;
+  border-color: transparent;
   color: var(--accent);
-  padding: 8px 12px;
-  font: inherit;
-  cursor: pointer;
+  padding: 5px 8px;
+  text-align: left;
+  min-height: 34px;
+}
+
+.verification-workspace td button:not(:disabled):hover {
+  background: var(--accent-soft);
+  border-color: transparent;
 }
