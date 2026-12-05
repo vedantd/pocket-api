@@ -1,7 +1,7 @@
 "use client";
 
 import * as Select from "@radix-ui/react-select";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import "./select-field.css";
 
 type Option = { value: string; label: string };
@@ -20,11 +20,22 @@ export function SelectField({
   disabled?: boolean;
 }) {
   const [value, setValue] = useState(defaultValue);
+  const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(
+    null,
+  );
+  const triggerRef = useCallback((node: HTMLButtonElement | null) => {
+    // Native modal dialogs make elements outside their top layer inert.
+    setPortalContainer(node?.closest("dialog") ?? null);
+  }, []);
 
   return (
     <Select.Root value={value} onValueChange={setValue} disabled={disabled}>
       <input type="hidden" name={name} value={value} disabled={disabled} />
-      <Select.Trigger className="ds-select-trigger" aria-label={label}>
+      <Select.Trigger
+        ref={triggerRef}
+        className="ds-select-trigger"
+        aria-label={label}
+      >
         <Select.Value />
         <Select.Icon className="ds-select-icon">
           <svg
@@ -42,7 +53,7 @@ export function SelectField({
           </svg>
         </Select.Icon>
       </Select.Trigger>
-      <Select.Portal>
+      <Select.Portal container={portalContainer}>
         <Select.Content
           className="ds-select-menu"
           position="popper"
