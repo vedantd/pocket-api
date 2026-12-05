@@ -12,7 +12,9 @@ export function VerificationStatus({
       className="check-status"
       data-state={
         check.executionState === "COMPLETED"
-          ? check.coverageState
+          ? check.contextCurrent === false
+            ? "UNKNOWN"
+            : check.coverageState
           : check.executionState
       }
     >

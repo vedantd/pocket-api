@@ -7,7 +7,7 @@ const signal = () => new AbortController().signal;
 test("sandbox probe submits only a fixed example to the pinned HTTPS endpoint", async () => {
   let calls = 0;
   const result = await probeStediSandbox(
-    "synthetic.test-key",
+    "test_synthetic.key",
     async (url, init) => {
       calls++;
       assert.equal(
@@ -16,15 +16,18 @@ test("sandbox probe submits only a fixed example to the pinned HTTPS endpoint", 
       );
       assert.equal(init.method, "POST");
       assert.equal(init.redirect, "error");
-      assert.equal(init.headers.Authorization, "synthetic.test-key");
+      assert.equal(init.headers.Authorization, "test_synthetic.key");
       assert.deepEqual(JSON.parse(init.body), {
         encounter: { services: [{ system: "STC", value: "30" }] },
         payerId: "87726",
-        provider: { npi: "1999999984" },
+        provider: {
+          name: { organization: "Provider Name" },
+          npi: "1999999984",
+        },
         subscriber: {
-          dateOfBirth: "1970-01-01",
-          memberId: "UHC202649",
-          name: { person: { firstName: "John", lastName: "Doe" } },
+          dateOfBirth: "1971-01-01",
+          memberId: "UHC123456",
+          name: { person: { firstName: "Jane", lastName: "Doe" } },
         },
       });
       return Response.json({ id: "synthetic" });
@@ -40,7 +43,11 @@ test("invalid keys and cancelled probes never call the transport", async () => {
   const cancelled = new AbortController();
   cancelled.abort();
   assert.equal(
-    await probeStediSandbox("synthetic", transport, cancelled.signal),
+    await probeStediSandbox("test_synthetic", transport, cancelled.signal),
+    "NOT_ACCEPTED",
+  );
+  assert.equal(
+    await probeStediSandbox("prod_synthetic", transport, signal()),
     "NOT_ACCEPTED",
   );
   assert.equal(
@@ -66,7 +73,7 @@ test("HTTP failures, invalid JSON and oversized bodies are not retried", async (
     let calls = 0;
     assert.equal(
       await probeStediSandbox(
-        "synthetic",
+        "test_synthetic",
         async () => {
           calls++;
           return response;
@@ -79,7 +86,7 @@ test("HTTP failures, invalid JSON and oversized bodies are not retried", async (
   }
   assert.equal(
     await probeStediSandbox(
-      "synthetic",
+      "test_synthetic",
       async () => {
         throw new Error("synthetic failure");
       },

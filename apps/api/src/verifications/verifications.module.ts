@@ -7,5 +7,6 @@ import { VerificationsService } from "./verifications.service";
   imports: [OrganizationsModule],
   controllers: [VerificationsController],
   providers: [VerificationsService],
+  exports: [VerificationsService],
 })
 export class VerificationsModule {}

@@ -206,7 +206,11 @@ function TodayContent({
                       }
                     </td>
                     <td>
-                      {item.status === "scheduled" ? "Scheduled" : "Cancelled"}
+                      {item.status === "scheduled"
+                        ? "Scheduled"
+                        : item.status === "needs_review"
+                          ? "Source needs review"
+                          : "Cancelled"}
                     </td>
                   </tr>
                 ))}
