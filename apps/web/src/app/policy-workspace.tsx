@@ -232,9 +232,11 @@ function PolicyPage({
 export function PolicyWorkspace({
   clinic,
   patientId,
+  onChanged,
 }: {
   clinic: Clinic;
   patientId: string;
+  onChanged: () => void;
 }) {
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [revision, setRevision] = useState(0);
@@ -242,6 +244,7 @@ export function PolicyWorkspace({
   const cursor = cursors.at(-1) ?? null;
 
   function refresh() {
+    onChanged();
     setCursors([null]);
     setRevision((value) => value + 1);
   }
