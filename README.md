@@ -54,6 +54,36 @@ database rather than use these credentials.
 If a port is occupied, stop the owning process yourself or use the
 existing stack. No command automatically kills unrelated processes.
 
+## Google sign-in (optional)
+
+Create a **Web application** OAuth client in Google Cloud. For local
+development register this exact authorized redirect URI:
+
+```text
+http://localhost:3000/v1/auth/google/callback
+```
+
+If the Google consent screen is in testing mode, add the account you will
+use as a test user. Use the same localhost origin, not 127.0.0.1, in your
+browser. Export GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in your local
+shell or secret manager before starting the app. The local launcher passes
+them only to the API. Never commit credentials, use NEXT_PUBLIC_ variables,
+paste them into a PR, or pass them to the browser or worker.
+
+The login screen shows Google only when both server-side credentials are
+configured. Google sign-in uses authorization code + S256 PKCE, nonce and
+a browser-bound single-use state. Only a verified Google subject is
+mapped to an app identity. Matching emails are not automatically linked
+to existing password accounts. Third-party non-Workspace email addresses
+and changed provider emails need a separate verification workflow.
+
+For private deployment configure HTTPS APP_ORIGIN, register
+APP_ORIGIN + /v1/auth/google/callback as the exact redirect URI, use a
+deployment secret manager, and suppress/redact callback query strings
+at every reverse proxy and observability layer. Keep app session cookies
+Secure, HttpOnly, host-only and SameSite=Strict. OAuth does not grant
+clinic membership or roles. Continue to use only synthetic clinical data.
+
 ## Manual development
 
 Use Node.js 22 (see `.nvmrc`), npm 10 and Docker Compose. From the repository root:
