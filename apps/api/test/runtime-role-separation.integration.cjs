@@ -66,8 +66,7 @@ test("worker and maintenance roles cannot act as API identities or read credenti
   );
   const api = await login(["clearcheck_api"]);
   await assertRestrictedApiRole(api);
-  await assert.rejects(
-    api.query("SELECT * FROM app.prune_identity_state()"),
-    { code: "42501" },
-  );
+  await assert.rejects(api.query("SELECT * FROM app.prune_identity_state()"), {
+    code: "42501",
+  });
 });
