@@ -8,6 +8,7 @@ const { assertRestrictedApiRole } = require("../dist/database/runtime-role");
 const { createApplication } = require("../dist/application");
 const { readEnvironment } = require("../dist/config/environment");
 const { registerAccount } = require("./helpers/register.cjs");
+const { EmailDelivery } = require("../dist/users/email-delivery");
 
 const url = process.env.TEST_DATABASE_URL;
 if (!url) throw new Error("TEST_DATABASE_URL is required");
@@ -98,6 +99,60 @@ test("a real restricted login can enroll, authenticate and create clinics withou
   );
   assert.equal(renamed.status, 200);
   assert.equal((await renamed.json()).name, "Renamed restricted clinic");
+  const invitee = {
+    email: randomUUID() + "@example.invalid",
+    password: "synthetic-test-password",
+  };
+  await registerAccount(
+    app,
+    (path, body) => request("POST", "/auth/" + path, body),
+    invitee,
+  );
+  const inviteeLogin = await request("POST", "/auth/login", invitee);
+  assert.equal(inviteeLogin.status, 200);
+  const inviteeCookie = inviteeLogin.headers.get("set-cookie").split(";")[0];
+  const orgPath = "/organizations/" + organization.id;
+  const invite = await request(
+    "POST",
+    orgPath + "/invitations",
+    { email: invitee.email, role: "staff" },
+    cookie,
+  );
+  assert.equal(invite.status, 201);
+  const token = app
+    .get(EmailDelivery)
+    .takeTestToken(invitee.email, "invitation");
+  assert.ok(token);
+  const accepted = await request(
+    "POST",
+    "/invitations/accept",
+    { token },
+    inviteeCookie,
+  );
+  assert.equal(accepted.status, 200);
+  assert.equal((await accepted.json()).role, "staff");
+  const list = await request("GET", orgPath + "/members", undefined, cookie);
+  assert.equal(list.status, 200);
+  const members = (await list.json()).members;
+  const member = members.find((item) => item.email === invitee.email);
+  assert.ok(member);
+  const memberPath = orgPath + "/members/" + member.userId;
+  assert.equal(
+    (await request("PATCH", memberPath, { role: "viewer" }, cookie)).status,
+    200,
+  );
+  assert.equal(
+    (await request("GET", orgPath, undefined, inviteeCookie)).status,
+    200,
+  );
+  assert.equal(
+    (await request("DELETE", memberPath, undefined, cookie)).status,
+    204,
+  );
+  assert.equal(
+    (await request("GET", orgPath, undefined, inviteeCookie)).status,
+    403,
+  );
   assert.equal((await request("POST", "/auth/logout", {}, cookie)).status, 204);
   assert.equal(
     (await request("GET", "/auth/me", undefined, cookie)).status,
