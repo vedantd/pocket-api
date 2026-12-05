@@ -8,6 +8,7 @@ import { AuditWorkspace } from "./audit-workspace";
 import { Brand } from "./brand";
 import { NavigationIcon } from "./navigation-icon";
 import { PatientWorkspace } from "./patient-workspace";
+import { TodayWorkspace } from "./today-workspace";
 import { TeamWorkspace } from "./team-workspace";
 import { VerificationWorkspace } from "./verification-workspace";
 import "./shell.css";
@@ -27,6 +28,7 @@ interface Props {
 }
 
 const titles: Record<WorkspaceView, string> = {
+  today: "Today",
   verifications: "All checks",
   eligibility: "Eligibility checks",
   benefits: "Benefit checks",
@@ -98,6 +100,16 @@ export function ClinicShell({
         <span className="clinic-role">{clinic.role}</span>
         <nav aria-label="Workspace">
           <p className="nav-caption">Workspace</p>
+          <button
+            type="button"
+            aria-label="Today"
+            title="Today"
+            aria-current={activeView === "today" ? "page" : undefined}
+            onClick={() => navigate("today")}
+          >
+            <NavigationIcon name="today" />
+            <span className="nav-label">Today</span>
+          </button>
           <button
             type="button"
             aria-label="Requests"
@@ -232,6 +244,13 @@ export function ClinicShell({
           <strong>{titles[activeView]}</strong>
         </header>
         <div className="workspace-body">
+          {activeView === "today" && (
+            <TodayWorkspace
+              key={clinic.id}
+              clinic={clinic}
+              onNavigate={navigate}
+            />
+          )}
           {requestView && (
             <VerificationWorkspace
               key={clinic.id + ":" + activeView}
