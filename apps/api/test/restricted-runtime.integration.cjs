@@ -98,10 +98,7 @@ test("a real restricted login can enroll, authenticate and create clinics withou
   );
   assert.equal(renamed.status, 200);
   assert.equal((await renamed.json()).name, "Renamed restricted clinic");
-  assert.equal(
-    (await request("POST", "/auth/logout", {}, cookie)).status,
-    204,
-  );
+  assert.equal((await request("POST", "/auth/logout", {}, cookie)).status, 204);
   assert.equal(
     (await request("GET", "/auth/me", undefined, cookie)).status,
     401,
