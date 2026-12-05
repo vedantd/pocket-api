@@ -116,7 +116,10 @@ export function appointmentLabel(appointment: Appointment): string {
   }).format(new Date(appointment.scheduledAt));
 }
 
-export function localAppointmentTime(instant: string, timeZone: string): string {
+export function localAppointmentTime(
+  instant: string,
+  timeZone: string,
+): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone,
     year: "numeric",
@@ -129,8 +132,15 @@ export function localAppointmentTime(instant: string, timeZone: string): string 
   const part = (type: Intl.DateTimeFormatPartTypes) =>
     parts.find((item) => item.type === type)?.value ?? "";
   return (
-    part("year") + "-" + part("month") + "-" + part("day") +
-    "T" + part("hour") + ":" + part("minute")
+    part("year") +
+    "-" +
+    part("month") +
+    "-" +
+    part("day") +
+    "T" +
+    part("hour") +
+    ":" +
+    part("minute")
   );
 }
 
@@ -141,10 +151,16 @@ export function clinicSchedule(value: string, timeZone: string): ScheduleInput {
   const matches = new Set<number>();
   for (let hours = -36; hours <= 36; hours += 6) {
     const sample = wall + hours * 3_600_000;
-    const displayed = localAppointmentTime(new Date(sample).toISOString(), timeZone);
+    const displayed = localAppointmentTime(
+      new Date(sample).toISOString(),
+      timeZone,
+    );
     const offset = Date.parse(displayed + ":00Z") - sample;
     const candidate = wall - offset;
-    if (localAppointmentTime(new Date(candidate).toISOString(), timeZone) === value) {
+    if (
+      localAppointmentTime(new Date(candidate).toISOString(), timeZone) ===
+      value
+    ) {
       matches.add(candidate);
     }
   }
