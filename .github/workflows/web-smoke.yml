@@ -1,0 +1,46 @@
+name: Web integration smoke
+on:
+  push:
+    branches: ['main']
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: web-smoke-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  proxy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
+        env:
+          POSTGRES_DB: clearcheck_smoke
+          POSTGRES_USER: clearcheck_smoke
+          POSTGRES_PASSWORD: synthetic_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U clearcheck_smoke -d clearcheck_smoke"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      CLEARCHECK_SMOKE: disposable-ci-only
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npm run build -w @clearcheck/api
+      - run: npm run build -w @clearcheck/web
+        env:
+          NODE_ENV: production
+          API_INTERNAL_ORIGIN: http://127.0.0.1:3001
+      - run: node --test apps/web/test/proxy.smoke.cjs
