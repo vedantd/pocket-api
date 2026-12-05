@@ -31,6 +31,7 @@ export function IntegrationsWorkspace({ clinic }: { clinic: Clinic }) {
   const [reload, setReload] = useState(0);
   const pending = useRef<AbortController | null>(null);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reload is an explicit refresh generation.
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
@@ -108,13 +109,12 @@ export function IntegrationsWorkspace({ clinic }: { clinic: Clinic }) {
             <h3>Healthie</h3>
             <p className="small">Electronic health record · Sandbox only</p>
           </div>
-          <span
+          <output
             className="check-status"
             data-state={status === "REGISTERED" ? "ACTIVE" : "UNKNOWN"}
-            role="status"
           >
             {loading ? "Checking status" : status ? labels[status] : "Unknown"}
-          </span>
+          </output>
         </div>
         {!loading && status && <p>{descriptions[status]}</p>}
         {message && <p role="alert">{message}</p>}
