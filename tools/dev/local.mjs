@@ -10,15 +10,28 @@ const api = resolve(root, "apps/api");
 const web = resolve(root, "apps/web");
 const origin = "http://localhost:3000";
 const base = "@127.0.0.1:5432/clearcheck";
-const migrationUrl = "postgresql://clearcheck_local:local_only_not_a_secret" + base;
+const migrationUrl =
+  "postgresql://clearcheck_local:local_only_not_a_secret" + base;
 const apiUrl = "postgresql://clearcheck_dev_api:local_dev_api_only" + base;
-const workerUrl = "postgresql://clearcheck_dev_worker:local_dev_worker_only" + base;
+const workerUrl =
+  "postgresql://clearcheck_dev_worker:local_dev_worker_only" + base;
 
 // Deliberately construct child environments rather than inheriting database
 // URLs, provider keys or production configuration from a developer shell.
 function environment(overrides = {}) {
   const result = {};
-  for (const name of ["PATH", "HOME", "USER", "TMPDIR", "TMP", "TEMP", "LANG", "SystemRoot", "ComSpec", "PATHEXT"]) {
+  for (const name of [
+    "PATH",
+    "HOME",
+    "USER",
+    "TMPDIR",
+    "TMP",
+    "TEMP",
+    "LANG",
+    "SystemRoot",
+    "ComSpec",
+    "PATHEXT",
+  ]) {
     if (process.env[name]) result[name] = process.env[name];
   }
   return { ...result, ...overrides };
@@ -41,7 +54,11 @@ function command(program, args, options = {}) {
 }
 
 function compose(args, options) {
-  return command("docker", ["compose", "-f", resolve(root, "compose.yml"), ...args], options);
+  return command(
+    "docker",
+    ["compose", "-f", resolve(root, "compose.yml"), ...args],
+    options,
+  );
 }
 
 async function provisionRoles() {
@@ -61,8 +78,18 @@ BEGIN
 END $$;
 `;
   await compose([
-    "exec", "-T", "postgres", "psql", "-U", "clearcheck_local",
-    "-d", "clearcheck", "-v", "ON_ERROR_STOP=1", "-c", sql,
+    "exec",
+    "-T",
+    "postgres",
+    "psql",
+    "-U",
+    "clearcheck_local",
+    "-d",
+    "clearcheck",
+    "-v",
+    "ON_ERROR_STOP=1",
+    "-c",
+    sql,
   ]);
 }
 
@@ -70,16 +97,52 @@ async function buildApi() {
   await command("npm", ["run", "build", "-w", "@clearcheck/api"]);
 }
 
-async function setup() {
-  await command("docker", ["compose", "version"]);
-  await command("npm", ["ci"]);
+async function prepareDatabase() {
   await compose(["up", "-d", "--wait"]);
   await buildApi();
   await command(process.execPath, ["dist/database/migrate.js"], {
     cwd: api,
-    env: environment({ NODE_ENV: "development", MIGRATION_DATABASE_URL: migrationUrl }),
+    env: environment({
+      NODE_ENV: "development",
+      MIGRATION_DATABASE_URL: migrationUrl,
+    }),
   });
   await provisionRoles();
+  // Reuse the application's own privilege assertions against both logins.
+  // Fail rather than silently repair an existing role with unsafe grants.
+  await command(process.execPath, ["-e", `
+    const { Database } = require("./dist/database/database.js");
+    const { assertRestrictedApiRole } = require("./dist/database/runtime-role.js");
+    const { assertRestrictedWorkerRole } = require("./dist/worker/runtime-role.js");
+    (async () => {
+      const api = new Database(process.env.DATABASE_URL);
+      const worker = new Database(process.env.WORKER_DATABASE_URL);
+      try {
+        await assertRestrictedApiRole(api);
+        await assertRestrictedWorkerRole(worker);
+      } finally {
+        await Promise.all([api.onApplicationShutdown(), worker.onApplicationShutdown()]);
+      }
+    })().catch(() => {
+      console.error("Local database logins are unavailable or have unsafe privileges");
+      process.exitCode = 1;
+    });
+  `], {
+    cwd: api,
+    env: environment({
+      NODE_ENV: "development",
+      DATABASE_URL: apiUrl,
+      WORKER_DATABASE_URL: workerUrl,
+    }),
+  });
+}
+
+async function setup() {
+  await command("docker", ["compose", "version"]);
+  await assertPortFree(3000);
+  await assertPortFree(3001);
+  await command("npm", ["ci"]);
+  await prepareDatabase();
   console.log("Local infrastructure ready. Run npm run dev.");
 }
 
@@ -99,11 +162,21 @@ async function assertPortFree(port) {
 
 async function waitFor(url, children) {
   for (let attempt = 0; attempt < 60; attempt++) {
-    if (children.some((child) => child.exitCode !== null || child.signalCode !== null)) {
+    if (
+      children.some(
+        (child) => child.exitCode !== null || child.signalCode !== null,
+      )
+    ) {
       throw new Error("A development service stopped during startup");
     }
     try {
-      if ((await fetch(url, { signal: AbortSignal.timeout(1500), redirect: "error" })).ok) return;
+      if (
+        (await fetch(url, {
+          signal: AbortSignal.timeout(1500),
+          redirect: "error",
+        })).ok
+      )
+        return;
     } catch {
       // Startup can briefly refuse connections. Retry only a bounded number.
     }
@@ -115,12 +188,13 @@ async function waitFor(url, children) {
 async function dev() {
   await assertPortFree(3000);
   await assertPortFree(3001);
-  await compose(["up", "-d", "--wait"]);
-  await buildApi();
+  await prepareDatabase();
   const children = [];
   let stopping = false;
   let finish;
-  const stopped = new Promise((done) => { finish = done; });
+  const stopped = new Promise((done) => {
+    finish = done;
+  });
   function start(args, cwd, env) {
     const child = spawn(process.execPath, args, {
       cwd,
@@ -139,20 +213,47 @@ async function dev() {
   process.once("SIGTERM", onSignal);
   try {
     start(["dist/main.js"], api, {
-      NODE_ENV: "development", DATABASE_URL: apiUrl,
-      APP_ORIGIN: origin, HOST: "127.0.0.1", PORT: "3001",
+      NODE_ENV: "development",
+      DATABASE_URL: apiUrl,
+      APP_ORIGIN: origin,
+      HOST: "127.0.0.1",
+      PORT: "3001",
     });
-    await Promise.race([waitFor("http://127.0.0.1:3001/v1/health/ready", children), stopped.then(() => { throw new Error("Startup interrupted"); })]);
+    const interrupted = stopped.then(() => {
+      throw new Error("Startup interrupted");
+    });
+    await Promise.race([
+      waitFor("http://127.0.0.1:3001/v1/health/ready", children),
+      interrupted,
+    ]);
     start(["dist/worker/main.js"], api, {
-      NODE_ENV: "development", COVERAGE_PROVIDER: "mock",
+      NODE_ENV: "development",
+      COVERAGE_PROVIDER: "mock",
       WORKER_DATABASE_URL: workerUrl,
     });
-    start([resolve(root, "node_modules/next/dist/bin/next"), "dev", "-H", "127.0.0.1", "-p", "3000"], web, {
-      NODE_ENV: "development", API_INTERNAL_ORIGIN: "http://127.0.0.1:3001",
-    });
-    await Promise.race([waitFor(origin + "/v1/health/ready", children), stopped.then(() => { throw new Error("Startup interrupted"); })]);
+    start(
+      [
+        resolve(root, "node_modules/next/dist/bin/next"),
+        "dev",
+        "-H",
+        "127.0.0.1",
+        "-p",
+        "3000",
+      ],
+      web,
+      {
+        NODE_ENV: "development",
+        API_INTERNAL_ORIGIN: "http://127.0.0.1:3001",
+      },
+    );
+    await Promise.race([
+      waitFor(origin + "/v1/health/ready", children),
+      interrupted,
+    ]);
     console.log("ClearCheck: " + origin + " | Mailpit: http://localhost:8025");
-    console.log("Synthetic mock provider. Press Ctrl-C to stop application processes.");
+    console.log(
+      "Synthetic mock provider. Press Ctrl-C to stop application processes.",
+    );
     process.exitCode = await stopped;
   } finally {
     stopping = true;
@@ -160,16 +261,23 @@ async function dev() {
     process.off("SIGTERM", onSignal);
     // Stop only children this invocation owns. Leave persistent Compose data
     // and any other developer's processes untouched.
-    await Promise.all(children.map(async (child) => {
-      if (child.exitCode !== null || child.signalCode !== null || !child.pid) return;
-      const exited = once(child, "exit");
-      child.kill("SIGTERM");
-      await Promise.race([exited, delay(3000)]);
-      if (child.exitCode === null && child.signalCode === null) {
-        child.kill("SIGKILL");
-        await exited;
-      }
-    }));
+    await Promise.all(
+      children.map(async (child) => {
+        if (
+          child.exitCode !== null ||
+          child.signalCode !== null ||
+          !child.pid
+        )
+          return;
+        const exited = once(child, "exit");
+        child.kill("SIGTERM");
+        await Promise.race([exited, delay(3000)]);
+        if (child.exitCode === null && child.signalCode === null) {
+          child.kill("SIGKILL");
+          await exited;
+        }
+      }),
+    );
   }
 }
 
@@ -179,11 +287,20 @@ async function main() {
     throw new Error("Use Node 22 from .nvmrc");
   }
   switch (process.argv[2]) {
-    case "setup": await setup(); break;
-    case "start": await dev(); break;
-    case "status": await compose(["ps"]); break;
-    case "stop": await compose(["stop"]); break;
-    default: throw new Error("Choose setup, start, status or stop");
+    case "setup":
+      await setup();
+      break;
+    case "start":
+      await dev();
+      break;
+    case "status":
+      await compose(["ps"]);
+      break;
+    case "stop":
+      await compose(["stop"]);
+      break;
+    default:
+      throw new Error("Choose setup, start, status or stop");
   }
 }
 
