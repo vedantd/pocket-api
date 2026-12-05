@@ -78,7 +78,6 @@ test("unapproved fixture or window cannot enter the sync command", async () => {
   }
 });
 
-
 test("mapping routes are disabled without an approved synthetic fixture", async () => {
   for (const config of [
     { ...env, HEALTHIE_LOCAL_SYNC_ENABLED: "false" },
