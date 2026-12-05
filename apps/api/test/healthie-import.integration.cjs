@@ -14,6 +14,10 @@ const {
   importHealthieVisit,
 } = require("../dist/ehr/providers/healthie/healthie-import");
 
+const {
+  VerificationsService,
+} = require("../dist/verifications/verifications.service");
+
 const url = process.env.TEST_DATABASE_URL;
 if (!url) throw new Error("TEST_DATABASE_URL is required");
 
@@ -230,4 +234,91 @@ test("Healthie clinical import commits source history atomically and rejects sta
     [one.policyId],
   );
   assert.deepEqual(clinical.rows, [{ member_id: policy.memberId }]);
+
+  // Automatic queue is atomic and opt-in, with an actor-independent replay key.
+  await admin.query(
+    "INSERT INTO app.clinic_locations (organization_id,id,name,is_default) VALUES ($1,$1,'Main location',true)",
+    [a],
+  );
+  const verifications = new VerificationsService(tenant);
+  const queue = (org, ctx, visit) =>
+    importHealthieVisit(
+      tenant,
+      actor,
+      org,
+      ctx,
+      patient,
+      [{ ...policy, sourceUpdatedAt: newer }],
+      visit,
+      now,
+      verifications,
+    );
+  const another = {
+    ...appointment,
+    externalId: "501",
+    sourceUpdatedAt: newer,
+  };
+  const [queued, replay] = await Promise.all([
+    queue(a, scope, another),
+    queue(a, scope, another),
+  ]);
+  assert.equal(queued.kind, "IMPORTED");
+  assert.equal(replay.kind, "IMPORTED");
+  assert.equal(queued.verification.id, replay.verification.id);
+  assert.equal(queued.verification.executionState, "QUEUED");
+  const checks = await admin.query(
+    `SELECT v.id, i.snapshot->'policy'->>'payerId' AS payer
+     FROM app.verifications v JOIN app.verification_inputs i
+       ON i.organization_id = v.organization_id AND i.verification_id = v.id
+     WHERE v.organization_id = $1 AND v.appointment_id = $2`,
+    [a, queued.appointmentId],
+  );
+  assert.deepEqual(checks.rows, [
+    { id: queued.verification.id, payer: "MOCK" },
+  ]);
+  const audit = await admin.query(
+    "SELECT id FROM app.audit_events WHERE organization_id = $1 AND action = 'VERIFICATION_QUEUED'",
+    [a],
+  );
+  assert.equal(audit.rowCount, 1);
+
+  // Clinic B deliberately has no default location. Submission failure must
+  // roll back its clinical import, source observations and audit events.
+  const otherScope = await readHealthieConnectionScope(
+    tenant,
+    actor,
+    b,
+    second,
+  );
+  await assert.rejects(
+    queue(b, otherScope, another),
+    (error) => error.getStatus() === 404,
+  );
+  for (const table of [
+    "ehr_resource_links",
+    "ehr_source_revisions",
+    "appointments",
+    "patients",
+    "insurance_policies",
+    "verifications",
+  ]) {
+    assert.equal(
+      (await admin.query("SELECT id FROM app.organizations WHERE id = $1", [b]))
+        .rowCount,
+      1,
+    );
+    assert.equal(
+      (
+        await run(b, (c) =>
+          c.query(
+            "SELECT organization_id FROM app." +
+              table +
+              " WHERE organization_id = $1",
+            [b],
+          ),
+        )
+      ).rowCount,
+      0,
+    );
+  }
 });
