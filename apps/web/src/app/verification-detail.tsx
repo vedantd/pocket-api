@@ -51,7 +51,9 @@ function Result({ clinic, id }: { clinic: Clinic; id: string }) {
         <div className="result-summary-heading">
           <div>
             <p className="eyebrow">VERIFICATION OUTCOME</p>
-            <h3>{detail.kind === "BENEFITS" ? "Benefits" : "Coverage"} check</h3>
+            <h3>
+              {detail.kind === "BENEFITS" ? "Benefits" : "Coverage"} check
+            </h3>
           </div>
           <VerificationStatus check={detail} />
         </div>
