@@ -4,6 +4,7 @@ import { approvedHealthieFixture } from "./healthie-approved-fixture";
 import type { HealthieSandboxConfig } from "./healthie.client";
 import { readHealthieConnectionScope } from "./healthie-context";
 import { importHealthieVisit } from "./healthie-import";
+import { allowHealthieStediSandbox } from "./healthie-stedi-gate";
 import {
   collectHealthieSandboxBatch,
   type HealthieBatchReaders,
@@ -92,6 +93,7 @@ export async function syncHealthieSandbox(
         appointment,
         now,
         verifications,
+        allowHealthieStediSandbox(env),
       );
       if (result.kind === "IMPORTED") {
         imported++;
