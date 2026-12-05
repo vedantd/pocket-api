@@ -14,6 +14,7 @@ import type {
   WorklistPage,
 } from "../lib/verifications";
 import { VerificationDetailPanel } from "./verification-detail";
+import { VerificationExport } from "./verification-export";
 import "./workspace.css";
 import "./patient.css";
 
@@ -264,6 +265,11 @@ export function VerificationWorkspace({ clinic }: { clinic: Clinic }) {
         </label>
         <button type="submit">Apply filters</button>
       </form>
+      <VerificationExport
+        clinic={clinic}
+        filters={query.filters}
+        search={query.search}
+      />
       {selected && (
         <VerificationDetailPanel
           key={clinic.id + ":" + selected}
