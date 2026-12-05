@@ -11,6 +11,7 @@ import {
   listPatients,
 } from "../lib/patients";
 import type { Patient, PatientInput, PatientPage } from "../lib/patients";
+import { PatientChecks } from "./patient-checks";
 import { PolicyWorkspace } from "./policy-workspace";
 import "./workspace.css";
 import "./patient.css";
@@ -103,6 +104,7 @@ function PatientDetails({
   onClose: () => void;
 }) {
   const [patient, setPatient] = useState<Patient | null>(null);
+  const [policyRevision, setPolicyRevision] = useState(0);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
@@ -147,7 +149,16 @@ function PatientDetails({
               }}
             />
           )}
-          <PolicyWorkspace clinic={clinic} patientId={patient.id} />
+          <PolicyWorkspace
+            clinic={clinic}
+            patientId={patient.id}
+            onChanged={() => setPolicyRevision((value) => value + 1)}
+          />
+          <PatientChecks
+            clinic={clinic}
+            patient={patient}
+            revision={policyRevision}
+          />
         </>
       ) : (
         <output>Loading patient…</output>
