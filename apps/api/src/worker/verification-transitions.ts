@@ -76,3 +76,44 @@ export async function completeVerification(
   );
   return result.rows[0]?.accepted === true;
 }
+
+export interface BenefitItem {
+  metric:
+    | "COPAY"
+    | "COINSURANCE"
+    | "DEDUCTIBLE"
+    | "OUT_OF_POCKET"
+    | "VISIT_LIMIT";
+  network: "IN_NETWORK" | "OUT_OF_NETWORK" | "UNKNOWN";
+  coverageLevel: "INDIVIDUAL" | "FAMILY" | "UNKNOWN";
+  period: "PER_VISIT" | "CALENDAR_YEAR" | "PLAN_YEAR" | "LIFETIME" | "UNKNOWN";
+  total: number | null;
+  remaining: number | null;
+}
+
+export interface BenefitsEvidence extends CoverageEvidence {
+  coverage: "ACTIVE" | "INACTIVE";
+  items: BenefitItem[];
+}
+
+export async function completeBenefitsVerification(
+  db: Database,
+  lease: Lease,
+  evidence: BenefitsEvidence,
+): Promise<boolean> {
+  const result = await db.query<{ accepted: boolean }>(
+    "SELECT app.complete_benefits_verification($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb) AS accepted",
+    [
+      lease.organizationId,
+      lease.verificationId,
+      lease.leaseToken,
+      evidence.coverage,
+      evidence.provider,
+      evidence.providerReference,
+      evidence.effectiveDate,
+      evidence.terminationDate,
+      JSON.stringify(evidence.items),
+    ],
+  );
+  return result.rows[0]?.accepted === true;
+}
