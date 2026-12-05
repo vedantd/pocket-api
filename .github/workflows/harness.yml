@@ -2,10 +2,22 @@ name: Harness quality
 on:
   push:
     branches: ['main']
-    paths: ['tools/test-harness/**', '.github/workflows/harness.yml']
+    paths:
+      - 'tools/test-harness/**'
+      - 'apps/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.nvmrc'
+      - '.github/workflows/harness.yml'
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-    paths: ['tools/test-harness/**', '.github/workflows/harness.yml']
+    paths:
+      - 'tools/test-harness/**'
+      - 'apps/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.nvmrc'
+      - '.github/workflows/harness.yml'
 permissions:
   contents: read
 concurrency:
@@ -36,4 +48,26 @@ jobs:
           node-version-file: .nvmrc
       - run: npm ci
       - run: npm run build -w @clearcheck/api
-      - run: node --test --test-concurrency=1 tools/test-harness/integration/*.integration.mjs
+      - run: npm --prefix tools/test-harness run test:integration
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      CLEARCHECK_BROWSER: disposable-ci-only
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npm --prefix tools/test-harness ci --ignore-scripts
+      - run: npm --prefix tools/test-harness exec -- playwright install --with-deps chromium
+      - run: npm run build -w @clearcheck/api
+      - run: npm run build -w @clearcheck/web
+        env:
+          NODE_ENV: production
+          API_INTERNAL_ORIGIN: http://127.0.0.1:3001
+      - run: npm --prefix tools/test-harness run test:browser
