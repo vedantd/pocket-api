@@ -77,7 +77,20 @@ export type StediDiagnostic =
   | "REFERENCE_INVALID"
   | "PAYER_MISMATCH"
   | "DEPENDENT_PRESENT"
-  | "PROVIDER_ERRORS_OR_WARNINGS"
+  | "PROVIDER_ISSUE_SHAPE_INVALID"
+  | "PROVIDER_ISSUE_LIMIT"
+  | "PROVIDER_ERROR_SERVICE_DATE"
+  | "PROVIDER_ERROR_SUBSCRIBER"
+  | "PROVIDER_ERROR_ACCESS"
+  | "PROVIDER_ERROR_CONNECTIVITY"
+  | "PROVIDER_ERROR_TRANSACTION_REJECTED"
+  | "PROVIDER_ERROR_OTHER"
+  | "PROVIDER_ERROR_MIXED"
+  | "PROVIDER_WARNING_MEMBER_ID"
+  | "PROVIDER_WARNING_UNSUPPORTED_FIELD"
+  | "PROVIDER_WARNING_PLACEHOLDER"
+  | "PROVIDER_WARNING_OTHER"
+  | "PROVIDER_WARNING_MIXED"
   | "SUBSCRIBER_MISSING"
   | "IDENTITY_MISMATCH"
   | "SERVICE_DATE_MISSING"
@@ -89,6 +102,72 @@ export type StediDiagnostic =
   | "DATE_RANGE_INVALID";
 
 export type StediDiagnosticSink = (reason: StediDiagnostic) => void;
+
+// Only documented code values are translated to local fixed categories.
+// Never emit the provider's code, description, location or follow-up string.
+function errorCategory(value: unknown): StediDiagnostic {
+  switch (obj(value)?.code) {
+    case "57":
+      return "PROVIDER_ERROR_SERVICE_DATE";
+    case "58":
+    case "71":
+    case "72":
+    case "73":
+    case "74":
+    case "75":
+      return "PROVIDER_ERROR_SUBSCRIBER";
+    case "41":
+    case "43":
+      return "PROVIDER_ERROR_ACCESS";
+    case "42":
+    case "79":
+    case "80":
+      return "PROVIDER_ERROR_CONNECTIVITY";
+    case "999":
+      return "PROVIDER_ERROR_TRANSACTION_REJECTED";
+    default:
+      return "PROVIDER_ERROR_OTHER";
+  }
+}
+
+function warningCategory(value: unknown): StediDiagnostic {
+  switch (obj(value)?.code) {
+    case "request::270::member_id_required":
+      return "PROVIDER_WARNING_MEMBER_ID";
+    case "request::unsupported_field_names":
+      return "PROVIDER_WARNING_UNSUPPORTED_FIELD";
+    case "response::271::placeholder_prefix":
+      return "PROVIDER_WARNING_PLACEHOLDER";
+    default:
+      return "PROVIDER_WARNING_OTHER";
+  }
+}
+
+function providerIssue(response: Obj): StediDiagnostic | null {
+  const { errors, warnings } = response;
+  if (
+    (errors !== undefined && !Array.isArray(errors)) ||
+    (warnings !== undefined && !Array.isArray(warnings))
+  ) {
+    return "PROVIDER_ISSUE_SHAPE_INVALID";
+  }
+  if ((errors?.length ?? 0) > 32 || (warnings?.length ?? 0) > 32) {
+    return "PROVIDER_ISSUE_LIMIT";
+  }
+  if (errors?.length) {
+    const categories = new Set(errors.map(errorCategory));
+    return categories.size === 1
+      ? (categories.values().next().value ?? "PROVIDER_ERROR_OTHER")
+      : "PROVIDER_ERROR_MIXED";
+  }
+  if (warnings?.length) {
+    const categories = new Set(warnings.map(warningCategory));
+    return categories.size === 1
+      ? (categories.values().next().value ?? "PROVIDER_WARNING_OTHER")
+      : "PROVIDER_WARNING_MIXED";
+  }
+  return null;
+}
 
 export function normalizeStediCoverage(
   raw: unknown,
@@ -115,14 +194,8 @@ export function normalizeStediCoverage(
     return uncertain("PAYER_MISMATCH");
   }
   if (response.dependent != null) return uncertain("DEPENDENT_PRESENT");
-  if (
-    (response.errors !== undefined &&
-      (!Array.isArray(response.errors) || response.errors.length !== 0)) ||
-    (response.warnings !== undefined &&
-      (!Array.isArray(response.warnings) || response.warnings.length !== 0))
-  ) {
-    return uncertain("PROVIDER_ERRORS_OR_WARNINGS");
-  }
+  const issue = providerIssue(response);
+  if (issue) return uncertain(issue);
   const subscriber = obj(response.subscriber);
   const person = obj(obj(subscriber?.name)?.person);
   const dates = obj(subscriber?.dates);

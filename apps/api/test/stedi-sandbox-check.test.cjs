@@ -133,3 +133,48 @@ test("missing echoed service date remains uncertain", async () => {
   assert.equal(result, "UNCERTAIN");
   assert.deepEqual(diagnostics, ["SERVICE_DATE_MISSING"]);
 });
+
+test("provider issues map only to bounded diagnostic categories", async () => {
+  const f = STEDI_SANDBOX_FIXTURE;
+  const secret = "private-provider-message";
+  for (const [fields, expected] of [
+    [{ errors: [{ code: "57" }] }, "PROVIDER_ERROR_SERVICE_DATE"],
+    [{ errors: [{ code: "75" }] }, "PROVIDER_ERROR_SUBSCRIBER"],
+    [{ errors: [{ code: "999" }] }, "PROVIDER_ERROR_TRANSACTION_REJECTED"],
+    [{ errors: [{ code: "41" }] }, "PROVIDER_ERROR_ACCESS"],
+    [{ errors: [{ code: "42" }] }, "PROVIDER_ERROR_CONNECTIVITY"],
+    [{ errors: [{ code: secret }] }, "PROVIDER_ERROR_OTHER"],
+    [
+      { errors: [{ code: "57" }, { code: "75" }] },
+      "PROVIDER_ERROR_MIXED",
+    ],
+    [
+      { warnings: [{ code: "request::270::member_id_required" }] },
+      "PROVIDER_WARNING_MEMBER_ID",
+    ],
+    [{ warnings: [{ code: secret }] }, "PROVIDER_WARNING_OTHER"],
+    [
+      { errors: [{ code: "75" }], warnings: [{ code: secret }] },
+      "PROVIDER_ERROR_SUBSCRIBER",
+    ],
+    [{ warnings: null }, "PROVIDER_ISSUE_SHAPE_INVALID"],
+    [{ errors: Array(33).fill({ code: "75" }) }, "PROVIDER_ISSUE_LIMIT"],
+  ]) {
+    const diagnostics = [];
+    const result = await checkStediSandboxCoverage(
+      "synthetic.key",
+      date,
+      async () =>
+        Response.json({
+          id: "ec_00000000-0000-4000-8000-000000000001",
+          payerId: f.payerId,
+          ...fields,
+          description: secret,
+        }),
+      (reason) => diagnostics.push(reason),
+    );
+    assert.equal(result, "UNCERTAIN");
+    assert.deepEqual(diagnostics, [expected]);
+    assert.ok(!JSON.stringify(diagnostics).includes(secret));
+  }
+});
