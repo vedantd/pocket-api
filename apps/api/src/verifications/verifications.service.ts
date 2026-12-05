@@ -103,6 +103,84 @@ const response = (row: CheckRow) => ({
   requestedAt: row.requested_at.toISOString(),
 });
 
+// Both page and aggregate queries use the same filter and join contract.
+const worklistFrom = `
+           FROM app.verifications v
+           JOIN app.patients p
+             ON p.organization_id = v.organization_id AND p.id = v.patient_id
+           JOIN app.insurance_policies i
+             ON i.organization_id = v.organization_id AND i.id = v.policy_id
+           JOIN app.clinic_locations l
+             ON l.organization_id = v.organization_id AND l.id = v.location_id`;
+const worklistWhere = `
+           WHERE v.organization_id = $1
+             AND ($2::text IS NULL OR v.execution_state = $2)
+             AND ($3::text IS NULL OR v.coverage_state = $3)
+             AND ($4::text IS NULL OR v.kind = $4)
+             AND ($5::text IS NULL OR v.priority = $5)
+             AND ($6::uuid IS NULL OR v.location_id = $6)
+             AND ($7::uuid IS NULL OR v.patient_id = $7)
+             AND ($8::date IS NULL OR v.requested_at >= ($8::date::timestamp AT TIME ZONE 'UTC'))
+             AND ($9::date IS NULL OR v.requested_at < (($9::date + 1)::timestamp AT TIME ZONE 'UTC'))
+             AND ($10::text IS NULL
+               OR ($10 = 'PATIENT_NAME' AND (
+                 strpos(lower(p.first_name || ' ' || p.last_name),lower($11::text)) > 0
+                 OR strpos(lower(p.last_name || ' ' || p.first_name),lower($11::text)) > 0))
+               OR ($10 = 'MEMBER_ID' AND i.member_id = $11)
+               OR ($10 = 'CHECK_ID' AND v.id::text = lower($11::text)))`;
+
+function worklistParams(
+  organizationId: string,
+  filters: ListVerificationsDto,
+  searchBy?: SearchVerificationsDto["searchBy"],
+  rawQuery?: string,
+) {
+  const query = rawQuery?.trim() ?? null;
+  if (
+    (searchBy && (!query || query.length < 2)) ||
+    (searchBy === "CHECK_ID" &&
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        query ?? "",
+      )) ||
+    (filters.from &&
+      (filters.from < "1900-01-01" || filters.from > "9998-12-31")) ||
+    (filters.through &&
+      (filters.through < "1900-01-01" || filters.through > "9998-12-31")) ||
+    (filters.from && filters.through && filters.from > filters.through)
+  ) {
+    throw new BadRequestException("Invalid verification filters");
+  }
+  return [
+    organizationId,
+    filters.executionState ?? null,
+    filters.coverageState ?? null,
+    filters.kind ?? null,
+    filters.priority ?? null,
+    filters.locationId ?? null,
+    filters.patientId ?? null,
+    filters.from ?? null,
+    filters.through ?? null,
+    searchBy ?? null,
+    query,
+  ];
+}
+
+interface MetricsRow {
+  total: string;
+  primary: string;
+  rechecks: string;
+  primary_completed: string;
+  rechecks_completed: string;
+  queued: string;
+  processing: string;
+  completed: string;
+  failed: string;
+  needs_review: string;
+  active: string;
+  inactive: string;
+  unknown_completed: string;
+}
+
 @Injectable()
 export class VerificationsService {
   constructor(
@@ -116,21 +194,7 @@ export class VerificationsService {
     searchBy?: SearchVerificationsDto["searchBy"],
     rawQuery?: string,
   ) {
-    const query = rawQuery?.trim() ?? null;
-    if (
-      (searchBy && (!query || query.length < 2)) ||
-      (searchBy === "CHECK_ID" &&
-        !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-          query ?? "",
-        )) ||
-      (filters.from &&
-        (filters.from < "1900-01-01" || filters.from > "9998-12-31")) ||
-      (filters.through &&
-        (filters.through < "1900-01-01" || filters.through > "9998-12-31")) ||
-      (filters.from && filters.through && filters.from > filters.through)
-    ) {
-      throw new BadRequestException("Invalid verification filters");
-    }
+    const params = worklistParams(organizationId, filters, searchBy, rawQuery);
     return this.tenant.run(
       actorId,
       organizationId,
@@ -148,46 +212,13 @@ export class VerificationsService {
              CASE WHEN length(i.member_id) <= 4 THEN '****'
                   ELSE '****' || right(i.member_id,4) END AS masked_member_id,
              l.name AS location_name
-           FROM app.verifications v
-           JOIN app.patients p
-             ON p.organization_id = v.organization_id AND p.id = v.patient_id
-           JOIN app.insurance_policies i
-             ON i.organization_id = v.organization_id AND i.id = v.policy_id
-           JOIN app.clinic_locations l
-             ON l.organization_id = v.organization_id AND l.id = v.location_id
-           WHERE v.organization_id = $1
-             AND ($2::uuid IS NULL OR (v.requested_at,v.id) < (
+           ${worklistFrom}
+           ${worklistWhere}
+             AND ($12::uuid IS NULL OR (v.requested_at,v.id) < (
                SELECT c.requested_at,c.id FROM app.verifications c
-               WHERE c.organization_id = $1 AND c.id = $2))
-             AND ($3::text IS NULL OR v.execution_state = $3)
-             AND ($4::text IS NULL OR v.coverage_state = $4)
-             AND ($5::text IS NULL OR v.kind = $5)
-             AND ($6::text IS NULL OR v.priority = $6)
-             AND ($7::uuid IS NULL OR v.location_id = $7)
-             AND ($8::uuid IS NULL OR v.patient_id = $8)
-             AND ($9::date IS NULL OR v.requested_at >= ($9::date::timestamp AT TIME ZONE 'UTC'))
-             AND ($10::date IS NULL OR v.requested_at < (($10::date + 1)::timestamp AT TIME ZONE 'UTC'))
-             AND ($11::text IS NULL
-               OR ($11 = 'PATIENT_NAME' AND (
-                 strpos(lower(p.first_name || ' ' || p.last_name),lower($12::text)) > 0
-                 OR strpos(lower(p.last_name || ' ' || p.first_name),lower($12::text)) > 0))
-               OR ($11 = 'MEMBER_ID' AND i.member_id = $12)
-               OR ($11 = 'CHECK_ID' AND v.id::text = lower($12::text)))
+               WHERE c.organization_id = $1 AND c.id = $12))
            ORDER BY v.requested_at DESC,v.id DESC LIMIT 51`,
-          [
-            organizationId,
-            filters.after ?? null,
-            filters.executionState ?? null,
-            filters.coverageState ?? null,
-            filters.kind ?? null,
-            filters.priority ?? null,
-            filters.locationId ?? null,
-            filters.patientId ?? null,
-            filters.from ?? null,
-            filters.through ?? null,
-            searchBy ?? null,
-            query,
-          ],
+          [...params, filters.after ?? null],
         );
         const rows = result.rows.slice(0, 50);
         return {
@@ -213,6 +244,65 @@ export class VerificationsService {
           })),
           nextCursor:
             result.rows.length > 50 ? (rows.at(-1)?.id ?? null) : null,
+        };
+      },
+    );
+  }
+
+  async metrics(
+    actorId: string,
+    organizationId: string,
+    filters: ListVerificationsDto,
+    searchBy?: SearchVerificationsDto["searchBy"],
+    rawQuery?: string,
+  ) {
+    if (filters.after) {
+      throw new BadRequestException("Metrics do not accept cursors");
+    }
+    const params = worklistParams(organizationId, filters, searchBy, rawQuery);
+    return this.tenant.run(
+      actorId,
+      organizationId,
+      "clinic:read",
+      async (client) => {
+        const result = await client.query<MetricsRow>(
+          `SELECT count(*) AS total,
+             count(*) FILTER (WHERE v.parent_id IS NULL) AS primary,
+             count(*) FILTER (WHERE v.parent_id IS NOT NULL) AS rechecks,
+             count(*) FILTER (WHERE v.parent_id IS NULL AND v.execution_state = 'COMPLETED') AS primary_completed,
+             count(*) FILTER (WHERE v.parent_id IS NOT NULL AND v.execution_state = 'COMPLETED') AS rechecks_completed,
+             count(*) FILTER (WHERE v.execution_state = 'QUEUED') AS queued,
+             count(*) FILTER (WHERE v.execution_state = 'PROCESSING') AS processing,
+             count(*) FILTER (WHERE v.execution_state = 'COMPLETED') AS completed,
+             count(*) FILTER (WHERE v.execution_state = 'FAILED') AS failed,
+             count(*) FILTER (WHERE v.execution_state = 'NEEDS_REVIEW') AS needs_review,
+             count(*) FILTER (WHERE v.execution_state = 'COMPLETED' AND v.coverage_state = 'ACTIVE') AS active,
+             count(*) FILTER (WHERE v.execution_state = 'COMPLETED' AND v.coverage_state = 'INACTIVE') AS inactive,
+             count(*) FILTER (WHERE v.execution_state = 'COMPLETED' AND v.coverage_state = 'UNKNOWN') AS unknown_completed
+           ${worklistFrom}
+           ${worklistWhere}`,
+          params,
+        );
+        const row = result.rows[0];
+        if (!row) throw new Error("Missing aggregate result");
+        return {
+          total: Number(row.total),
+          primary: Number(row.primary),
+          rechecks: Number(row.rechecks),
+          primaryCompleted: Number(row.primary_completed),
+          rechecksCompleted: Number(row.rechecks_completed),
+          execution: {
+            queued: Number(row.queued),
+            processing: Number(row.processing),
+            completed: Number(row.completed),
+            failed: Number(row.failed),
+            needsReview: Number(row.needs_review),
+          },
+          completedCoverage: {
+            active: Number(row.active),
+            inactive: Number(row.inactive),
+            unknown: Number(row.unknown_completed),
+          },
         };
       },
     );
