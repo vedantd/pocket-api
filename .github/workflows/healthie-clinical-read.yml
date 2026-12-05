@@ -2,14 +2,20 @@ name: Healthie synthetic clinical read
 on:
   workflow_dispatch:
     inputs:
-      organization_id:
-        description: Verified sandbox organization ID
+      combined_stedi_preflight:
+        description: Validate synthetic fixture against the combined import preflight (no Stedi call)
+        required: true
+        type: boolean
+        default: true
+      service_date:
+        description: Expected clinic-local date (YYYY-MM-DD)
         required: true
         type: string
-      patient_id:
-        description: Operator-created synthetic patient ID
+      time_zone:
+        description: Clinic IANA time zone
         required: true
         type: string
+        default: America/New_York
       start:
         description: Start of appointment window (UTC, YYYY-MM-DDTHH:MM:SSZ)
         required: true
@@ -30,7 +36,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   read:
-    if: github.ref == 'refs/heads/main' && inputs.synthetic_confirmed == true
+    if: github.repository == 'vedantd/pocket-api' && github.ref == 'refs/heads/main' && inputs.synthetic_confirmed == true
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -47,13 +53,21 @@ jobs:
           NODE_ENV: development
           HEALTHIE_SANDBOX_CONFIRMED: 'true'
           HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED: ${{ inputs.synthetic_confirmed }}
-          HEALTHIE_SYNTHETIC_ORGANIZATION_ID: ${{ inputs.organization_id }}
-          HEALTHIE_SYNTHETIC_PATIENT_ID: ${{ inputs.patient_id }}
+          HEALTHIE_SYNTHETIC_ORGANIZATION_ID: ${{ secrets.HEALTHIE_SYNTHETIC_ORGANIZATION_ID }}
+          HEALTHIE_SYNTHETIC_PATIENT_ID: ${{ secrets.HEALTHIE_SYNTHETIC_PATIENT_ID }}
+          HEALTHIE_STEDI_ACCEPTANCE: ${{ inputs.combined_stedi_preflight }}
+          HEALTHIE_STEDI_SERVICE_DATE: ${{ inputs.service_date }}
+          HEALTHIE_STEDI_TIME_ZONE: ${{ inputs.time_zone }}
           WINDOW_START: ${{ inputs.start }}
           WINDOW_END: ${{ inputs.end }}
           HEALTHIE_API_KEY: ${{ secrets.HEALTHIE_API_KEY }}
           HEALTHIE_AUTHORIZATION_SHARD: ${{ secrets.HEALTHIE_AUTHORIZATION_SHARD }}
         run: |
+          set -euo pipefail
+          if [ -z "$HEALTHIE_SYNTHETIC_ORGANIZATION_ID" ] || [ -z "$HEALTHIE_SYNTHETIC_PATIENT_ID" ]; then
+            echo "Approved synthetic fixture secrets are required." >&2
+            exit 1
+          fi
           if [ -z "$HEALTHIE_AUTHORIZATION_SHARD" ]; then
             unset HEALTHIE_AUTHORIZATION_SHARD
           fi
