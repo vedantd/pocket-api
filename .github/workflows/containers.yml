@@ -1,0 +1,40 @@
+name: Container quality
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths: ['apps/**', 'package*.json', '.npmrc', 'tsconfig.base.json', '.dockerignore', '.github/workflows/containers.yml']
+  push:
+    branches: ['main']
+    paths: ['apps/**', 'package*.json', '.npmrc', 'tsconfig.base.json', '.dockerignore', '.github/workflows/containers.yml']
+permissions:
+  contents: read
+concurrency:
+  group: containers-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  build-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Build both application images
+        run: |
+          docker build -f apps/api/Dockerfile -t clearcheck-api:ci .
+          docker build -f apps/web/Dockerfile -t clearcheck-web:ci .
+      - name: Check non-root user and worker entrypoint
+        run: |
+          test "$(docker run --rm --entrypoint id clearcheck-api:ci -u)" != 0
+          test "$(docker run --rm --entrypoint id clearcheck-web:ci -u)" != 0
+          docker run --rm --entrypoint node clearcheck-api:ci -e 'require("./apps/api/dist/worker/main.js")'
+      - name: Smoke test web proxy and API without a database
+        run: |
+          set -euo pipefail
+          docker network create clearcheck-ci
+          trap 'docker rm -f api web >/dev/null 2>&1 || true; docker network rm clearcheck-ci >/dev/null 2>&1 || true' EXIT
+          docker run -d --name api --network clearcheck-ci -e NODE_ENV=development -e SWAGGER_ENABLED=false -e DATABASE_URL=postgresql://127.0.0.1:1/test clearcheck-api:ci
+          docker run -d --name web --network clearcheck-ci -p 127.0.0.1:3000:3000 clearcheck-web:ci
+          curl --retry 30 --retry-all-errors --retry-delay 1 --max-time 5 --fail --silent --show-error http://127.0.0.1:3000/v1/health/live
+          test "$(curl --max-time 10 -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/v1/health/ready)" = 503
+          curl --max-time 10 --fail --silent --show-error http://127.0.0.1:3000/ >/dev/null
