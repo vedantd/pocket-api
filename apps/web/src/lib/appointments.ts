@@ -1,4 +1,4 @@
-import { apiRequest, clinicPath } from "./api";
+import { apiRequest, clinicPath } from "./api.ts";
 import type { ServiceType } from "./verifications";
 
 export interface ScheduleInput {
