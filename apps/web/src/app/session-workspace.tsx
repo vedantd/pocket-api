@@ -72,7 +72,8 @@ export function SessionWorkspace() {
 
   useEffect(() => {
     const controller = new AbortController();
-    const readRoute = () => setRoute(readWorkspaceRoute(window.location.search));
+    const readRoute = () =>
+      setRoute(readWorkspaceRoute(window.location.search));
     readRoute();
     window.addEventListener("popstate", readRoute);
     void loadSession(controller.signal).then((result) => {

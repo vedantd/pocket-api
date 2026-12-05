@@ -213,7 +213,10 @@ function WorklistResults({
 export function VerificationWorkspace({
   clinic,
   initialKind,
-}: { clinic: Clinic; initialKind?: VerificationKind }) {
+}: {
+  clinic: Clinic;
+  initialKind?: VerificationKind;
+}) {
   const [query, setQuery] = useState<Query>({
     filters: initialKind ? { kind: initialKind } : {},
     search: null,
