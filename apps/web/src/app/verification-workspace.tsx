@@ -1,0 +1,273 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
+import { ApiError } from "../lib/api";
+import type { Clinic } from "../lib/api";
+import { fetchMetrics, fetchWorklist, statusLabel } from "../lib/verifications";
+import type {
+  ExecutionState,
+  Filters,
+  Metrics,
+  Search,
+  VerificationKind,
+  WorklistPage,
+} from "../lib/verifications";
+import "./workspace.css";
+
+type Query = { filters: Filters; search: Search | null };
+
+type Result =
+  | { state: "loading" }
+  | { state: "error"; denied: boolean }
+  | { state: "ready"; page: WorklistPage; metrics: Metrics };
+
+function WorklistResults({
+  clinic,
+  query,
+  cursor,
+  previous,
+  next,
+}: {
+  clinic: Clinic;
+  query: Query;
+  cursor: string | null;
+  previous: (() => void) | undefined;
+  next: (cursor: string) => void;
+}) {
+  const [result, setResult] = useState<Result>({ state: "loading" });
+  useEffect(() => {
+    const controller = new AbortController();
+    void Promise.all([
+      fetchWorklist(
+        clinic.id,
+        query.filters,
+        query.search,
+        cursor,
+        controller.signal,
+      ),
+      fetchMetrics(clinic.id, query.filters, query.search, controller.signal),
+    ])
+      .then(([page, metrics]) => {
+        if (!controller.signal.aborted) {
+          setResult({ state: "ready", page, metrics });
+        }
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setResult({
+            state: "error",
+            denied:
+              error instanceof ApiError &&
+              (error.status === 401 || error.status === 403),
+          });
+        }
+      });
+    return () => controller.abort();
+  }, [clinic.id, query, cursor]);
+
+  if (result.state === "loading") {
+    return (
+      <output className="workspace-message">Loading verifications…</output>
+    );
+  }
+  if (result.state === "error") {
+    return (
+      <p role="alert" className="workspace-message">
+        {result.denied
+          ? "Your access has changed. Return to clinic selection."
+          : "Unable to load verifications. Use Refresh to try again."}
+      </p>
+    );
+  }
+  const { metrics, page } = result;
+  const cards = [
+    { label: "Total checks", value: metrics.total },
+    {
+      label: "In progress",
+      value: metrics.execution.queued + metrics.execution.processing,
+    },
+    { label: "Active coverage", value: metrics.completedCoverage.active },
+    { label: "Needs review", value: metrics.execution.needsReview },
+  ];
+  return (
+    <>
+      <section
+        className="metric-grid"
+        aria-label="Filtered verification metrics"
+      >
+        {cards.map((card) => (
+          <div className="metric-card" key={card.label}>
+            <span>{card.label}</span>
+            <strong>{card.value.toLocaleString("en-US")}</strong>
+          </div>
+        ))}
+      </section>
+      <section className="worklist-card" aria-label="Verification results">
+        <div className="worklist-title">
+          <h3>Verification worklist</h3>
+          <span>{metrics.total.toLocaleString("en-US")} matching checks</span>
+        </div>
+        {page.verifications.length === 0 ? (
+          <p className="workspace-message">
+            No checks match your filters. New submissions will appear here.
+          </p>
+        ) : (
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Patient</th>
+                  <th scope="col">Payer</th>
+                  <th scope="col">Service date</th>
+                  <th scope="col">Check</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Priority</th>
+                </tr>
+              </thead>
+              <tbody>
+                {page.verifications.map((item) => (
+                  <tr key={item.id}>
+                    <td>
+                      <strong>{item.patientName}</strong>
+                      <small>{item.maskedMemberId}</small>
+                      {item.patientRevision !== item.currentPatientRevision && (
+                        <small>Patient record updated since submission</small>
+                      )}
+                    </td>
+                    <td>{item.payerName}</td>
+                    <td>{item.serviceDate}</td>
+                    <td>
+                      {item.kind === "BENEFITS" ? "Benefits" : "Coverage"}
+                    </td>
+                    <td>
+                      <span
+                        className="check-status"
+                        data-state={
+                          item.executionState === "COMPLETED"
+                            ? item.coverageState
+                            : item.executionState
+                        }
+                      >
+                        {statusLabel(item)}
+                      </span>
+                    </td>
+                    <td>
+                      {item.priority === "SAME_DAY" ? "Same day" : "Normal"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <div className="workspace-pagination">
+          <button type="button" disabled={!previous} onClick={previous}>
+            Previous
+          </button>
+          <span>{page.verifications.length} on this page</span>
+          <button
+            type="button"
+            disabled={!page.nextCursor}
+            onClick={() => {
+              if (page.nextCursor) next(page.nextCursor);
+            }}
+          >
+            Next
+          </button>
+        </div>
+      </section>
+    </>
+  );
+}
+
+export function VerificationWorkspace({ clinic }: { clinic: Clinic }) {
+  const [query, setQuery] = useState<Query>({ filters: {}, search: null });
+  const [cursors, setCursors] = useState<(string | null)[]>([null]);
+  const [revision, setRevision] = useState(0);
+  const cursor = cursors.at(-1) ?? null;
+
+  function apply(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const filters: Filters = {};
+    const execution = String(data.get("execution") ?? "");
+    const kind = String(data.get("kind") ?? "");
+    const term = String(data.get("query") ?? "").trim();
+    const searchBy = String(data.get("searchBy") ?? "PATIENT_NAME");
+    if (execution) filters.executionState = execution as ExecutionState;
+    if (kind) filters.kind = kind as VerificationKind;
+    const search: Search | null = term
+      ? { searchBy: searchBy as Search["searchBy"], query: term }
+      : null;
+    setQuery({ filters, search });
+    setCursors([null]);
+    setRevision((value) => value + 1);
+  }
+
+  return (
+    <div className="verification-workspace">
+      <header className="workspace-heading">
+        <div>
+          <p className="eyebrow">ELIGIBILITY OPERATIONS</p>
+          <h2>Verifications</h2>
+          <p className="small">Track coverage, benefits and exceptions.</p>
+        </div>
+        <button type="button" onClick={() => setRevision((value) => value + 1)}>
+          Refresh
+        </button>
+      </header>
+      <form className="worklist-filters" onSubmit={apply}>
+        <label>
+          Search by
+          <select name="searchBy">
+            <option value="PATIENT_NAME">Patient name</option>
+            <option value="MEMBER_ID">Member ID</option>
+            <option value="CHECK_ID">Check ID</option>
+          </select>
+        </label>
+        <label>
+          Search
+          <input
+            name="query"
+            placeholder="Search checks"
+            minLength={2}
+            maxLength={100}
+          />
+        </label>
+        <label>
+          Status
+          <select name="execution">
+            <option value="">All statuses</option>
+            <option value="QUEUED">Queued</option>
+            <option value="PROCESSING">Processing</option>
+            <option value="COMPLETED">Completed</option>
+            <option value="FAILED">Failed</option>
+            <option value="NEEDS_REVIEW">Needs review</option>
+          </select>
+        </label>
+        <label>
+          Type
+          <select name="kind">
+            <option value="">All checks</option>
+            <option value="COVERAGE">Coverage</option>
+            <option value="BENEFITS">Benefits</option>
+          </select>
+        </label>
+        <button type="submit">Apply filters</button>
+      </form>
+      <WorklistResults
+        key={clinic.id + ":" + revision + ":" + (cursor ?? "first")}
+        clinic={clinic}
+        query={query}
+        cursor={cursor}
+        previous={
+          cursors.length > 1
+            ? () => setCursors((items) => items.slice(0, -1))
+            : undefined
+        }
+        next={(value) => setCursors((items) => [...items, value])}
+      />
+    </div>
+  );
+}
