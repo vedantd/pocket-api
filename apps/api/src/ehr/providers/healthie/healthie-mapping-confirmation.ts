@@ -7,6 +7,7 @@ import type { TenantDatabase } from "../../../database/tenant-database";
 import type { TherapyService } from "../../domain/canonical-visit";
 import type { HealthieConnectionScope } from "./healthie-context";
 import type { HealthieReadBatch } from "./healthie-read-check";
+import type { HealthieWriteFence } from "./healthie-operation-store";
 
 type Batch = Extract<HealthieReadBatch, { kind: "BATCH" }>;
 
@@ -127,6 +128,7 @@ export async function confirmObservedHealthieMapping(
   scope: HealthieConnectionScope,
   candidates: ReturnType<typeof healthieMappingCandidates>,
   input: MappingConfirmation,
+  fence?: HealthieWriteFence,
 ) {
   return tenant.run(
     actorId,
@@ -163,6 +165,8 @@ export async function confirmObservedHealthieMapping(
         ],
       );
       if (!binding.rowCount) throw new NotFoundException();
+
+      if (fence) await fence(client);
 
       const payer = [
         organizationId,

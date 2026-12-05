@@ -26,6 +26,14 @@ function service(config, kind = "REGISTERED") {
       run: async (actor, organization, permission, fn) => {
         assert.equal(actor, "actor");
         assert.equal(organization, "clinic");
+        if (permission === "organization:manage") {
+          return fn({
+            query: async (sql) => {
+              assert.match(sql, /ehr_healthie_operations/);
+              return { rows: [], rowCount: 0 };
+            },
+          });
+        }
         assert.equal(permission, "clinic:write");
         return fn({
           query: async () => ({

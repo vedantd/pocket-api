@@ -13,6 +13,7 @@ import {
   resolveHealthieVisitMappingInTransaction,
 } from "./healthie-context";
 import { prepareHealthieImportWithMapping } from "./healthie-import-plan";
+import type { HealthieWriteFence } from "./healthie-operation-store";
 
 // Internal sandbox import. No routes, credential lookup, external traffic,
 // outbound dispatch or update of existing clinical records. Optional local
@@ -32,6 +33,7 @@ export async function importHealthieVisit(
     "submitHealthieCoverageInTransaction"
   >,
   allowStediSandbox = false,
+  fence?: HealthieWriteFence,
 ) {
   try {
     return await tenant.run(
@@ -39,6 +41,7 @@ export async function importHealthieVisit(
       organizationId,
       "clinic:write",
       async (client) => {
+        if (fence) await fence(client);
         const plan = await prepareHealthieImportWithMapping(
           patient,
           policies,
