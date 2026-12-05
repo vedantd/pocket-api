@@ -65,6 +65,34 @@ export class VerificationsController {
     );
   }
 
+  @Get("metrics")
+  @RequirePermission("clinic:read")
+  metrics(@Req() req: TenantRequest, @Query() filters: ListVerificationsDto) {
+    if (!req.actor || !req.tenant) throw new UnauthorizedException();
+    return this.verifications.metrics(
+      req.actor.userId,
+      req.tenant.organizationId,
+      filters,
+    );
+  }
+
+  @Post("search/metrics")
+  @HttpCode(200)
+  @RequirePermission("clinic:read")
+  searchMetrics(
+    @Req() req: TenantRequest,
+    @Body() filters: SearchVerificationsDto,
+  ) {
+    if (!req.actor || !req.tenant) throw new UnauthorizedException();
+    return this.verifications.metrics(
+      req.actor.userId,
+      req.tenant.organizationId,
+      filters,
+      filters.searchBy,
+      filters.query,
+    );
+  }
+
   @Get(":verificationId")
   @RequirePermission("clinic:read")
   get(
