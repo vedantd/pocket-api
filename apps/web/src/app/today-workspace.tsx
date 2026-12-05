@@ -2,7 +2,11 @@
 
 import { useEffect, useState } from "react";
 import type { Clinic } from "../lib/api";
-import { appointmentLabel, listAppointments, localAppointmentTime } from "../lib/appointments";
+import {
+  appointmentLabel,
+  listAppointments,
+  localAppointmentTime,
+} from "../lib/appointments";
 import type { AppointmentPage } from "../lib/appointments";
 import { fetchMetrics, fetchWorklist, statusLabel } from "../lib/verifications";
 import type { Metrics, WorklistPage } from "../lib/verifications";
@@ -37,7 +41,10 @@ function TodayContent({
       try {
         // The organization has no configured timezone yet; use an explicit
         // Eastern operational day rather than the browser timezone.
-        const day = localAppointmentTime(new Date().toISOString(), "America/New_York").slice(0, 10);
+        const day = localAppointmentTime(
+          new Date().toISOString(),
+          "America/New_York",
+        ).slice(0, 10);
         const [metrics, review, failed, appointments] = await Promise.all([
           fetchMetrics(clinic.id, {}, null, controller.signal),
           fetchWorklist(
@@ -207,7 +214,7 @@ function TodayContent({
             </table>
           </div>
         ) : (
-          <p className="workspace-message">No appointments recorded.</p>
+          <p className="workspace-message">No visits on this date.</p>
         )}
         <p className="small today-note">
           First six visits with this local service date. The date is selected
