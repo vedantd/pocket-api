@@ -181,8 +181,23 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
             true,
           );
           await searchBy.press("Enter");
+          // Radix moves focus into its portal after the menu is positioned.
+          // Wait for that handoff before sending navigation keys.
+          await page
+            .locator('[role="option"]:focus')
+            .filter({ hasText: "Patient name" })
+            .waitFor();
           await page.keyboard.press("ArrowDown");
+          await page
+            .locator('[role="option"]:focus')
+            .filter({ hasText: "Member ID" })
+            .waitFor();
           await page.keyboard.press("Enter");
+          await page.waitForFunction(
+            () =>
+              document.querySelector('input[name="searchBy"]')?.value ===
+              "MEMBER_ID",
+          );
           assert.equal(
             await page.locator('input[name="searchBy"]').inputValue(),
             "MEMBER_ID",
