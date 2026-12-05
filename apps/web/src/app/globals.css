@@ -368,7 +368,23 @@ input::placeholder {
   gap: 4px;
 }
 
+.nav-caption {
+  padding: 8px 12px 4px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.navigation-icon {
+  flex: 0 0 18px;
+}
+
 .clinic-sidebar button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   width: 100%;
   text-align: left;
   background: transparent;
@@ -393,8 +409,44 @@ input::placeholder {
   border-top: 1px solid var(--line);
 }
 
-.sidebar-footer p {
-  padding: 0 10px;
+.sidebar-account {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 8px;
+  min-width: 0;
+}
+
+.sidebar-account > div {
+  min-width: 0;
+}
+
+.account-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.account-email {
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.demo-indicator {
+  margin: 4px 8px 8px;
+  padding: 6px 9px;
+  color: var(--muted);
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-size: 11px;
 }
 
 .clinic-content {
@@ -429,6 +481,10 @@ input::placeholder {
 
   .clinic-sidebar nav {
     grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  }
+
+  .nav-caption {
+    grid-column: 1 / -1;
   }
 
   .sidebar-footer {
