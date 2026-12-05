@@ -92,7 +92,10 @@ function WorklistResults({
   ];
   return (
     <>
-      <section className="metric-grid" aria-label="Filtered verification metrics">
+      <section
+        className="metric-grid"
+        aria-label="Filtered verification metrics"
+      >
         {cards.map((card) => (
           <div className="metric-card" key={card.label}>
             <span>{card.label}</span>
@@ -134,7 +137,9 @@ function WorklistResults({
                     </td>
                     <td>{item.payerName}</td>
                     <td>{item.serviceDate}</td>
-                    <td>{item.kind === "BENEFITS" ? "Benefits" : "Coverage"}</td>
+                    <td>
+                      {item.kind === "BENEFITS" ? "Benefits" : "Coverage"}
+                    </td>
                     <td>
                       <span
                         className="check-status"
@@ -208,10 +213,7 @@ export function VerificationWorkspace({ clinic }: { clinic: Clinic }) {
           <h2>Verifications</h2>
           <p className="small">Track coverage, benefits and exceptions.</p>
         </div>
-        <button
-          type="button"
-          onClick={() => setRevision((value) => value + 1)}
-        >
+        <button type="button" onClick={() => setRevision((value) => value + 1)}>
           Refresh
         </button>
       </header>
