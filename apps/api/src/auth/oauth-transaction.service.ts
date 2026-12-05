@@ -3,8 +3,7 @@ import { Inject, Injectable, UnauthorizedException } from "@nestjs/common";
 import { Database } from "../database/database";
 
 const randomToken = () => randomBytes(32).toString("base64url");
-const digest = (value: string) =>
-  createHash("sha256").update(value).digest();
+const digest = (value: string) => createHash("sha256").update(value).digest();
 const tokenPattern = /^[A-Za-z0-9_-]{43}$/;
 
 @Injectable()
