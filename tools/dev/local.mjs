@@ -227,6 +227,9 @@ async function dev() {
       APP_ORIGIN: origin,
       HOST: "127.0.0.1",
       PORT: "3001",
+      // Pass Google credentials only to the API, never Next.js or the worker.
+      GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID ?? "",
+      GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET ?? "",
     });
     const interrupted = stopped.then(() => {
       throw new Error("Startup interrupted");
