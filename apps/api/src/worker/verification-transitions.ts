@@ -18,7 +18,10 @@ export type VerificationOutcome =
       failure: "PROVIDER_UNCERTAIN";
     };
 
-export type DispatchOutcome = "DISPATCH" | "NEEDS_REVIEW" | "LEASE_NOT_ACCEPTED";
+export type DispatchOutcome =
+  | "DISPATCH"
+  | "NEEDS_REVIEW"
+  | "LEASE_NOT_ACCEPTED";
 
 export async function prepareDispatch(
   db: Database,
