@@ -154,7 +154,8 @@ export async function importCanonicalVisitInTransaction(
     const existing = await client.query(
       `SELECT id FROM app.patients
        WHERE organization_id = $1 AND id = $2 AND first_name = $3
-         AND last_name = $4 AND date_of_birth = $5::date FOR SHARE`,
+         AND last_name = $4 AND date_of_birth = $5::date
+         AND NOT source_review_required FOR SHARE`,
       [
         organizationId,
         patientId,
@@ -201,7 +202,7 @@ export async function importCanonicalVisitInTransaction(
        WHERE organization_id = $1 AND id = $2 AND patient_id = $3
          AND payer_id = $4 AND payer_name = $5 AND member_id = $6
          AND priority = $7 AND relationship = 'self'
-         AND group_number IS NULL AND enabled FOR SHARE`,
+         AND group_number IS NULL AND enabled AND NOT source_review_required FOR SHARE`,
       [
         organizationId,
         policyId,

@@ -218,6 +218,11 @@ function PatientDetails({
               </button>
             )}
           </div>
+          {patient.sourceReviewRequired && (
+            <p role="alert">
+              Patient source needs review. New eligibility checks are blocked.
+            </p>
+          )}
           {notice && <output className="profile-notice">{notice}</output>}
           {editing && clinic.role !== "viewer" && (
             <PatientForm
