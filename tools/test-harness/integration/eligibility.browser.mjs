@@ -165,6 +165,58 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
             "workspace-screenshots",
           );
           await mkdir(screenshotDir, { recursive: true });
+          const searchBy = page.getByRole("combobox", { name: "Search by" });
+          await searchBy.focus();
+          await searchBy.press("Enter");
+          await page
+            .getByRole("option", { name: "Patient name", exact: true })
+            .waitFor();
+          await page.screenshot({
+            path: resolve(screenshotDir, "select-open.png"),
+          });
+          await page.keyboard.press("Escape");
+          assert.equal(await page.getByRole("listbox").count(), 0);
+          assert.equal(
+            await searchBy.evaluate((node) => node === document.activeElement),
+            true,
+          );
+          await searchBy.press("Enter");
+          await page.keyboard.press("ArrowDown");
+          await page.keyboard.press("Enter");
+          assert.equal(
+            await page.locator('input[name="searchBy"]').inputValue(),
+            "MEMBER_ID",
+          );
+          await searchBy.click();
+          await page
+            .getByRole("option", { name: "Patient name", exact: true })
+            .click();
+          assert.equal(
+            await page.locator('input[name="searchBy"]').inputValue(),
+            "PATIENT_NAME",
+          );
+          const kind = page.getByRole("combobox", {
+            name: "Type",
+            exact: true,
+          });
+          await kind.click();
+          await page
+            .getByRole("option", { name: "Coverage", exact: true })
+            .click();
+          await page.getByRole("button", { name: "Apply filters" }).click();
+          await page
+            .getByRole("heading", { name: "No matching verifications" })
+            .waitFor();
+          await page.screenshot({
+            path: resolve(screenshotDir, "worklist-empty.png"),
+          });
+          await kind.click();
+          await page
+            .getByRole("option", { name: "All checks", exact: true })
+            .click();
+          await page.getByRole("button", { name: "Apply filters" }).click();
+          await active.waitFor();
+
           await page.screenshot({
             path: resolve(screenshotDir, "desktop.png"),
           });
