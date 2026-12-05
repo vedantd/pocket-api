@@ -9,7 +9,8 @@
     "test": "npm run build && node --test test/*.test.cjs",
     "test:integration": "npm run build && node --test --test-concurrency=1 test/*.integration.cjs",
     "migrate": "node dist/database/migrate.js",
-    "prune:identity": "node dist/database/prune-identity.js"
+    "prune:identity": "node dist/database/prune-identity.js",
+    "worker:coverage": "node dist/worker/main.js"
   },
   "dependencies": {
     "@nestjs/common": "11.1.6",
