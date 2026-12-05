@@ -1,0 +1,43 @@
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: queue-scaler-auth
+spec:
+  secretTargetRef:
+    - parameter: connection
+      name: scaler-db
+      key: url
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: verification-worker
+spec:
+  scaleTargetRef:
+    name: worker
+  pollingInterval: 15
+  minReplicaCount: 1
+  maxReplicaCount: 8
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleUp:
+          stabilizationWindowSeconds: 0
+          policies:
+            - type: Pods
+              value: 2
+              periodSeconds: 15
+        scaleDown:
+          stabilizationWindowSeconds: 300
+          policies:
+            - type: Pods
+              value: 1
+              periodSeconds: 60
+  triggers:
+    - type: postgresql
+      metricType: AverageValue
+      metadata:
+        query: SELECT ready_jobs + processing_jobs FROM app.verification_queue_metrics();
+        targetQueryValue: "30"
+      authenticationRef:
+        name: queue-scaler-auth
