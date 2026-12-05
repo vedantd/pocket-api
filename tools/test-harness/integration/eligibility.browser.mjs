@@ -212,6 +212,52 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
           await page
             .getByRole("heading", { name: "Insurance policies" })
             .waitFor();
+          await page
+            .getByRole("button", { name: "Add insurance", exact: true })
+            .click();
+          const insurance = page.getByRole("dialog", { name: "Add insurance" });
+          await insurance.getByLabel("Insurance payer").selectOption("uhc");
+          await insurance
+            .getByLabel("Member ID", { exact: true })
+            .fill("UHC202649");
+          await insurance
+            .getByLabel("Patient relationship to policyholder")
+            .selectOption("child");
+          await insurance
+            .getByLabel("Policyholder first name")
+            .fill("Synthetic");
+          await insurance
+            .getByLabel("Policyholder last name")
+            .fill("Subscriber");
+          await insurance
+            .getByLabel("Policyholder date of birth")
+            .fill("1970-01-01");
+          await page.screenshot({
+            path: resolve(screenshotDir, "insurance-intake.png"),
+          });
+          await insurance
+            .getByRole("button", { name: "Cancel", exact: true })
+            .click();
+          await page.getByText("No insurance policies recorded.").waitFor();
+          await page
+            .getByRole("button", { name: "Add insurance", exact: true })
+            .click();
+          await insurance.getByLabel("Insurance payer").selectOption("mock");
+          await insurance
+            .getByLabel("Member ID", { exact: true })
+            .selectOption("TEST-ACTIVE");
+          await insurance
+            .getByRole("button", { name: "Save insurance" })
+            .click();
+          await page.getByText("Insurance saved.", { exact: true }).waitFor();
+          await page
+            .getByRole("button", { name: "Continue to verification" })
+            .click();
+          await page
+            .getByRole("heading", { name: "New verification" })
+            .waitFor();
+          assert.equal(await page.getByRole("dialog").count(), 0);
+
           assert.equal(await page.getByRole("dialog").count(), 0);
           assert.equal(
             await page.getByRole("button", { name: "Save patient" }).count(),

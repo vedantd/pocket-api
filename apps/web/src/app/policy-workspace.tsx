@@ -5,7 +5,8 @@ import type { FormEvent } from "react";
 import { ApiError } from "../lib/api";
 import type { Clinic } from "../lib/api";
 import { createPolicy, disablePolicy, policyHistory } from "../lib/patients";
-import type { Policy } from "../lib/patients";
+import type { Policy, PolicyInput, Relationship } from "../lib/patients";
+import { FocusedDialog } from "./focused-dialog";
 
 const members = [
   "TEST-ACTIVE",
@@ -18,45 +19,90 @@ function PolicyForm({
   clinicId,
   patientId,
   onSaved,
+  onCancel,
 }: {
   clinicId: string;
   patientId: string;
   onSaved: () => void;
+  onCancel: () => void;
 }) {
   const pending = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [blocked, setBlocked] = useState(false);
+  const [payer, setPayer] = useState("");
+  const [relationship, setRelationship] = useState<Relationship>("self");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending.current) return;
+    if (pending.current || blocked) return;
     const data = new FormData(event.currentTarget);
-    const memberId = String(data.get("memberId"));
+    const read = (key: string) => String(data.get(key) ?? "").trim();
+    const memberId = read("memberId");
     const priority = Number(data.get("priority"));
+    const payerId =
+      payer === "mock" ? "MOCK" : payer === "uhc" ? "87726" : read("payerId");
+    const payerName =
+      payer === "mock"
+        ? "Synthetic mock payer"
+        : payer === "uhc"
+          ? "UnitedHealthcare"
+          : read("payerName");
     if (
-      !members.some((member) => member === memberId) ||
+      !payer ||
+      !payerId ||
+      !payerName ||
+      !memberId ||
+      (payer === "mock" && !members.some((member) => member === memberId)) ||
       (priority !== 1 && priority !== 2 && priority !== 3)
     ) {
-      setError("Select a supported synthetic policy.");
+      setError("Enter the payer, member ID and insurance priority.");
+      return;
+    }
+    const groupNumber = read("groupNumber");
+    const base: Omit<PolicyInput, "relationship"> = {
+      payerId,
+      payerName,
+      memberId,
+      priority,
+      ...(groupNumber ? { groupNumber } : {}),
+    };
+    const input: PolicyInput =
+      relationship === "self"
+        ? { ...base, relationship }
+        : {
+            ...base,
+            relationship,
+            subscriberFirstName: read("subscriberFirstName"),
+            subscriberLastName: read("subscriberLastName"),
+            subscriberDateOfBirth: read("subscriberDateOfBirth"),
+          };
+    if (
+      input.relationship !== "self" &&
+      (!input.subscriberFirstName ||
+        !input.subscriberLastName ||
+        !input.subscriberDateOfBirth)
+    ) {
+      setError("Enter the policyholder's name and date of birth.");
       return;
     }
     pending.current = true;
     setBusy(true);
     setError("");
     try {
-      await createPolicy(clinicId, patientId, {
-        payerId: "MOCK",
-        payerName: "Synthetic mock payer",
-        memberId,
-        relationship: "self",
-        priority,
-      });
+      await createPolicy(clinicId, patientId, input);
       onSaved();
     } catch (failure) {
+      const rejected =
+        failure instanceof ApiError &&
+        [400, 401, 403, 404, 409, 429].includes(failure.status);
+      setBlocked(!rejected);
       setError(
         failure instanceof ApiError && failure.status === 409
-          ? "That policy priority is occupied. Review existing policies."
-          : "Save not confirmed. Refresh policy history before retrying.",
+          ? "That insurance priority is already in use. Select another priority or review existing insurance."
+          : rejected
+            ? "Insurance could not be saved. Check the information and your access."
+            : "Save not confirmed. Close this form and review insurance before trying again.",
       );
     } finally {
       pending.current = false;
@@ -65,32 +111,134 @@ function PolicyForm({
   }
 
   return (
-    <form className="stack" onSubmit={submit}>
-      <h3>Add synthetic insurance</h3>
-      <p className="small">Mock payer · Self subscriber · Test data only</p>
-      <label>
-        Test member ID
-        <select name="memberId" required>
-          {members.map((member) => (
-            <option key={member} value={member}>
-              {member}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Policy priority
-        <select name="priority" required>
-          <option value="1">Primary</option>
-          <option value="2">Secondary</option>
-          <option value="3">Tertiary</option>
-        </select>
-      </label>
-      {error && <p role="alert">{error}</p>}
-      <button type="submit" disabled={busy}>
-        {busy ? "Saving…" : "Add policy"}
-      </button>
-    </form>
+    <FocusedDialog
+      title="Add insurance"
+      description="Enter synthetic insurance information. No real patient data."
+      busy={busy}
+      onClose={onCancel}
+    >
+      <form className="stack" onSubmit={submit}>
+        <fieldset disabled={busy}>
+          <label>
+            Insurance payer
+            <select
+              value={payer}
+              onChange={(event) => setPayer(event.target.value)}
+              required
+            >
+              <option value="">Choose a payer</option>
+              <option value="uhc">UnitedHealthcare (Stedi sandbox)</option>
+              <option value="mock">Mock payer (local demo)</option>
+              <option value="manual">Other synthetic payer</option>
+            </select>
+          </label>
+          {payer === "manual" && (
+            <>
+              <label>
+                Payer name
+                <input name="payerName" maxLength={160} required />
+              </label>
+              <label>
+                Payer ID
+                <input name="payerId" maxLength={80} required />
+              </label>
+              <p className="small">
+                Insurance can be recorded, but this payer is not enabled for
+                external verification.
+              </p>
+            </>
+          )}
+          {payer === "mock" ? (
+            <label>
+              Member ID
+              <select name="memberId" aria-label="Member ID" required>
+                {members.map((member) => (
+                  <option key={member} value={member}>
+                    {member}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <label>
+              Member ID
+              <input
+                key={payer}
+                name="memberId"
+                maxLength={100}
+                placeholder={payer === "uhc" ? "UHC202649" : undefined}
+                required
+              />
+            </label>
+          )}
+          {payer === "uhc" && (
+            <p className="small">
+              Stedi sandbox requires John Doe, born Jan 1, 1970, member ID
+              UHC202649 and clinic NPI 1999999984. Leave group number blank.
+              Dependent and benefit checks are not supported for this payer yet.
+            </p>
+          )}
+          <label>
+            Group number (optional)
+            <input name="groupNumber" maxLength={100} />
+          </label>
+          <label>
+            Insurance priority
+            <select name="priority" required>
+              <option value="1">Primary</option>
+              <option value="2">Secondary</option>
+              <option value="3">Tertiary</option>
+            </select>
+          </label>
+          <label>
+            Patient relationship to policyholder
+            <select
+              value={relationship}
+              onChange={(event) =>
+                setRelationship(event.target.value as Relationship)
+              }
+            >
+              <option value="self">Self</option>
+              <option value="spouse">Spouse</option>
+              <option value="child">Child</option>
+              <option value="other">Other</option>
+            </select>
+          </label>
+          {relationship !== "self" && (
+            <>
+              <h3>Policyholder information</h3>
+              <label>
+                Policyholder first name
+                <input name="subscriberFirstName" maxLength={100} required />
+              </label>
+              <label>
+                Policyholder last name
+                <input name="subscriberLastName" maxLength={100} required />
+              </label>
+              <label>
+                Policyholder date of birth
+                <input
+                  name="subscriberDateOfBirth"
+                  type="date"
+                  min="1900-01-01"
+                  max={new Date().toISOString().slice(0, 10)}
+                  required
+                />
+              </label>
+            </>
+          )}
+        </fieldset>
+        {error && <p role="alert">{error}</p>}
+        <footer className="focused-dialog-actions">
+          <button type="button" disabled={busy} onClick={onCancel}>
+            Cancel
+          </button>
+          <button type="submit" disabled={busy || blocked}>
+            {busy ? "Saving…" : "Save insurance"}
+          </button>
+        </footer>
+      </form>
+    </FocusedDialog>
   );
 }
 
@@ -242,14 +390,17 @@ export function PolicyWorkspace({
   clinic,
   patientId,
   onChanged,
+  onVerify,
 }: {
   clinic: Clinic;
   patientId: string;
   onChanged: () => void;
+  onVerify: () => void;
 }) {
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [revision, setRevision] = useState(0);
   const [adding, setAdding] = useState(false);
+  const [saved, setSaved] = useState(false);
   const cursor = cursors.at(-1) ?? null;
 
   function refresh() {
@@ -273,19 +424,32 @@ export function PolicyWorkspace({
             <button
               className="directory-primary"
               type="button"
-              onClick={() => setAdding((value) => !value)}
+              onClick={() => setAdding(true)}
             >
-              {adding ? "Close policy form" : "Add policy"}
+              Add insurance
             </button>
           )}
         </div>
       </div>
+      {saved && (
+        <div className="profile-notice">
+          <output>Insurance saved.</output>
+          <button type="button" onClick={onVerify}>
+            Continue to verification
+          </button>
+        </div>
+      )}
       {adding && clinic.role !== "viewer" && (
         <PolicyForm
           clinicId={clinic.id}
           patientId={patientId}
+          onCancel={() => {
+            setAdding(false);
+            refresh();
+          }}
           onSaved={() => {
             setAdding(false);
+            setSaved(true);
             refresh();
           }}
         />
