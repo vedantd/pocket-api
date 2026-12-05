@@ -5,6 +5,7 @@ import type { Clinic } from "../lib/api";
 import { listPolicies } from "../lib/patients";
 import type { Patient, Policy } from "../lib/patients";
 import type { Submission } from "../lib/verifications";
+import { AppointmentForm } from "./appointment-form";
 import { VerificationSubmit } from "./verification-submit";
 
 export function PatientChecks({
@@ -53,12 +54,19 @@ export function PatientChecks({
           Enabled policies unavailable. Use Refresh policies to try again.
         </p>
       ) : policies ? (
-        <VerificationSubmit
-          clinic={clinic}
-          patient={patient}
-          policies={policies}
-          onAccepted={setAccepted}
-        />
+        <>
+          <VerificationSubmit
+            clinic={clinic}
+            patient={patient}
+            policies={policies}
+            onAccepted={setAccepted}
+          />
+          <AppointmentForm
+            clinic={clinic}
+            patient={patient}
+            policies={policies}
+          />
+        </>
       ) : (
         <output>Loading enabled policies…</output>
       )}

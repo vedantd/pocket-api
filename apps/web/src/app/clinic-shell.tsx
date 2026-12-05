@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { AppointmentWorkspace } from "./appointment-workspace";
+import { AuditWorkspace } from "./audit-workspace";
 import { PatientWorkspace } from "./patient-workspace";
 import type { Actor, Clinic } from "../lib/api";
 import { VerificationWorkspace } from "./verification-workspace";
@@ -26,9 +28,11 @@ export function ClinicShell({
   onRefresh,
   onLogout,
 }: Props) {
-  const [view, setView] = useState<"verifications" | "patients">(
-    "verifications",
-  );
+  const [view, setView] = useState<
+    "verifications" | "patients" | "appointments" | "audit"
+  >("verifications");
+  const canAudit = clinic.role === "owner" || clinic.role === "administrator";
+  const activeView = view === "audit" && !canAudit ? "verifications" : view;
   return (
     <main className="clinic-shell">
       <aside className="clinic-sidebar" aria-label="Clinic navigation">
@@ -56,18 +60,34 @@ export function ClinicShell({
         <nav aria-label="Workspace">
           <button
             type="button"
-            aria-current={view === "verifications" ? "page" : undefined}
+            aria-current={activeView === "verifications" ? "page" : undefined}
             onClick={() => setView("verifications")}
           >
             Verifications
           </button>
           <button
             type="button"
-            aria-current={view === "patients" ? "page" : undefined}
+            aria-current={activeView === "patients" ? "page" : undefined}
             onClick={() => setView("patients")}
           >
             Patients
           </button>
+          <button
+            type="button"
+            aria-current={activeView === "appointments" ? "page" : undefined}
+            onClick={() => setView("appointments")}
+          >
+            Appointments
+          </button>
+          {canAudit && (
+            <button
+              type="button"
+              aria-current={activeView === "audit" ? "page" : undefined}
+              onClick={() => setView("audit")}
+            >
+              Audit history
+            </button>
+          )}
           <button type="button" onClick={onManage} disabled={busy}>
             Manage clinics
           </button>
@@ -84,10 +104,17 @@ export function ClinicShell({
         </div>
       </aside>
       <section className="clinic-content" aria-label="Clinic workspace">
-        {view === "verifications" ? (
+        {activeView === "verifications" && (
           <VerificationWorkspace key={clinic.id} clinic={clinic} />
-        ) : (
+        )}
+        {activeView === "patients" && (
           <PatientWorkspace key={clinic.id} clinic={clinic} />
+        )}
+        {activeView === "appointments" && (
+          <AppointmentWorkspace key={clinic.id} clinic={clinic} />
+        )}
+        {activeView === "audit" && (
+          <AuditWorkspace key={clinic.id} clinic={clinic} />
         )}
       </section>
     </main>
