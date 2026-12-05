@@ -20,6 +20,7 @@ type Failure =
 
 export type HealthieReadCheck =
   | Failure
+  | { kind: "REVIEW"; reason: "FIXTURE_INCOMPLETE" }
   | {
       kind: "READ_COMPLETE";
       appointments: number;
@@ -120,6 +121,13 @@ export async function checkHealthieSandboxReads(
 ): Promise<HealthieReadCheck> {
   const batch = await collectHealthieSandboxBatch(config, input, source);
   if (batch.kind !== "BATCH") return batch;
+  if (
+    !batch.patient.active ||
+    batch.policies.length === 0 ||
+    batch.appointments.length === 0
+  ) {
+    return { kind: "REVIEW", reason: "FIXTURE_INCOMPLETE" };
+  }
   return {
     kind: "READ_COMPLETE",
     appointments: batch.appointments.length,
