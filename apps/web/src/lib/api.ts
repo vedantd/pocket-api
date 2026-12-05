@@ -129,10 +129,11 @@ export async function googleSignInEnabled(signal?: AbortSignal) {
   return result.enabled === true;
 }
 
-export async function startGoogleSignIn() {
+export async function startGoogleSignIn(transport: typeof fetch = fetch) {
   const result = await apiRequest<{ authorizationUrl: string }>(
     "/v1/auth/google/start",
     { method: "POST" },
+    transport,
   );
   const url = new URL(result.authorizationUrl);
   if (
