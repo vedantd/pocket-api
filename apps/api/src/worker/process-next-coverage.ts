@@ -4,6 +4,7 @@ import type {
   CoverageProvider,
   CoverageProviderRequest,
   CoverageProviderResult,
+  CoverageProviderSelection,
 } from "./coverage-provider";
 import { validateCoverageResult } from "./validate-coverage-result";
 import { validateVerificationSnapshot } from "./validate-verification-snapshot";
@@ -56,7 +57,7 @@ async function boundedVerify(
 // propagates to the caller; lease recovery handles ambiguous commit outcomes.
 export async function processNextCoverage(
   db: Database,
-  provider: CoverageProvider,
+  selection: CoverageProviderSelection,
   timeoutMs = MAX_PROVIDER_TIMEOUT_MS,
 ): Promise<CoverageWorkResult> {
   if (
@@ -86,6 +87,9 @@ export async function processNextCoverage(
     });
     return accepted ? "FAILED" : "LEASE_NOT_ACCEPTED";
   }
+
+  const provider =
+    typeof selection === "function" ? selection(snapshot) : selection;
 
   // The database enforces 30s headroom on a 60s lease. If intent cannot
   // be committed, never call the provider, including ambiguous DB errors.
