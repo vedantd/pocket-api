@@ -9,6 +9,8 @@ const policies = {
   login_ip: { limit: 20, window: "minute" },
   login_email: { limit: 10, window: "minute" },
   invitation_accept_ip: { limit: 30, window: "minute" },
+  google_start_ip: { limit: 20, window: "minute" },
+  google_callback_ip: { limit: 20, window: "minute" },
 } as const;
 
 export type RateLimitScope = keyof typeof policies;
