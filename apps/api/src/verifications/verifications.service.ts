@@ -285,7 +285,9 @@ export class VerificationsService {
           params,
         );
         if (result.rows.length > 1000) {
-          throw new BadRequestException("Narrow filters to at most 1000 checks");
+          throw new BadRequestException(
+            "Narrow filters to at most 1000 checks",
+          );
         }
         const csv = verificationCsv(
           result.rows.map((row) => [
