@@ -306,6 +306,69 @@ test("restricted verification submissions are idempotent, isolated and atomic", 
   assert.equal(benefitsResult.executionState, "QUEUED");
   assert.equal(benefitsResult.evidence, null);
 
+  const list = async (suffix = "", org = a, cookie = viewer.cookie) => {
+    const response = await request("GET", endpoint(org) + suffix, cookie);
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  const worklist = await list();
+  assert.equal(worklist.nextCursor, null);
+  assert.deepEqual(
+    worklist.verifications.map((item) => item.id),
+    [coverageCheck.id, first.id],
+  );
+  assert.equal(worklist.verifications[0].maskedMemberId, "****TIVE");
+  assert.equal(worklist.verifications[1].patientRevision, 1);
+  assert.equal(worklist.verifications[1].currentPatientRevision, 2);
+  assert.equal(JSON.stringify(worklist).includes("TEST-ACTIVE"), false);
+  assert.deepEqual(
+    (
+      await list("?executionState=COMPLETED&coverageState=ACTIVE")
+    ).verifications.map((item) => item.id),
+    [coverageCheck.id],
+  );
+  assert.deepEqual(
+    (await list("?after=" + coverageCheck.id)).verifications.map(
+      (item) => item.id,
+    ),
+    [first.id],
+  );
+  assert.deepEqual((await list("", b, owner.cookie)).verifications, []);
+  assert.deepEqual(
+    (await list("?after=" + coverageCheck.id, b, owner.cookie)).verifications,
+    [],
+  );
+  for (const [searchBy, query, expected] of [
+    ["PATIENT_NAME", "Corrected Patient", [coverageCheck.id, first.id]],
+    ["MEMBER_ID", "TEST-ACTIVE", [coverageCheck.id, first.id]],
+    ["MEMBER_ID", "ACTIVE", []],
+    ["CHECK_ID", first.id, [first.id]],
+    ["PATIENT_NAME", "%", []],
+  ]) {
+    const search = await request(
+      "POST",
+      endpoint(a) + "/search",
+      viewer.cookie,
+      { searchBy, query: query === "%" ? "%%" : query },
+    );
+    assert.equal(search.status, 200);
+    assert.deepEqual(
+      (await search.json()).verifications.map((item) => item.id),
+      expected,
+    );
+  }
+  for (const suffix of [
+    "?executionState=INVALID",
+    "?from=2026-12-05&through=2026-12-04",
+    "?after=invalid",
+    "?memberId=TEST-ACTIVE",
+  ]) {
+    assert.equal(
+      (await request("GET", endpoint(a) + suffix, owner.cookie)).status,
+      400,
+    );
+  }
+
   const evidence = await admin.query(
     `SELECT provider,provider_reference FROM app.verification_coverage_evidence
      WHERE organization_id = $1 AND verification_id = $2`,
