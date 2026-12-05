@@ -76,9 +76,10 @@ test("verification metadata and immutable inputs enforce actual tenant and runti
       [org, id, patient, policy, parent, actor],
     );
   await tenant.run(actor, a, "clinic:read", async (c) => {
-    assert.deepEqual((await c.query("SELECT id FROM app.clinic_locations")).rows, [
-      { id: a },
-    ]);
+    assert.deepEqual(
+      (await c.query("SELECT id FROM app.clinic_locations")).rows,
+      [{ id: a }],
+    );
   });
   await assert.rejects(
     tenant.run(actor, a, "clinic:write", (c) =>
