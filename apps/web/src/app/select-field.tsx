@@ -1,7 +1,7 @@
 "use client";
 
 import * as Select from "@radix-ui/react-select";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import "./select-field.css";
 
 type Option = { value: string; label: string };
@@ -10,22 +10,47 @@ export function SelectField({
   label,
   name,
   options,
-  defaultValue,
+  defaultValue = "",
+  value: controlledValue,
+  onValueChange,
+  placeholder = "Select an option",
+  required = false,
   disabled = false,
 }: {
   label: string;
-  name: string;
+  name?: string;
   options: readonly Option[];
-  defaultValue: string;
+  defaultValue?: string;
+  value?: string;
+  onValueChange?: (value: string) => void;
+  placeholder?: string;
+  required?: boolean;
   disabled?: boolean;
 }) {
-  const [value, setValue] = useState(defaultValue);
+  const [localValue, setLocalValue] = useState(defaultValue);
+  const [container, setContainer] = useState<HTMLDialogElement | null>(null);
+  const captureTrigger = useCallback((node: HTMLButtonElement | null) => {
+    setContainer(node?.closest("dialog") ?? null);
+  }, []);
+  const value = controlledValue ?? localValue;
 
   return (
-    <Select.Root value={value} onValueChange={setValue} disabled={disabled}>
-      <input type="hidden" name={name} value={value} disabled={disabled} />
-      <Select.Trigger className="ds-select-trigger" aria-label={label}>
-        <Select.Value />
+    <Select.Root
+      value={value}
+      onValueChange={(next) => {
+        if (controlledValue === undefined) setLocalValue(next);
+        onValueChange?.(next);
+      }}
+      disabled={disabled}
+      required={required}
+      {...(name ? { name } : {})}
+    >
+      <Select.Trigger
+        ref={captureTrigger}
+        className="ds-select-trigger"
+        aria-label={label}
+      >
+        <Select.Value placeholder={placeholder} />
         <Select.Icon className="ds-select-icon">
           <svg
             aria-hidden="true"
@@ -42,7 +67,7 @@ export function SelectField({
           </svg>
         </Select.Icon>
       </Select.Trigger>
-      <Select.Portal>
+      <Select.Portal {...(container ? { container } : {})}>
         <Select.Content
           className="ds-select-menu"
           position="popper"
