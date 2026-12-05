@@ -10,7 +10,7 @@ const tokenPattern = /^[A-Za-z0-9_-]{43}$/;
 export class OAuthTransactionService {
   constructor(@Inject(Database) private readonly db: Database) {}
 
-  async start() {
+  async start(linkSessionId?: string) {
     const state = randomToken();
     const browser = randomToken();
     const nonce = randomToken();
@@ -19,9 +19,9 @@ export class OAuthTransactionService {
       await client.query("SELECT app.prune_oauth_transactions()");
       await client.query(
         `INSERT INTO app.oauth_transactions
-         (state_hash, browser_hash, nonce, verifier, expires_at)
-         VALUES ($1, $2, $3, $4, now() + interval '10 minutes')`,
-        [digest(state), digest(browser), nonce, verifier],
+         (state_hash, browser_hash, nonce, verifier, expires_at, link_session_id)
+         VALUES ($1, $2, $3, $4, now() + interval '10 minutes', $5)`,
+        [digest(state), digest(browser), nonce, verifier, linkSessionId ?? null],
       );
     });
     return {
@@ -38,11 +38,15 @@ export class OAuthTransactionService {
     }
     // DELETE RETURNING is an atomic one-time redemption, across replicas.
     // Consume before provider I/O; any failure requires a fresh flow.
-    const result = await this.db.query<{ nonce: string; verifier: string }>(
+    const result = await this.db.query<{
+      nonce: string;
+      verifier: string;
+      link_session_id: string | null;
+    }>(
       `DELETE FROM app.oauth_transactions
        WHERE state_hash = $1 AND browser_hash = $2
        AND expires_at > clock_timestamp()
-       RETURNING nonce, verifier`,
+       RETURNING nonce, verifier, link_session_id`,
       [digest(state), digest(browser)],
     );
     const transaction = result.rows[0];
