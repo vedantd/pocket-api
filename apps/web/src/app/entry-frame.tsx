@@ -12,7 +12,7 @@ export function EntryFrame({ children }: { children: ReactNode }) {
           One focused workspace for rehabilitation teams to verify insurance,
           understand benefits and resolve coverage exceptions.
         </p>
-        <div className="entry-workflow" aria-label="Verification workflow">
+        <section className="entry-workflow" aria-label="Verification workflow">
           <div>
             <span className="workflow-index" aria-hidden="true">
               01
@@ -40,7 +40,7 @@ export function EntryFrame({ children }: { children: ReactNode }) {
               <p>Review results and preserve a clear history.</p>
             </div>
           </div>
-        </div>
+        </section>
         <p className="environment">Synthetic demo · No real patient data</p>
       </section>
       <section className="entry-panel" aria-label="Workspace">
