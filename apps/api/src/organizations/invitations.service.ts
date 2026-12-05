@@ -48,14 +48,12 @@ export class InvitationsService {
       }
       // Organization, creator, recipient: consistent lock order. Different
       // advisory namespaces prevent cross-purpose lock inversions.
-      await client.query(
-        "SELECT pg_advisory_xact_lock(738022, hashtext($1))",
-        [actorId],
-      );
-      await client.query(
-        "SELECT pg_advisory_xact_lock(738023, hashtext($1))",
-        [input.email],
-      );
+      await client.query("SELECT pg_advisory_xact_lock(738022, hashtext($1))", [
+        actorId,
+      ]);
+      await client.query("SELECT pg_advisory_xact_lock(738023, hashtext($1))", [
+        input.email,
+      ]);
       const counts = await client.query<{
         total: number;
         recipient: number;
