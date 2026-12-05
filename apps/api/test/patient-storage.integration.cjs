@@ -50,9 +50,7 @@ test("patient table enforces real tenant policies and demographic constraints", 
       "INSERT INTO app.patients (organization_id,first_name,last_name,date_of_birth) VALUES ($1,$2,'Patient',$3) RETURNING id",
       [org, first, dob],
     );
-  const first = await tenant.run(actor, a, "clinic:write", (c) =>
-    insert(c, a),
-  );
+  const first = await tenant.run(actor, a, "clinic:write", (c) => insert(c, a));
   await tenant.run(actor, b, "clinic:write", (c) => insert(c, b));
   assert.equal((await db.query("SELECT id FROM app.patients")).rowCount, 0);
   await tenant.run(actor, a, "clinic:read", async (c) => {
