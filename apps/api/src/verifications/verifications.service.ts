@@ -18,6 +18,27 @@ interface CheckRow {
   requested_at: Date;
 }
 
+interface DetailRow extends CheckRow {
+  kind: string;
+  priority: string;
+  patient_id: string;
+  policy_id: string;
+  appointment_id: string | null;
+  location_id: string;
+  parent_id: string | null;
+  patient_revision: number;
+  appointment_revision: number | null;
+  service_date: string;
+  service_type: string | null;
+  finished_at: Date | null;
+  failure_code: string | null;
+  schema_version: number | null;
+  provider: string | null;
+  effective_date: string | null;
+  termination_date: string | null;
+  recorded_at: Date | null;
+}
+
 interface AppointmentRow {
   id: string;
   patient_id: string;
@@ -61,6 +82,62 @@ export class VerificationsService {
   constructor(
     @Inject(TenantDatabase) private readonly tenant: TenantDatabase,
   ) {}
+
+  async get(actorId: string, organizationId: string, verificationId: string) {
+    return this.tenant.run(
+      actorId,
+      organizationId,
+      "clinic:read",
+      async (client) => {
+        // One statement keeps terminal state and evidence on the same MVCC
+        // snapshot. Historical records without evidence remain explicit.
+        const result = await client.query<DetailRow>(
+          `SELECT v.id,v.execution_state,v.coverage_state,v.requested_at,
+             v.kind,v.priority,v.patient_id,v.policy_id,v.appointment_id,
+             v.location_id,v.parent_id,v.patient_revision,v.appointment_revision,
+             to_char(v.service_date,'YYYY-MM-DD') AS service_date,
+             v.service_type,v.finished_at,v.failure_code,
+             e.schema_version,e.provider,
+             to_char(e.effective_date,'YYYY-MM-DD') AS effective_date,
+             to_char(e.termination_date,'YYYY-MM-DD') AS termination_date,
+             e.recorded_at
+           FROM app.verifications v
+           LEFT JOIN app.verification_coverage_evidence e
+             ON e.organization_id = v.organization_id AND e.verification_id = v.id
+           WHERE v.organization_id = $1 AND v.id = $2`,
+          [organizationId, verificationId],
+        );
+        const row = result.rows[0];
+        if (!row) throw new NotFoundException();
+        return {
+          ...response(row),
+          kind: row.kind,
+          priority: row.priority,
+          patientId: row.patient_id,
+          policyId: row.policy_id,
+          appointmentId: row.appointment_id,
+          locationId: row.location_id,
+          parentId: row.parent_id,
+          patientRevision: row.patient_revision,
+          appointmentRevision: row.appointment_revision,
+          serviceDate: row.service_date,
+          serviceType: row.service_type,
+          finishedAt: row.finished_at?.toISOString() ?? null,
+          failureCode: row.failure_code,
+          evidence:
+            row.schema_version === null
+              ? null
+              : {
+                  schemaVersion: row.schema_version,
+                  provider: row.provider,
+                  effectiveDate: row.effective_date,
+                  terminationDate: row.termination_date,
+                  recordedAt: row.recorded_at?.toISOString() ?? null,
+                },
+        };
+      },
+    );
+  }
 
   async submit(
     actorId: string,
