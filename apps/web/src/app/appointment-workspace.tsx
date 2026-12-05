@@ -416,7 +416,9 @@ export function AppointmentWorkspace({ clinic }: { clinic: Clinic }) {
           onClose={() => setCreating(false)}
           onCreated={(appointment) => {
             setCreating(false);
-            setNotice("Appointment scheduled: " + appointmentLabel(appointment));
+            setNotice(
+              "Appointment scheduled: " + appointmentLabel(appointment),
+            );
             refresh();
           }}
         />
