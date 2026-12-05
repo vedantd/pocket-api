@@ -1,0 +1,369 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
+import { ApiError } from "../lib/api";
+import type { Clinic } from "../lib/api";
+import {
+  appointmentLabel,
+  cancelAppointment,
+  listAppointments,
+  rescheduleAppointment,
+  utcSchedule,
+} from "../lib/appointments";
+import type { Appointment, AppointmentPage } from "../lib/appointments";
+import { getPatient, listPolicies } from "../lib/patients";
+import type { Patient, Policy } from "../lib/patients";
+import "./workspace.css";
+import "./patient.css";
+
+function AppointmentActions({
+  clinic,
+  appointment,
+  policies,
+  onChanged,
+}: {
+  clinic: Clinic;
+  appointment: Appointment;
+  policies: Policy[];
+  onChanged: () => void;
+}) {
+  const [mode, setMode] = useState<"cancel" | "reschedule" | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const pending = useRef(false);
+
+  async function mutate(operation: () => Promise<Appointment>) {
+    if (pending.current || clinic.role === "viewer") return;
+    pending.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      await operation();
+      onChanged();
+    } catch (failure) {
+      setError(
+        failure instanceof ApiError && failure.status === 409
+          ? "Appointment changed. Refresh before editing."
+          : "Update not confirmed. Refresh before retrying.",
+      );
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  }
+
+  function reschedule(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const policyId = String(data.get("policyId"));
+    if (!policies.some((policy) => policy.id === policyId && policy.enabled)) {
+      setError("Select an enabled policy.");
+      return;
+    }
+    try {
+      const schedule = utcSchedule(
+        String(data.get("scheduledAt")),
+        String(data.get("timeZone")),
+      );
+      void mutate(() =>
+        rescheduleAppointment(clinic.id, appointment.id, {
+          ...schedule,
+          policyId,
+          revision: appointment.revision,
+        }),
+      );
+    } catch {
+      setError("Enter a valid UTC date, time and time zone.");
+    }
+  }
+
+  if (clinic.role === "viewer" || appointment.status !== "scheduled") {
+    return null;
+  }
+  return (
+    <div className="stack">
+      {error && <p role="alert">{error}</p>}
+      {mode === "cancel" ? (
+        <>
+          <p>Cancel this appointment? Its history will be preserved.</p>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              void mutate(() =>
+                cancelAppointment(
+                  clinic.id,
+                  appointment.id,
+                  appointment.revision,
+                ),
+              )
+            }
+          >
+            Confirm cancellation
+          </button>
+        </>
+      ) : mode === "reschedule" ? (
+        <form className="stack" onSubmit={reschedule}>
+          <label>
+            New date and time (UTC)
+            <input
+              name="scheduledAt"
+              type="datetime-local"
+              defaultValue={appointment.scheduledAt.slice(0, 16)}
+              required
+            />
+          </label>
+          <label>
+            Clinic time zone
+            <input
+              name="timeZone"
+              defaultValue={appointment.timeZone}
+              maxLength={80}
+              required
+            />
+          </label>
+          <label>
+            Enabled policy
+            <select
+              name="policyId"
+              defaultValue={appointment.policyId}
+              required
+            >
+              <option value="">Select a policy</option>
+              {policies
+                .filter((policy) => policy.enabled)
+                .map((policy) => (
+                  <option key={policy.id} value={policy.id}>
+                    {policy.payerName} · {policy.maskedMemberId}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <button type="submit" disabled={busy}>
+            Save new schedule
+          </button>
+        </form>
+      ) : (
+        <>
+          <button type="button" onClick={() => setMode("reschedule")}>
+            Reschedule
+          </button>
+          <button type="button" onClick={() => setMode("cancel")}>
+            Cancel appointment
+          </button>
+        </>
+      )}
+      {mode && (
+        <button type="button" disabled={busy} onClick={() => setMode(null)}>
+          Back
+        </button>
+      )}
+    </div>
+  );
+}
+
+function AppointmentDetail({
+  clinic,
+  appointment,
+  onChanged,
+  onClose,
+}: {
+  clinic: Clinic;
+  appointment: Appointment;
+  onChanged: () => void;
+  onClose: () => void;
+}) {
+  const [context, setContext] = useState<{
+    patient: Patient;
+    policies: Policy[];
+  } | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    void Promise.all([
+      getPatient(clinic.id, appointment.patientId, controller.signal),
+      listPolicies(clinic.id, appointment.patientId, controller.signal),
+    ])
+      .then(([patient, policies]) => {
+        if (!controller.signal.aborted) {
+          setContext({ patient, policies: policies.policies });
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFailed(true);
+      });
+    return () => controller.abort();
+  }, [clinic.id, appointment.patientId]);
+
+  return (
+    <section
+      className="worklist-card patient-panel"
+      aria-label="Appointment detail"
+    >
+      <button type="button" onClick={onClose}>
+        Close appointment
+      </button>
+      <h3>{appointmentLabel(appointment)}</h3>
+      <p>
+        {appointment.timeZone} · {appointment.serviceType}
+      </p>
+      <p>Status: {appointment.status}</p>
+      <p>Revision: {appointment.revision}</p>
+      {failed ? (
+        <p role="alert">Patient context unavailable. Refresh to retry.</p>
+      ) : context ? (
+        <>
+          <p>
+            Patient: {context.patient.firstName} {context.patient.lastName}
+          </p>
+          <AppointmentActions
+            clinic={clinic}
+            appointment={appointment}
+            policies={context.policies}
+            onChanged={onChanged}
+          />
+        </>
+      ) : (
+        <output>Loading patient context…</output>
+      )}
+    </section>
+  );
+}
+
+function AppointmentResults({
+  clinic,
+  cursor,
+  previous,
+  next,
+  onChanged,
+}: {
+  clinic: Clinic;
+  cursor: string | null;
+  previous: (() => void) | undefined;
+  next: (id: string) => void;
+  onChanged: () => void;
+}) {
+  const [page, setPage] = useState<AppointmentPage | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [selected, setSelected] = useState<Appointment | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    void listAppointments(clinic.id, cursor, controller.signal)
+      .then((result) => {
+        if (!controller.signal.aborted) setPage(result);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFailed(true);
+      });
+    return () => controller.abort();
+  }, [clinic.id, cursor]);
+
+  if (failed) {
+    return <p role="alert">Appointments unavailable. Refresh to retry.</p>;
+  }
+  if (!page) return <output>Loading appointments…</output>;
+  return (
+    <>
+      {selected && (
+        <AppointmentDetail
+          key={selected.id}
+          clinic={clinic}
+          appointment={selected}
+          onChanged={onChanged}
+          onClose={() => setSelected(null)}
+        />
+      )}
+      <section className="worklist-card" aria-label="Appointment list">
+        {page.appointments.length === 0 ? (
+          <p className="workspace-message">
+            No appointments. Schedule one from a patient record.
+          </p>
+        ) : (
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Appointment</th>
+                  <th scope="col">Time zone</th>
+                  <th scope="col">Service</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {page.appointments.map((appointment) => (
+                  <tr key={appointment.id}>
+                    <td>
+                      <button
+                        type="button"
+                        onClick={() => setSelected(appointment)}
+                      >
+                        {appointmentLabel(appointment)}
+                      </button>
+                    </td>
+                    <td>{appointment.timeZone}</td>
+                    <td>{appointment.serviceType}</td>
+                    <td>{appointment.status}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <div className="workspace-pagination">
+          <button type="button" disabled={!previous} onClick={previous}>
+            Previous
+          </button>
+          <span>{page.appointments.length} on this page</span>
+          <button
+            type="button"
+            disabled={!page.nextCursor}
+            onClick={() => {
+              if (page.nextCursor) next(page.nextCursor);
+            }}
+          >
+            Next
+          </button>
+        </div>
+      </section>
+    </>
+  );
+}
+
+export function AppointmentWorkspace({ clinic }: { clinic: Clinic }) {
+  const [cursors, setCursors] = useState<(string | null)[]>([null]);
+  const [revision, setRevision] = useState(0);
+  const cursor = cursors.at(-1) ?? null;
+
+  function refresh() {
+    setCursors([null]);
+    setRevision((value) => value + 1);
+  }
+
+  return (
+    <div className="verification-workspace">
+      <header className="workspace-heading">
+        <div>
+          <p className="eyebrow">CLINIC SCHEDULE</p>
+          <h2>Appointments</h2>
+          <p className="small">Manage upcoming and historical visits.</p>
+        </div>
+        <button type="button" onClick={refresh}>
+          Refresh
+        </button>
+      </header>
+      <AppointmentResults
+        key={clinic.id + ":" + revision + ":" + cursor}
+        clinic={clinic}
+        cursor={cursor}
+        previous={
+          cursors.length > 1
+            ? () => setCursors((items) => items.slice(0, -1))
+            : undefined
+        }
+        next={(value) => setCursors((items) => [...items, value])}
+        onChanged={refresh}
+      />
+    </div>
+  );
+}
