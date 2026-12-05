@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+  BadRequestException,
   ConflictException,
   Inject,
   Injectable,
@@ -9,13 +10,38 @@ import { recordAudit } from "../audit/record-audit";
 import { TenantDatabase } from "../database/tenant-database";
 import { canonicalSubmission } from "./verification-input";
 import type { VerificationSnapshotV1 } from "./verification-input";
-import type { SubmitVerificationDto } from "./verifications.dto";
+import type {
+  ListVerificationsDto,
+  SearchVerificationsDto,
+  SubmitVerificationDto,
+} from "./verifications.dto";
 
 interface CheckRow {
   id: string;
   execution_state: string;
   coverage_state: string;
   requested_at: Date;
+}
+
+interface WorklistRow extends CheckRow {
+  kind: string;
+  priority: string;
+  patient_id: string;
+  patient_first_name: string;
+  patient_last_name: string;
+  patient_revision: number;
+  current_patient_revision: number;
+  policy_id: string;
+  payer_name: string;
+  masked_member_id: string;
+  location_id: string;
+  location_name: string;
+  parent_id: string | null;
+  appointment_id: string | null;
+  service_date: string;
+  service_type: string | null;
+  finished_at: Date | null;
+  failure_code: string | null;
 }
 
 interface DetailRow extends CheckRow {
@@ -82,6 +108,115 @@ export class VerificationsService {
   constructor(
     @Inject(TenantDatabase) private readonly tenant: TenantDatabase,
   ) {}
+
+  async list(
+    actorId: string,
+    organizationId: string,
+    filters: ListVerificationsDto,
+    searchBy?: SearchVerificationsDto["searchBy"],
+    rawQuery?: string,
+  ) {
+    const query = rawQuery?.trim() ?? null;
+    if (
+      (searchBy && (!query || query.length < 2)) ||
+      (searchBy === "CHECK_ID" &&
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+          query ?? "",
+        )) ||
+      (filters.from &&
+        (filters.from < "1900-01-01" || filters.from > "9998-12-31")) ||
+      (filters.through &&
+        (filters.through < "1900-01-01" || filters.through > "9998-12-31")) ||
+      (filters.from && filters.through && filters.from > filters.through)
+    ) {
+      throw new BadRequestException("Invalid verification filters");
+    }
+    return this.tenant.run(
+      actorId,
+      organizationId,
+      "clinic:read",
+      async (client) => {
+        // Look up the cursor in the same tenant, using exact PostgreSQL
+        // timestamp precision rather than rounding through JavaScript Dates.
+        const result = await client.query<WorklistRow>(
+          `SELECT v.id,v.execution_state,v.coverage_state,v.requested_at,
+             v.kind,v.priority,v.patient_id,v.policy_id,v.location_id,v.parent_id,
+             v.appointment_id,v.patient_revision,v.service_type,v.finished_at,
+             v.failure_code,to_char(v.service_date,'YYYY-MM-DD') AS service_date,
+             p.first_name AS patient_first_name,p.last_name AS patient_last_name,
+             p.revision AS current_patient_revision,i.payer_name,
+             CASE WHEN length(i.member_id) <= 4 THEN '****'
+                  ELSE '****' || right(i.member_id,4) END AS masked_member_id,
+             l.name AS location_name
+           FROM app.verifications v
+           JOIN app.patients p
+             ON p.organization_id = v.organization_id AND p.id = v.patient_id
+           JOIN app.insurance_policies i
+             ON i.organization_id = v.organization_id AND i.id = v.policy_id
+           JOIN app.clinic_locations l
+             ON l.organization_id = v.organization_id AND l.id = v.location_id
+           WHERE v.organization_id = $1
+             AND ($2::uuid IS NULL OR (v.requested_at,v.id) < (
+               SELECT c.requested_at,c.id FROM app.verifications c
+               WHERE c.organization_id = $1 AND c.id = $2))
+             AND ($3::text IS NULL OR v.execution_state = $3)
+             AND ($4::text IS NULL OR v.coverage_state = $4)
+             AND ($5::text IS NULL OR v.kind = $5)
+             AND ($6::text IS NULL OR v.priority = $6)
+             AND ($7::uuid IS NULL OR v.location_id = $7)
+             AND ($8::uuid IS NULL OR v.patient_id = $8)
+             AND ($9::date IS NULL OR v.requested_at >= ($9::date::timestamp AT TIME ZONE 'UTC'))
+             AND ($10::date IS NULL OR v.requested_at < (($10::date + 1)::timestamp AT TIME ZONE 'UTC'))
+             AND ($11::text IS NULL
+               OR ($11 = 'PATIENT_NAME' AND (
+                 strpos(lower(p.first_name || ' ' || p.last_name),lower($12::text)) > 0
+                 OR strpos(lower(p.last_name || ' ' || p.first_name),lower($12::text)) > 0))
+               OR ($11 = 'MEMBER_ID' AND i.member_id = $12)
+               OR ($11 = 'CHECK_ID' AND v.id::text = lower($12::text)))
+           ORDER BY v.requested_at DESC,v.id DESC LIMIT 51`,
+          [
+            organizationId,
+            filters.after ?? null,
+            filters.executionState ?? null,
+            filters.coverageState ?? null,
+            filters.kind ?? null,
+            filters.priority ?? null,
+            filters.locationId ?? null,
+            filters.patientId ?? null,
+            filters.from ?? null,
+            filters.through ?? null,
+            searchBy ?? null,
+            query,
+          ],
+        );
+        const rows = result.rows.slice(0, 50);
+        return {
+          verifications: rows.map((row) => ({
+            ...response(row),
+            kind: row.kind,
+            priority: row.priority,
+            patientId: row.patient_id,
+            patientName: row.patient_first_name + " " + row.patient_last_name,
+            patientRevision: row.patient_revision,
+            currentPatientRevision: row.current_patient_revision,
+            policyId: row.policy_id,
+            payerName: row.payer_name,
+            maskedMemberId: row.masked_member_id,
+            locationId: row.location_id,
+            locationName: row.location_name,
+            parentId: row.parent_id,
+            appointmentId: row.appointment_id,
+            serviceDate: row.service_date,
+            serviceType: row.service_type,
+            finishedAt: row.finished_at?.toISOString() ?? null,
+            failureCode: row.failure_code,
+          })),
+          nextCursor:
+            result.rows.length > 50 ? (rows.at(-1)?.id ?? null) : null,
+        };
+      },
+    );
+  }
 
   async get(actorId: string, organizationId: string, verificationId: string) {
     return this.tenant.run(
