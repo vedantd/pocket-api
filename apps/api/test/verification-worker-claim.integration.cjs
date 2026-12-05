@@ -10,6 +10,10 @@ const {
   claimVerification,
 } = require("../dist/worker/claim-verification");
 const { processNextCoverage } = require("../dist/worker/process-next-coverage");
+const { processNextBenefits } = require("../dist/worker/process-next-benefits");
+const {
+  MockBenefitsProvider,
+} = require("../dist/worker/mock-benefits-provider");
 const {
   MockCoverageProvider,
 } = require("../dist/worker/mock-coverage-provider");
@@ -700,4 +704,83 @@ test("restricted workers claim distinct jobs and atomically audit ownership", as
     await completeBenefitsVerification(worker, benefitClaim, result),
     true,
   );
+
+  const benefitsProvider = new MockBenefitsProvider();
+  for (const [memberId, outcome, coverage, count] of [
+    ["TEST-ACTIVE", "COMPLETED", "ACTIVE", 5],
+    ["TEST-INACTIVE", "COMPLETED", "INACTIVE", 0],
+    ["TEST-UNKNOWN", "NEEDS_REVIEW", "UNKNOWN", 0],
+    ["TEST-UNCERTAIN", "NEEDS_REVIEW", "UNKNOWN", 0],
+    ["UNSUPPORTED", "FAILED", "UNKNOWN", 0],
+  ]) {
+    const job = await seed("NORMAL", "1996-01-01T00:00:00Z", {
+      kind: "BENEFITS",
+      memberId,
+    });
+    assert.equal(await processNextBenefits(worker, benefitsProvider), outcome);
+    const state = await admin.query(
+      `SELECT execution_state,coverage_state,
+        (SELECT count(*)::int FROM app.verification_benefit_items i
+         WHERE i.organization_id = v.organization_id AND i.verification_id = v.id) AS items
+       FROM app.verifications v WHERE organization_id = $1 AND id = $2`,
+      [job.org, job.id],
+    );
+    assert.deepEqual(state.rows[0], {
+      execution_state: outcome,
+      coverage_state: coverage,
+      items: count,
+    });
+  }
+
+  const badContext = await seed("NORMAL", "1996-01-01T00:00:00Z", {
+    kind: "BENEFITS",
+    memberId: "TEST-ACTIVE",
+    wrongPolicy: true,
+  });
+  let benefitCalls = 0;
+  const malformedProvider = {
+    name: "MOCK",
+    async verify() {
+      benefitCalls++;
+      return { kind: "EVIDENCE", evidence: { raw: "synthetic" } };
+    },
+  };
+  assert.equal(await processNextBenefits(worker, malformedProvider), "FAILED");
+  assert.equal(benefitCalls, 0);
+  const badState = await admin.query(
+    "SELECT failure_code,dispatch_started_at FROM app.verifications WHERE organization_id = $1 AND id = $2",
+    [badContext.org, badContext.id],
+  );
+  assert.deepEqual(badState.rows[0], {
+    failure_code: "INVALID_SNAPSHOT",
+    dispatch_started_at: null,
+  });
+
+  await seed("NORMAL", "1996-01-01T00:00:00Z", {
+    kind: "BENEFITS",
+    memberId: "TEST-ACTIVE",
+  });
+  assert.equal(
+    await processNextBenefits(worker, malformedProvider),
+    "NEEDS_REVIEW",
+  );
+  assert.equal(benefitCalls, 1);
+
+  await seed("NORMAL", "1996-01-01T00:00:00Z", {
+    kind: "BENEFITS",
+    memberId: "TEST-ACTIVE",
+  });
+  let benefitSignal;
+  const slowBenefits = {
+    name: "MOCK",
+    verify(input) {
+      benefitSignal = input.signal;
+      return new Promise(() => {});
+    },
+  };
+  assert.equal(
+    await processNextBenefits(worker, slowBenefits, 5),
+    "NEEDS_REVIEW",
+  );
+  assert.equal(benefitSignal.aborted, true);
 });
