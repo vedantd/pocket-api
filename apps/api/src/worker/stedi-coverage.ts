@@ -59,7 +59,7 @@ function cleanName(value: unknown): string | null {
 }
 
 // Conservative first slice: only explicit general-plan status, matching
-// subscriber/payer and echoed service date. No inference from cost sharing,
+// subscriber/payer and explicit date evidence. No inference from cost sharing,
 // no dependent mapping, and no storage of raw response or free-form messages.
 export type StediDiagnostic =
   | "ABORTED"
@@ -209,10 +209,12 @@ export function normalizeStediCoverage(
   ) {
     return uncertain("IDENTITY_MISMATCH");
   }
-  if (!service) return uncertain("SERVICE_DATE_MISSING");
+  if (!date(snapshot.serviceDate)) return uncertain("SERVICE_DATE_MISMATCH");
   if (
-    service.start !== snapshot.serviceDate ||
-    (service.end !== undefined && service.end !== snapshot.serviceDate)
+    dates?.service !== undefined &&
+    (!service ||
+      service.start !== snapshot.serviceDate ||
+      (service.end !== undefined && service.end !== snapshot.serviceDate))
   ) {
     return uncertain("SERVICE_DATE_MISMATCH");
   }
@@ -240,6 +242,7 @@ export function normalizeStediCoverage(
   // any of them. Dates outside the requested day need manual interpretation.
   let effectiveDate: string | null = null;
   let terminationDate: string | null = null;
+  let boundedPeriod = false;
   const entryDates = obj(entry.dates);
   if (entry.dates !== undefined && !entryDates)
     return uncertain("DATE_RANGE_INVALID");
@@ -268,6 +271,15 @@ export function normalizeStediCoverage(
         terminationDate = range.end;
       }
     }
+    // Do not synthesize a complete period from unrelated one-sided ranges.
+    if (date(range.start) && date(range.end)) boundedPeriod = true;
+  }
+  // Stedi documents active coverage from the service-specific status and
+  // eligibility period. Without an echo, require a complete explicit period
+  // containing this day and ACTIVE status; missing/contradictory evidence
+  // and unconfirmed inactive statuses remain uncertain.
+  if (!service && (coverage !== "ACTIVE" || !boundedPeriod)) {
+    return uncertain("SERVICE_DATE_MISSING");
   }
   return {
     kind: "EVIDENCE",
