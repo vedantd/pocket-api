@@ -1,0 +1,146 @@
+/* Shared presentation for scheduling, access control and audit workspaces. */
+.operations-heading,
+.operations-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.operations-heading {
+  justify-content: space-between;
+}
+
+.operations-summary {
+  display: grid;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-subtle);
+}
+
+.operations-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 14px;
+  margin: 0;
+}
+
+.operations-facts dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.operations-facts dd {
+  margin: 3px 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.operations-section {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.operations-pill {
+  display: inline-block;
+  border-radius: 999px;
+  background: #edf0f5;
+  color: #46556d;
+  font-size: 11px;
+  font-weight: 650;
+  padding: 4px 9px;
+  white-space: nowrap;
+  text-transform: capitalize;
+}
+
+.operations-pill[data-state="scheduled"],
+.operations-pill[data-state="owner"],
+.operations-pill[data-state="administrator"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.operations-pill[data-state="cancelled"] {
+  background: #fce8ec;
+  color: var(--danger);
+}
+
+.operations-pill[data-state="SYSTEM"] {
+  background: #edf0f5;
+  color: #46556d;
+}
+
+.operations-pill[data-state="USER"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.stack button.operations-danger,
+.verification-workspace td button.operations-danger {
+  color: var(--danger);
+}
+
+.stack button.operations-danger:not(:disabled):hover,
+.verification-workspace td button.operations-danger:not(:disabled):hover {
+  background: #fff4f6;
+  border-color: #eed1d8;
+}
+
+.member-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.member-identity strong {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.member-avatar {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.member-actions {
+  min-width: 180px;
+  max-width: 260px;
+  gap: 6px;
+}
+
+.member-actions select {
+  min-height: 34px;
+}
+
+.invite-form {
+  max-width: 540px;
+}
+
+.audit-time {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.audit-action {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.audit-id {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.verification-workspace tr[data-selected="true"] {
+  background: var(--accent-soft);
+}
