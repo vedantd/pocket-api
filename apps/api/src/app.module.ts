@@ -22,7 +22,7 @@ export class AppModule {
     return {
       module: AppModule,
       imports: [
-        DatabaseModule.register(config.databaseUrl),
+        DatabaseModule.register(config.databaseUrl, config.databasePoolMax),
         HealthModule,
         RequestSecurityModule,
         EmailModule.register(config),

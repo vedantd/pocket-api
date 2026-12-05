@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+**/.next
+**/coverage
+**/.env*
+**/*.pem
+**/*.key
+.git
+.github
+test-results
+**/test-results
+**/playwright-report

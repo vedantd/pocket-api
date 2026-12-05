@@ -5,6 +5,7 @@ const { resolve } = require("node:path");
 const { Database } = require("../dist/database/database");
 const { migrate } = require("../dist/database/migrate");
 const { assertRestrictedWorkerRole } = require("../dist/worker/runtime-role");
+const { assertRestrictedApiRole } = require("../dist/database/runtime-role");
 const {
   claimBenefitsVerification,
   claimVerification,
@@ -71,6 +72,35 @@ test("restricted workers claim distinct jobs and atomically audit ownership", as
   const worker = await login("clearcheck_worker");
   const other = await login("clearcheck_worker");
   const api = await login("clearcheck_api");
+  const scaler = await login("clearcheck_scaler");
+  await assert.rejects(assertRestrictedApiRole(scaler));
+  await assert.rejects(assertRestrictedWorkerRole(scaler));
+  const metrics = async () => {
+    const { rows } = await scaler.query(
+      "SELECT * FROM app.verification_queue_metrics()",
+    );
+    return Object.fromEntries(
+      Object.entries(rows[0]).map(([key, value]) => [key, Number(value)]),
+    );
+  };
+  const baseline = await metrics();
+  for (const sql of [
+    "SELECT * FROM app.verifications",
+    "SELECT * FROM app.verification_inputs",
+    "SELECT * FROM app.patients",
+    "SELECT * FROM app.claim_verification()",
+    "SELECT * FROM app.claim_benefits_verification()",
+    "SELECT * FROM app.recover_verification_leases()",
+    "UPDATE app.verifications SET execution_state = 'FAILED'",
+  ]) {
+    await assert.rejects(scaler.query(sql), { code: "42501" });
+  }
+  for (const db of [api, worker]) {
+    await assert.rejects(
+      db.query("SELECT * FROM app.verification_queue_metrics()"),
+      { code: "42501" },
+    );
+  }
   await assertRestrictedWorkerRole(worker);
   await assertRestrictedWorkerRole(other);
   await assert.rejects(assertRestrictedWorkerRole(api));
@@ -165,6 +195,9 @@ test("restricted workers claim distinct jobs and atomically audit ownership", as
   const oldest = await seed("NORMAL", "2000-01-01T00:00:00Z");
   const urgent = await seed("SAME_DAY", "2000-01-01T00:20:00Z");
   const normal = await seed("NORMAL", "2000-01-01T00:10:00Z");
+  const seeded = await metrics();
+  assert.equal(seeded.ready_jobs, baseline.ready_jobs + 4);
+  assert.ok(seeded.oldest_ready_seconds > 0);
   // An aborted claim is not durable and must not leave a system audit event.
   await assert.rejects(
     worker.transaction(async (c) => {
@@ -190,6 +223,9 @@ test("restricted workers claim distinct jobs and atomically audit ownership", as
     [urgent.id, normal.id].sort(),
   );
   assert.equal(new Set([first, ...claims].map((c) => c.leaseToken)).size, 3);
+  const claimedMetrics = await metrics();
+  assert.equal(claimedMetrics.ready_jobs, seeded.ready_jobs - 3);
+  assert.equal(claimedMetrics.processing_jobs, seeded.processing_jobs + 3);
   for (const fixture of [oldest, urgent, normal]) {
     const result = await admin.query(
       `SELECT execution_state,attempt_count,lease_token FROM app.verifications
