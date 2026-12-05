@@ -83,7 +83,10 @@
 
 .worklist-filters {
   display: grid;
-  grid-template-columns: minmax(130px, 0.8fr) minmax(180px, 1.6fr) minmax(130px, 0.8fr) auto;
+  grid-template-columns: minmax(130px, 0.8fr) minmax(180px, 1.6fr) minmax(
+      130px,
+      0.8fr
+    ) auto;
   align-items: end;
   gap: 12px;
   padding: 0;
