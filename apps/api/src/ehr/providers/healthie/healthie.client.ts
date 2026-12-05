@@ -1,8 +1,10 @@
 // Healthie-specific transport. No persistence, tenant lookup, or eligibility logic.
-export const HEALTHIE_SANDBOX_URL = "https://staging-api.gethealthie.com/graphql";
+export const HEALTHIE_SANDBOX_URL =
+  "https://staging-api.gethealthie.com/graphql";
 export const HEALTHIE_API_VERSION = "2025-11-30";
 const maxBytes = 64 * 1024;
-const probeQuery = "query ClearCheckConnection { currentUser { id organization_id } }";
+const probeQuery =
+  "query ClearCheckConnection { currentUser { id organization_id } }";
 
 export interface HealthieSandboxConfig {
   apiKey: string;
@@ -29,10 +31,7 @@ function object(value: unknown): Record<string, unknown> | undefined {
 }
 
 function identifier(value: unknown): value is string {
-  return (
-    typeof value === "string" &&
-    /^[A-Za-z0-9._-]{1,128}$/.test(value)
-  );
+  return typeof value === "string" && /^[A-Za-z0-9._-]{1,128}$/.test(value);
 }
 
 function credential(value: unknown): value is string {
@@ -106,9 +105,7 @@ export async function probeHealthieSandbox(
     return { kind: "REVIEW", reason: "AUTH_REJECTED" };
   }
   const deadline = AbortSignal.timeout(10000);
-  const requestSignal = signal
-    ? AbortSignal.any([signal, deadline])
-    : deadline;
+  const requestSignal = signal ? AbortSignal.any([signal, deadline]) : deadline;
   if (requestSignal.aborted) {
     return { kind: "REVIEW", reason: "TRANSPORT_FAILURE" };
   }

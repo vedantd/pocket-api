@@ -75,18 +75,15 @@ test("Healthie probe rejects partial data and unsafe responses", async () => {
         }),
     ],
     ["INVALID_RESPONSE", () => json({ data: { currentUser: null } })],
-    [
-      "INVALID_RESPONSE",
-      () => json({ data: { currentUser: { id: "123" } } }),
-    ],
+    ["INVALID_RESPONSE", () => json({ data: { currentUser: { id: "123" } } })],
     ["INVALID_RESPONSE", () => json({ body: "x".repeat(70000) })],
     ["INVALID_RESPONSE", () => new Response("<html>")],
   ];
   for (const [reason, reply] of cases) {
-    assert.deepEqual(
-      await probeHealthieSandbox(config, async () => reply()),
-      { kind: "REVIEW", reason },
-    );
+    assert.deepEqual(await probeHealthieSandbox(config, async () => reply()), {
+      kind: "REVIEW",
+      reason,
+    });
   }
 });
 
