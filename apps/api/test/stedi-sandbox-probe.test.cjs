@@ -1,8 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const {
-  probeStediSandbox,
-} = require("../dist/worker/stedi-sandbox-probe");
+const { probeStediSandbox } = require("../dist/worker/stedi-sandbox-probe");
 
 const signal = () => new AbortController().signal;
 
