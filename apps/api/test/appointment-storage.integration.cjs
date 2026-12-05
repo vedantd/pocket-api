@@ -5,6 +5,7 @@ const { resolve } = require("node:path");
 const { Database } = require("../dist/database/database");
 const { migrate } = require("../dist/database/migrate");
 const { TenantDatabase } = require("../dist/database/tenant-database");
+const { AppointmentsService } = require("../dist/appointments/appointments.service");
 
 const url = process.env.TEST_DATABASE_URL;
 if (!url) throw new Error("TEST_DATABASE_URL is required");
@@ -110,5 +111,84 @@ test("appointments enforce tenant/patient/policy consistency and local service d
   );
   await assert.rejects(db.query("DELETE FROM app.appointments"), {
     code: "42501",
+  });
+  // Verify actual row-lock compatibility with independent pool connections.
+  await tenant.run(actor, a, "clinic:write", async (c) => {
+    await c.query(
+      "SELECT id FROM app.insurance_policies WHERE organization_id = $1 AND id = $2 FOR SHARE",
+      [a, first.policyId],
+    );
+    await assert.rejects(
+      tenant.run(actor, a, "clinic:write", (other) =>
+        other.query(
+          "SELECT id FROM app.insurance_policies WHERE organization_id = $1 AND id = $2 FOR NO KEY UPDATE NOWAIT",
+          [a, first.policyId],
+        ),
+      ),
+      { code: "55P03" },
+    );
+  });
+  await tenant.run(actor, a, "clinic:write", async (c) => {
+    await c.query(
+      "UPDATE app.insurance_policies SET enabled = false WHERE organization_id = $1 AND id = $2",
+      [a, first.policyId],
+    );
+    await assert.rejects(
+      tenant.run(actor, a, "clinic:write", (other) =>
+        other.query(
+          "SELECT id FROM app.insurance_policies WHERE organization_id = $1 AND id = $2 FOR SHARE NOWAIT",
+          [a, first.policyId],
+        ),
+      ),
+      { code: "55P03" },
+    );
+  });
+  const service = new AppointmentsService(tenant);
+  await assert.rejects(
+    service.create(actor, a, {
+      patientId: first.patientId,
+      policyId: first.policyId,
+      scheduledAt: "2026-12-05T01:30:00Z",
+      timeZone: "America/New_York",
+      serviceType: "PT",
+    }),
+    { status: 404 },
+  );
+  // Even a missing tenant predicate cannot modify another clinic's record.
+  await tenant.run(actor, b, "clinic:write", async (c) => {
+    const changed = await c.query(
+      "UPDATE app.appointments SET status = 'cancelled' WHERE id = $1",
+      [appointment.rows[0].id],
+    );
+    assert.equal(changed.rowCount, 0);
+    const policy = await c.query(
+      "UPDATE app.insurance_policies SET enabled = false WHERE id = $1",
+      [second.policyId],
+    );
+    assert.equal(policy.rowCount, 0);
+    const patient = await c.query(
+      "UPDATE app.patients SET first_name = 'Changed' WHERE id = $1",
+      [first.patientId],
+    );
+    assert.equal(patient.rowCount, 0);
+  });
+  assert.equal(
+    (await db.query("UPDATE app.appointments SET status = 'cancelled'")).rowCount,
+    0,
+  );
+  for (const sql of [
+    "UPDATE app.appointments SET organization_id = organization_id",
+    "UPDATE app.appointments SET patient_id = patient_id",
+    "UPDATE app.insurance_policies SET member_id = member_id",
+    "UPDATE app.patients SET organization_id = organization_id",
+  ]) {
+    await assert.rejects(db.query(sql), { code: "42501" });
+  }
+  await tenant.run(actor, a, "clinic:read", async (c) => {
+    const result = await c.query(
+      "SELECT status FROM app.appointments WHERE id = $1",
+      [appointment.rows[0].id],
+    );
+    assert.equal(result.rows[0].status, "scheduled");
   });
 });
