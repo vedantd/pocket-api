@@ -76,7 +76,17 @@ test("restricted workers claim distinct jobs and atomically audit ownership", as
          (organization_id,id,patient_id,policy_id,location_id,requested_by,kind,
           priority,patient_revision,service_date,idempotency_key,request_hash,requested_at,available_at)
          VALUES ($1,$2,$3,$4,$1,$5,'COVERAGE',$6,1,'2026-12-04',$7,$8,$9,$9)`,
-        [org, id, patient, policy, actor, priority, randomUUID(), Buffer.alloc(32), requestedAt],
+        [
+          org,
+          id,
+          patient,
+          policy,
+          actor,
+          priority,
+          randomUUID(),
+          Buffer.alloc(32),
+          requestedAt,
+        ],
       );
       await c.query(
         "INSERT INTO app.verification_inputs (organization_id,verification_id,schema_version,snapshot) VALUES ($1,$2,1,$3)",
