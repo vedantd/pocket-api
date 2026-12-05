@@ -1,4 +1,4 @@
-import { ApiError, apiRequest, clinicPath } from "./api";
+import { ApiError, apiRequest, clinicPath } from "./api.ts";
 
 export type IntegrationStatus =
   | "AVAILABLE"
@@ -11,11 +11,7 @@ function status(value: unknown): IntegrationStatus {
     throw new ApiError(502);
   }
   const kind = (value as { kind?: unknown }).kind;
-  if (
-    kind === "AVAILABLE" ||
-    kind === "REGISTERED" ||
-    kind === "UNAVAILABLE"
-  ) {
+  if (kind === "AVAILABLE" || kind === "REGISTERED" || kind === "UNAVAILABLE") {
     return kind;
   }
   throw new ApiError(502);
