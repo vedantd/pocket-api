@@ -9,12 +9,14 @@ import {
   cancelAppointment,
   listAppointments,
   rescheduleAppointment,
-  utcSchedule,
+  clinicSchedule,
 } from "../lib/appointments";
 import type { Appointment, AppointmentPage } from "../lib/appointments";
 import { getPatient, listPolicies } from "../lib/patients";
 import type { Patient, Policy } from "../lib/patients";
 import { LinkedCheck } from "./linked-check";
+import { ScheduleFields } from "./appointment-form";
+import { NewAppointment } from "./new-appointment";
 import "./workspace.css";
 import "./patient.css";
 import "./operations.css";
@@ -78,7 +80,7 @@ function AppointmentActions({
       return;
     }
     try {
-      const schedule = utcSchedule(
+      const schedule = clinicSchedule(
         String(data.get("scheduledAt")),
         String(data.get("timeZone")),
       );
@@ -90,7 +92,7 @@ function AppointmentActions({
         }),
       );
     } catch {
-      setError("Enter a valid UTC date, time and time zone.");
+      setError("Choose a valid, unambiguous clinic-local time and time zone.");
     }
   }
 
@@ -122,24 +124,7 @@ function AppointmentActions({
         </>
       ) : mode === "reschedule" ? (
         <form className="stack" onSubmit={reschedule}>
-          <label>
-            New date and time (UTC)
-            <input
-              name="scheduledAt"
-              type="datetime-local"
-              defaultValue={appointment.scheduledAt.slice(0, 16)}
-              required
-            />
-          </label>
-          <label>
-            Clinic time zone
-            <input
-              name="timeZone"
-              defaultValue={appointment.timeZone}
-              maxLength={80}
-              required
-            />
-          </label>
+          <ScheduleFields appointment={appointment} />
           <label>
             Enabled policy
             <select
@@ -248,10 +233,6 @@ function AppointmentDetail({
             <dt>Service date</dt>
             <dd>{appointment.serviceDate}</dd>
           </div>
-          <div>
-            <dt>Revision</dt>
-            <dd>{appointment.revision}</dd>
-          </div>
         </dl>
       </div>
       {failed ? (
@@ -334,7 +315,7 @@ function AppointmentResults({
         </div>
         {page.appointments.length === 0 ? (
           <p className="workspace-message">
-            No appointments. Schedule one from a patient record.
+            No appointments yet. Use New appointment to schedule a visit.
           </p>
         ) : (
           <div className="table-scroll">
@@ -396,6 +377,8 @@ function AppointmentResults({
 export function AppointmentWorkspace({ clinic }: { clinic: Clinic }) {
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [revision, setRevision] = useState(0);
+  const [creating, setCreating] = useState(false);
+  const [notice, setNotice] = useState("");
   const cursor = cursors.at(-1) ?? null;
 
   function refresh() {
@@ -411,10 +394,33 @@ export function AppointmentWorkspace({ clinic }: { clinic: Clinic }) {
           <h2>Appointments</h2>
           <p className="small">Manage upcoming and historical visits.</p>
         </div>
-        <button type="button" onClick={refresh}>
-          Refresh
-        </button>
+        <div className="workspace-actions">
+          {clinic.role !== "viewer" && (
+            <button
+              type="button"
+              className="directory-primary"
+              onClick={() => setCreating(true)}
+            >
+              New appointment
+            </button>
+          )}
+          <button type="button" onClick={refresh}>
+            Refresh
+          </button>
+        </div>
       </header>
+      {notice && <output className="profile-notice">{notice}</output>}
+      {creating && clinic.role !== "viewer" && (
+        <NewAppointment
+          clinic={clinic}
+          onClose={() => setCreating(false)}
+          onCreated={(appointment) => {
+            setCreating(false);
+            setNotice("Appointment scheduled: " + appointmentLabel(appointment));
+            refresh();
+          }}
+        />
+      )}
       <AppointmentResults
         key={clinic.id + ":" + revision + ":" + cursor}
         clinic={clinic}
