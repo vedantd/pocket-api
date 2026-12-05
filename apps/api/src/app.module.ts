@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import type { DynamicModule } from "@nestjs/common";
+import { AuditHistoryModule } from "./audit/audit-history.module";
 import { AppointmentsModule } from "./appointments/appointments.module";
 import { AuthModule } from "./auth/auth.module";
 import { RequestSecurityModule } from "./auth/request-security.module";
@@ -32,6 +33,7 @@ export class AppModule {
         AppointmentsModule,
         LocationsModule,
         VerificationsModule,
+        AuditHistoryModule,
       ],
     };
   }

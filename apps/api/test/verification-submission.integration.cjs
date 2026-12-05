@@ -669,4 +669,56 @@ test("restricted verification submissions are idempotent, isolated and atomic", 
   }
   assert.equal(cursor, null);
   assert.equal(seen.size, 1001);
+
+  const auditPath = "/organizations/" + a + "/audit";
+  assert.equal((await request("GET", auditPath, viewer.cookie)).status, 403);
+  assert.equal((await request("GET", auditPath, null)).status, 401);
+  const history = await request("GET", auditPath, owner.cookie);
+  assert.equal(history.status, 200);
+  const historyPage = await history.json();
+  assert.ok(historyPage.events.length > 0);
+  assert.ok(
+    historyPage.events.some(
+      (event) => event.action === "VERIFICATION_EXPORTED",
+    ),
+  );
+  assert.ok(
+    historyPage.events.some(
+      (event) =>
+        event.action === "VERIFICATION_COMPLETED" &&
+        event.actorKind === "SYSTEM" &&
+        event.actorId === null,
+    ),
+  );
+  assert.equal(JSON.stringify(historyPage).includes("TEST-ACTIVE"), false);
+  const otherHistory = await request(
+    "GET",
+    "/organizations/" + b + "/audit",
+    owner.cookie,
+  );
+  assert.equal(otherHistory.status, 200);
+  assert.equal(
+    (await otherHistory.json()).events.some(
+      (event) => event.resourceId === first.id,
+    ),
+    false,
+  );
+  const foreignCursor = await request(
+    "GET",
+    "/organizations/" + b + "/audit?after=" + historyPage.events[0].id,
+    owner.cookie,
+  );
+  assert.equal(foreignCursor.status, 200);
+  assert.deepEqual(await foreignCursor.json(), {
+    events: [],
+    nextCursor: null,
+  });
+  assert.equal(
+    (await request("GET", auditPath + "?after=invalid", owner.cookie)).status,
+    400,
+  );
+  await assert.rejects(
+    worker.query("SELECT * FROM app.read_audit_history(NULL)"),
+    { code: "42501" },
+  );
 });

@@ -39,10 +39,13 @@ Paths below are relative to /v1. The clinic prefix is /organizations/:organizati
 | GET | clinic/verifications/metrics | Filtered aggregate counts |
 | POST | clinic/verifications/search/metrics | Search-matched counts |
 | GET | clinic/verifications/:verificationId | Normalized detail |
+| POST | clinic/verifications/export | Filtered CSV export |
+| POST | clinic/verifications/search/export | Search-matched CSV export |
+| GET | clinic/audit | Authorized audit history |
 | GET | /health/live | Process liveness |
 | GET | /health/ready | Dependency readiness |
 
-Team and invitation endpoints are defined by the corresponding organization controllers. The CSV export slice is tracked separately until its CI passes. The DTO/controller source remains authoritative for validation and exact fields; this inventory is not a generated OpenAPI specification.
+Team and invitation endpoints are defined by the corresponding organization controllers. The DTO/controller source remains authoritative for validation and exact fields; this inventory is not a generated OpenAPI specification.
 
 ## Role boundaries
 
@@ -52,6 +55,8 @@ Team and invitation endpoints are defined by the corresponding organization cont
 - Viewer: clinic reads only.
 
 Tenant membership is checked at the route and again inside the authorized transaction. Do not infer permission from an organization ID in browser state. A role or membership may change while a page is open; handle HTTP 403 and refresh organization context.
+
+Owners and administrators can export verification reports and read audit history; staff and viewers cannot. CSV exports reject cursors and more than 1000 matching rows. Audit history uses 50-row keyset pages with after, includes user/system attribution and excludes raw patient data. A committed export event records report generation, not proof of receipt.
 
 ## Verification lifecycle
 
