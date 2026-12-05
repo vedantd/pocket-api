@@ -18,6 +18,10 @@ const {
   VerificationsService,
 } = require("../dist/verifications/verifications.service");
 
+const {
+  syncHealthieSandbox,
+} = require("../dist/ehr/providers/healthie/healthie-sync");
+
 const url = process.env.TEST_DATABASE_URL;
 if (!url) throw new Error("TEST_DATABASE_URL is required");
 
@@ -321,4 +325,91 @@ test("Healthie clinical import commits source history atomically and rejects sta
       0,
     );
   }
+
+  // One complete scoped read feeds the same atomic import + queue path.
+  const syncEnv = {
+    NODE_ENV: "development",
+    HEALTHIE_SANDBOX_CONFIRMED: "true",
+    HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED: "true",
+    HEALTHIE_SYNTHETIC_ORGANIZATION_ID: external,
+    HEALTHIE_SYNTHETIC_PATIENT_ID: patient.externalId,
+  };
+  const syncInput = {
+    connectionId: first,
+    start: "2026-12-05T00:00:00Z",
+    end: "2026-12-19T00:00:00Z",
+  };
+  const resolveCredential = async (org, ref) => {
+    assert.equal(org, a);
+    assert.equal(ref, credential);
+    return { apiKey: "synthetic" };
+  };
+  const visit = { ...another, externalId: "502" };
+  const readPatient = async () => ({
+    kind: "READ",
+    patient,
+    policies: [{ ...policy, sourceUpdatedAt: newer }],
+  });
+  const sources = {
+    patient: readPatient,
+    appointments: async () => ({
+      kind: "PAGE",
+      appointments: [
+        visit,
+        { ...visit, externalId: "503", externalTypeId: "unmapped" },
+      ],
+      nextCursor: null,
+    }),
+  };
+  const sync = (env, readers, resolver = resolveCredential) =>
+    syncHealthieSandbox(
+      tenant,
+      actor,
+      a,
+      syncInput,
+      env,
+      resolver,
+      verifications,
+      now,
+      readers,
+    );
+  assert.deepEqual(
+    await sync(
+      { ...syncEnv, HEALTHIE_SYNTHETIC_ORGANIZATION_ID: "wrong" },
+      sources,
+      async () => assert.fail("Unapproved fixture resolved a credential"),
+    ),
+    { kind: "REVIEW", reason: "FIXTURE_NOT_APPROVED" },
+  );
+  const before = (await history()).length;
+  assert.deepEqual(
+    await sync(syncEnv, {
+      patient: readPatient,
+      appointments: async (_config, input) =>
+        input.after === null
+          ? { kind: "PAGE", appointments: [visit], nextCursor: "next" }
+          : { kind: "REVIEW", reason: "RATE_LIMITED" },
+    }),
+    { kind: "REVIEW", reason: "RATE_LIMITED" },
+  );
+  assert.equal((await history()).length, before);
+  assert.deepEqual(await sync(syncEnv, sources), {
+    kind: "COMPLETE",
+    total: 2,
+    imported: 1,
+    created: 1,
+    review: 1,
+  });
+  assert.deepEqual(await sync(syncEnv, sources), {
+    kind: "COMPLETE",
+    total: 2,
+    imported: 1,
+    created: 0,
+    review: 1,
+  });
+  const syncAudit = await admin.query(
+    "SELECT id FROM app.audit_events WHERE organization_id = $1 AND action = 'VERIFICATION_QUEUED'",
+    [a],
+  );
+  assert.equal(syncAudit.rowCount, 2);
 });
