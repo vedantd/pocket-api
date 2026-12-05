@@ -7,6 +7,7 @@ export type Permission =
   | "clinic:read"
   | "clinic:write"
   | "eligibility:submit"
+  | "eligibility:export"
   | "eligibility:review"
   | "audit:read";
 
@@ -18,6 +19,7 @@ const all: readonly Permission[] = [
   "clinic:write",
   "eligibility:submit",
   "eligibility:review",
+  "eligibility:export",
   "audit:read",
 ];
 const permissions: Record<MembershipRole, readonly Permission[]> = {
