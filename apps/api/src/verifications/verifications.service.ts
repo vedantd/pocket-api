@@ -44,7 +44,17 @@ interface WorklistRow extends CheckRow {
   failure_code: string | null;
 }
 
+interface BenefitSummary {
+  metric: string;
+  network: string;
+  coverageLevel: string;
+  period: string;
+  total: number | null;
+  remaining: number | null;
+}
+
 interface DetailRow extends CheckRow {
+  benefit_items: BenefitSummary[];
   kind: string;
   priority: string;
   patient_id: string;
@@ -325,7 +335,15 @@ export class VerificationsService {
              e.schema_version,e.provider,
              to_char(e.effective_date,'YYYY-MM-DD') AS effective_date,
              to_char(e.termination_date,'YYYY-MM-DD') AS termination_date,
-             e.recorded_at
+             e.recorded_at,
+             COALESCE((
+               SELECT jsonb_agg(jsonb_build_object(
+                 'metric',i.metric,'network',i.network,'coverageLevel',i.coverage_level,
+                 'period',i.period,'total',i.total,'remaining',i.remaining
+               ) ORDER BY i.metric,i.network,i.coverage_level,i.period)
+               FROM app.verification_benefit_items i
+               WHERE i.organization_id = v.organization_id AND i.verification_id = v.id
+             ),'[]'::jsonb) AS benefit_items
            FROM app.verifications v
            LEFT JOIN app.verification_coverage_evidence e
              ON e.organization_id = v.organization_id AND e.verification_id = v.id
@@ -349,6 +367,12 @@ export class VerificationsService {
           serviceType: row.service_type,
           finishedAt: row.finished_at?.toISOString() ?? null,
           failureCode: row.failure_code,
+          benefits:
+            row.kind === "BENEFITS" &&
+            row.execution_state === "COMPLETED" &&
+            row.schema_version !== null
+              ? { items: row.benefit_items }
+              : null,
           evidence:
             row.schema_version === null
               ? null

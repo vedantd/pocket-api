@@ -226,6 +226,7 @@ test("restricted verification submissions are idempotent, isolated and atomic", 
   const pending = await pendingDetail.json();
   assert.equal(pending.executionState, "QUEUED");
   assert.equal(pending.evidence, null);
+  assert.equal(pending.benefits, null);
   const counts = await admin.query(
     `SELECT
        (SELECT count(*)::int FROM app.verifications WHERE organization_id = $1) AS checks,
@@ -305,6 +306,8 @@ test("restricted verification submissions are idempotent, isolated and atomic", 
   assert.equal(benefitsDetail.status, 200);
   assert.equal(benefitsResult.executionState, "QUEUED");
   assert.equal(benefitsResult.evidence, null);
+  assert.equal(benefitsResult.benefits, null);
+  assert.equal(result.benefits, null);
 
   const list = async (suffix = "", org = a, cookie = viewer.cookie) => {
     const response = await request("GET", endpoint(org) + suffix, cookie);
@@ -508,4 +511,47 @@ test("restricted verification submissions are idempotent, isolated and atomic", 
   assert.equal(afterRecheck.primary, 2);
   assert.equal(afterRecheck.rechecks, 1);
   assert.equal(afterRecheck.rechecksCompleted, 0);
+
+  // Complete the existing HTTP-created benefits check through the fenced
+  // database commands, independently of the worker polling implementation.
+  const claimed = await worker.query(
+    "SELECT * FROM app.claim_benefits_verification()",
+  );
+  const lease = claimed.rows[0];
+  assert.equal(lease.verification_id, first.id);
+  const leaseArgs = [a, first.id, lease.lease_token];
+  const dispatch = await worker.query(
+    "SELECT app.begin_benefits_dispatch($1,$2,$3) AS accepted",
+    leaseArgs,
+  );
+  assert.equal(dispatch.rows[0].accepted, true);
+  const benefitItem = {
+    metric: "COPAY",
+    network: "IN_NETWORK",
+    coverageLevel: "INDIVIDUAL",
+    period: "PER_VISIT",
+    total: 0,
+    remaining: null,
+  };
+  const finalized = await worker.query(
+    "SELECT app.complete_benefits_verification($1,$2,$3,'ACTIVE','MOCK',NULL,NULL,NULL,$4::jsonb) AS accepted",
+    [...leaseArgs, JSON.stringify([benefitItem])],
+  );
+  assert.equal(finalized.rows[0].accepted, true);
+  const benefitsPath = endpoint(a) + "/" + first.id;
+  const read = await request("GET", benefitsPath, viewer.cookie);
+  assert.equal(read.status, 200);
+  const detailWithBenefits = await read.json();
+  assert.equal(detailWithBenefits.executionState, "COMPLETED");
+  assert.deepEqual(detailWithBenefits.benefits, { items: [benefitItem] });
+  assert.equal(detailWithBenefits.evidence.provider, "MOCK");
+  assert.equal(
+    JSON.stringify(detailWithBenefits).includes("TEST-ACTIVE"),
+    false,
+  );
+  assert.equal(
+    (await request("GET", endpoint(b) + "/" + first.id, owner.cookie)).status,
+    404,
+  );
+  assert.equal((await request("GET", benefitsPath, null)).status, 401);
 });

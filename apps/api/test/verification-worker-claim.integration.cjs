@@ -569,6 +569,15 @@ test("restricted workers claim distinct jobs and atomically audit ownership", as
       { code: "42501" },
     );
   }
+  // Without tenant context even the permitted API columns return no rows.
+  const unscoped = await api.query(
+    "SELECT metric FROM app.verification_benefit_items",
+  );
+  assert.deepEqual(unscoped.rows, []);
+  await assert.rejects(
+    worker.query("SELECT metric FROM app.verification_benefit_items"),
+    { code: "42501" },
+  );
   const items = await admin.query(
     `SELECT metric,total,remaining FROM app.verification_benefit_items
      WHERE organization_id = $1 AND verification_id = $2 ORDER BY metric`,
