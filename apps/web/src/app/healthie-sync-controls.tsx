@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { getSyncReadiness, runHealthieSync } from "../lib/healthie-sync";
 import type { SyncReadiness, SyncResult } from "../lib/healthie-sync";
+import { HealthieMappingControls } from "./healthie-mapping-controls";
 
 export function HealthieSyncControls({
   clinicId,
@@ -20,6 +21,7 @@ export function HealthieSyncControls({
   const [ready, setReady] = useState<SyncReadiness | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [mappingLocked, setMappingLocked] = useState(false);
   const [generation, setGeneration] = useState(0);
   const [result, setResult] = useState<SyncResult | null>(null);
   const [error, setError] = useState("");
@@ -52,6 +54,7 @@ export function HealthieSyncControls({
   async function synchronize() {
     if (
       pending.current ||
+      mappingLocked ||
       loading ||
       connectionRefreshing ||
       ready !== "READY"
@@ -115,7 +118,11 @@ export function HealthieSyncControls({
           type="button"
           className="integration-connect"
           disabled={
-            busy || loading || connectionRefreshing || ready !== "READY"
+            busy ||
+            mappingLocked ||
+            loading ||
+            connectionRefreshing ||
+            ready !== "READY"
           }
           onClick={() => void synchronize()}
         >
@@ -123,7 +130,7 @@ export function HealthieSyncControls({
         </button>
         <button
           type="button"
-          disabled={busy || loading || connectionRefreshing}
+          disabled={busy || mappingLocked || loading || connectionRefreshing}
           onClick={() => setGeneration((value) => value + 1)}
         >
           Refresh readiness
@@ -174,11 +181,28 @@ export function HealthieSyncControls({
           check the sandbox configuration before retrying.
         </p>
       )}
+      <HealthieMappingControls
+        clinicId={clinicId}
+        disabled={busy || loading || connectionRefreshing || ready !== "READY"}
+        onLockChange={(locked) => {
+          setMappingLocked(locked);
+          onBusyChange(locked);
+          if (!locked) setGeneration((value) => value + 1);
+        }}
+      />
       <div className="workspace-actions">
-        <button type="button" disabled={busy} onClick={onAppointments}>
+        <button
+          type="button"
+          disabled={busy || mappingLocked}
+          onClick={onAppointments}
+        >
           View appointments
         </button>
-        <button type="button" disabled={busy} onClick={onChecks}>
+        <button
+          type="button"
+          disabled={busy || mappingLocked}
+          onClick={onChecks}
+        >
           View eligibility checks
         </button>
       </div>
