@@ -135,7 +135,11 @@ export async function startGoogleSignIn(transport: typeof fetch = fetch) {
     { method: "POST" },
     transport,
   );
-  const url = new URL(result.authorizationUrl);
+  return googleAuthorizationDestination(result.authorizationUrl);
+}
+
+function googleAuthorizationDestination(value: string) {
+  const url = new URL(value);
   if (
     url.origin !== "https://accounts.google.com" ||
     url.pathname !== "/o/oauth2/v2/auth" ||
@@ -146,4 +150,28 @@ export async function startGoogleSignIn(transport: typeof fetch = fetch) {
     throw new Error("Invalid Google authorization destination");
   }
   return url.href;
+}
+
+export interface SignInMethods {
+  password: boolean;
+  google: boolean;
+}
+
+export function getSignInMethods(signal?: AbortSignal) {
+  return apiRequest<SignInMethods>(
+    "/v1/auth/google/methods",
+    signal ? { signal } : {},
+  );
+}
+
+export async function startGoogleLink(password: string) {
+  const result = await apiRequest<{ authorizationUrl: string }>(
+    "/v1/auth/google/link/start",
+    { method: "POST", body: { password } },
+  );
+  return googleAuthorizationDestination(result.authorizationUrl);
+}
+
+export function confirmGoogleLink() {
+  return apiRequest<void>("/v1/auth/google/link/confirm", { method: "POST" });
 }
