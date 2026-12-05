@@ -2,11 +2,13 @@ import { createRequire } from "node:module";
 import { withPostgres } from "./postgres.mjs";
 
 const require = createRequire(import.meta.url);
-const appOrigin = "http://localhost:3000";
 
 // Bind an ephemeral loopback port. The configured Origin is a synthetic
 // browser origin used for CSRF assertions, not a running frontend.
-export async function withApi(operation) {
+export async function withApi(
+  operation,
+  { appOrigin = "http://localhost:3000", port = 0 } = {},
+) {
   return withPostgres(async (database) => {
     const {
       createApplication,
@@ -34,7 +36,7 @@ export async function withApi(operation) {
     try {
       // Test mode does not enforce this guard at startup; the harness does.
       await assertRestrictedApiRole(app.get(Database));
-      await app.listen(0, "127.0.0.1");
+      await app.listen(port, "127.0.0.1");
       const address = app.getHttpServer().address();
       if (!address || typeof address === "string") {
         throw new Error("Harness API has no TCP listener");
