@@ -15,6 +15,7 @@ const {
 } = require("../dist/worker/recover-verification-leases");
 const {
   beginDispatch,
+  completeBenefitsVerification,
   completeVerification,
   finishVerification,
 } = require("../dist/worker/verification-transitions");
@@ -570,4 +571,100 @@ test("restricted workers claim distinct jobs and atomically audit ownership", as
     { metric: "DEDUCTIBLE", total: 50000, remaining: 12000 },
     { metric: "VISIT_LIMIT", total: null, remaining: 5 },
   ]);
+
+  const fixture = await seed("NORMAL", "1997-01-01T00:00:00Z", {
+    kind: "BENEFITS",
+    memberId: "TEST-ACTIVE",
+  });
+  const lease = {
+    organizationId: fixture.org,
+    verificationId: fixture.id,
+    leaseToken: randomUUID(),
+  };
+  // The benefits claim/dispatch path is not enabled yet. Seed a lease to
+  // exercise only the atomic terminal command using a restricted worker.
+  await admin.query(
+    `UPDATE app.verifications SET execution_state = 'PROCESSING',
+       lease_token = $3,lease_expires_at = clock_timestamp() + interval '60 seconds',
+       attempt_count = 1,dispatch_started_at = clock_timestamp()
+     WHERE organization_id = $1 AND id = $2`,
+    [fixture.org, fixture.id, lease.leaseToken],
+  );
+  const item = {
+    metric: "COPAY",
+    network: "IN_NETWORK",
+    coverageLevel: "INDIVIDUAL",
+    period: "PER_VISIT",
+    total: 0,
+    remaining: null,
+  };
+  const result = { ...active, items: [item] };
+  await assert.rejects(completeBenefitsVerification(api, lease, result), {
+    code: "42501",
+  });
+  assert.equal(await completeVerification(worker, lease, active), false);
+  assert.equal(
+    await completeBenefitsVerification(
+      worker,
+      { ...lease, leaseToken: randomUUID() },
+      result,
+    ),
+    false,
+  );
+  for (const [items, code] of [
+    [[], "22023"],
+    [[{ ...item, total: 1.5 }], "22023"],
+    [[{ ...item, total: "0" }], "22023"],
+    [[{ ...item, raw: "synthetic" }], "22023"],
+    [[{ ...item, total: 100, remaining: 20 }], "23514"],
+    [[item, item], "23505"],
+  ]) {
+    await assert.rejects(
+      completeBenefitsVerification(worker, lease, { ...result, items }),
+      { code },
+    );
+  }
+  const benefitsRolledBack = await admin.query(
+    `SELECT execution_state,
+       (SELECT count(*)::int FROM app.verification_coverage_evidence e
+         WHERE e.organization_id = v.organization_id AND e.verification_id = v.id) AS evidence,
+       (SELECT count(*)::int FROM app.verification_benefit_items i
+         WHERE i.organization_id = v.organization_id AND i.verification_id = v.id) AS items,
+       (SELECT count(*)::int FROM app.audit_events a
+         WHERE a.organization_id = v.organization_id AND a.resource_id = v.id
+           AND a.action = 'VERIFICATION_COMPLETED') AS events
+     FROM app.verifications v WHERE v.organization_id = $1 AND v.id = $2`,
+    [fixture.org, fixture.id],
+  );
+  assert.deepEqual(benefitsRolledBack.rows[0], {
+    execution_state: "PROCESSING",
+    evidence: 0,
+    items: 0,
+    events: 0,
+  });
+  assert.equal(await completeBenefitsVerification(worker, lease, result), true);
+  assert.equal(
+    await completeBenefitsVerification(worker, lease, result),
+    false,
+  );
+  const committed = await admin.query(
+    `SELECT v.execution_state,v.coverage_state,i.total,i.remaining
+       FROM app.verifications v JOIN app.verification_benefit_items i
+       ON i.organization_id = v.organization_id AND i.verification_id = v.id
+       WHERE v.organization_id = $1 AND v.id = $2`,
+    [fixture.org, fixture.id],
+  );
+  assert.deepEqual(committed.rows, [
+    {
+      execution_state: "COMPLETED",
+      coverage_state: "ACTIVE",
+      total: 0,
+      remaining: null,
+    },
+  ]);
+  const event = await admin.query(
+    "SELECT count(*)::int AS count FROM app.audit_events WHERE organization_id = $1 AND resource_id = $2 AND action = 'VERIFICATION_COMPLETED'",
+    [fixture.org, fixture.id],
+  );
+  assert.equal(event.rows[0].count, 1);
 });
