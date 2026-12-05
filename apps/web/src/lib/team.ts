@@ -1,5 +1,5 @@
-import { apiRequest, clinicPath } from "./api";
-import type { ClinicRole } from "./api";
+import { apiRequest, clinicPath } from "./api.ts";
+import type { ClinicRole } from "./api.ts";
 
 export interface Member {
   userId: string;
