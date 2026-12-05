@@ -36,7 +36,9 @@ interface AuditRow {
 @Controller({ path: "organizations/:organizationId/audit", version: "1" })
 @UseGuards(SessionGuard, TenantAccessGuard)
 export class AuditHistoryController {
-  constructor(@Inject(TenantDatabase) private readonly tenant: TenantDatabase) {}
+  constructor(
+    @Inject(TenantDatabase) private readonly tenant: TenantDatabase,
+  ) {}
 
   @Get()
   @RequirePermission("audit:read")
