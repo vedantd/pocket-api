@@ -16,6 +16,56 @@
   flex-wrap: wrap;
 }
 
+/* Shared action groups and summaries keep feature CSS focused on layout. */
+.workspace-actions,
+.directory-actions,
+.directory-heading,
+.operations-heading,
+.operations-actions,
+.result-summary-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.directory-heading,
+.operations-heading,
+.result-summary-heading {
+  justify-content: space-between;
+}
+
+.result-summary,
+.operations-summary {
+  display: grid;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-subtle);
+}
+
+.result-facts,
+.operations-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+  gap: 14px;
+  margin: 0;
+}
+
+.result-facts dt,
+.operations-facts dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.result-facts dd,
+.operations-facts dd {
+  margin: 3px 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 .workspace-heading h2 {
   font-size: clamp(25px, 3vw, 34px);
   margin: 4px 0 6px;
@@ -151,6 +201,15 @@
   background: #f8faff;
 }
 
+.verification-workspace tr[data-selected="true"],
+.verification-workspace tr[data-selected="true"]:hover {
+  background: var(--accent-soft);
+}
+
+.verification-workspace tr[data-selected="true"] td:first-child {
+  box-shadow: inset 3px 0 var(--accent);
+}
+
 .verification-workspace td small {
   display: block;
   color: var(--muted);
@@ -165,8 +224,8 @@
   padding: 4px 9px;
   font-size: 11px;
   font-weight: 650;
-  background: #edf0f5;
-  color: #46556d;
+  background: var(--neutral-status-soft);
+  color: var(--neutral-status);
   white-space: nowrap;
 }
 
@@ -179,20 +238,20 @@
 }
 
 .check-status[data-state="ACTIVE"] {
-  background: #e6f5eb;
-  color: #20613c;
+  background: var(--success-soft);
+  color: var(--success);
 }
 
 .check-status[data-state="NEEDS_REVIEW"],
 .check-status[data-state="UNKNOWN"] {
-  background: #fff2d9;
-  color: #794b10;
+  background: var(--review-soft);
+  color: var(--review);
 }
 
 .check-status[data-state="FAILED"],
 .check-status[data-state="INACTIVE"] {
-  background: #fce8ec;
-  color: #973047;
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .check-status[data-state="PROCESSING"] {
@@ -220,7 +279,8 @@
 }
 
 @media (max-width: 480px) {
-  .worklist-filters {
+  .worklist-filters,
+  .metric-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 

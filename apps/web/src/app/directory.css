@@ -1,16 +1,4 @@
 /* Directory-specific composition; form and table primitives remain shared. */
-.directory-actions,
-.directory-heading {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.directory-heading {
-  justify-content: space-between;
-}
-
 .directory-primary,
 .directory-search button {
   background: var(--accent);
@@ -20,7 +8,7 @@
 
 .directory-actions .directory-primary:not(:disabled):hover,
 .directory-search button:not(:disabled):hover {
-  background: var(--accent-hover, #1c4291);
+  background: var(--accent-hover);
   color: white;
 }
 
@@ -30,9 +18,9 @@
   gap: 10px;
   flex-wrap: wrap;
   padding: 16px;
-  background: var(--surface, white);
+  background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--radius-card, 14px);
+  border-radius: var(--radius-card);
 }
 
 .directory-search label {
@@ -49,13 +37,13 @@
   min-height: 40px;
   padding: 9px 12px;
   font: inherit;
-  border-radius: var(--radius, 10px);
+  border-radius: var(--radius);
 }
 
 .directory-search input {
   min-width: 0;
   width: 100%;
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-line);
 }
 
 .patient-identity {
@@ -64,9 +52,9 @@
   flex-wrap: wrap;
   gap: 14px;
   padding: 16px;
-  background: var(--surface-subtle, #f8fafc);
+  background: var(--surface-subtle);
   border: 1px solid var(--line);
-  border-radius: var(--radius, 10px);
+  border-radius: var(--radius);
 }
 
 .patient-avatar {
@@ -76,7 +64,7 @@
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: var(--accent-soft, #eaf1ff);
+  background: var(--accent-soft);
   color: var(--accent);
   text-transform: uppercase;
   font-size: 12px;
@@ -114,10 +102,6 @@
   font-weight: 600;
 }
 
-.verification-workspace tr[data-selected="true"] {
-  background: var(--accent-soft, #eaf1ff);
-}
-
 .record-section {
   padding-top: 18px;
   border-top: 1px solid var(--line);
@@ -136,8 +120,8 @@
   max-width: none;
   padding: 16px;
   border: 1px solid var(--line);
-  border-radius: var(--radius, 10px);
-  background: var(--surface-subtle, #f8fafc);
+  border-radius: var(--radius);
+  background: var(--surface-subtle);
 }
 
 .policy-state {
@@ -146,13 +130,13 @@
   border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
-  background: #edf0f5;
-  color: #46556d;
+  background: var(--neutral-status-soft);
+  color: var(--neutral-status);
 }
 
 .policy-state[data-enabled="true"] {
-  background: #e6f5eb;
-  color: #20613c;
+  background: var(--success-soft);
+  color: var(--success);
 }
 
 @media (max-width: 640px) {

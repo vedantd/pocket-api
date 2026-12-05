@@ -1,43 +1,4 @@
 /* Shared presentation for scheduling, access control and audit workspaces. */
-.operations-heading,
-.operations-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.operations-heading {
-  justify-content: space-between;
-}
-
-.operations-summary {
-  display: grid;
-  gap: 16px;
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface-subtle);
-}
-
-.operations-facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 14px;
-  margin: 0;
-}
-
-.operations-facts dt {
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.operations-facts dd {
-  margin: 3px 0 0;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
 .operations-section {
   padding-top: 14px;
   border-top: 1px solid var(--line);
@@ -46,8 +7,8 @@
 .operations-pill {
   display: inline-block;
   border-radius: 999px;
-  background: #edf0f5;
-  color: #46556d;
+  background: var(--neutral-status-soft);
+  color: var(--neutral-status);
   font-size: 11px;
   font-weight: 650;
   padding: 4px 9px;
@@ -63,13 +24,13 @@
 }
 
 .operations-pill[data-state="cancelled"] {
-  background: #fce8ec;
+  background: var(--danger-soft);
   color: var(--danger);
 }
 
 .operations-pill[data-state="SYSTEM"] {
-  background: #edf0f5;
-  color: #46556d;
+  background: var(--neutral-status-soft);
+  color: var(--neutral-status);
 }
 
 .operations-pill[data-state="USER"] {
@@ -84,8 +45,8 @@
 
 .stack button.operations-danger:not(:disabled):hover,
 .verification-workspace td button.operations-danger:not(:disabled):hover {
-  background: #fff4f6;
-  border-color: #eed1d8;
+  background: var(--danger-surface);
+  border-color: var(--danger-border);
 }
 
 .member-identity {
@@ -139,8 +100,4 @@
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
   font-size: 11px;
   overflow-wrap: anywhere;
-}
-
-.verification-workspace tr[data-selected="true"] {
-  background: var(--accent-soft);
 }

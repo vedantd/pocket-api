@@ -11,6 +11,16 @@
   --accent-soft: #eaf1ff;
   --focus: #315ec8;
   --danger: #a32943;
+  --danger-soft: #fce8ec;
+  --danger-border: #eed1d8;
+  --danger-surface: #fff4f6;
+  --success: #20613c;
+  --success-soft: #e6f5eb;
+  --review: #794b10;
+  --review-soft: #fff2d9;
+  --neutral-status: #46556d;
+  --neutral-status-soft: #edf0f5;
+  --control-line: #8493aa;
   --radius: 10px;
   --radius-card: 14px;
   --shadow-card: 0 1px 2px #16253c0a, 0 4px 16px #16253c05;
@@ -92,7 +102,7 @@ select {
   min-width: 0;
   min-height: 40px;
   padding: 9px 11px;
-  border: 1px solid #cbd5e3;
+  border: 1px solid var(--control-line);
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--ink);
@@ -300,9 +310,9 @@ input::placeholder {
 .stack [role="alert"],
 .form-error {
   color: var(--danger);
-  border: 1px solid #eed1d8;
+  border: 1px solid var(--danger-border);
   border-radius: var(--radius);
-  background: #fff4f6;
+  background: var(--danger-surface);
   padding: 10px 12px;
   overflow-wrap: anywhere;
 }
@@ -462,6 +472,10 @@ input::placeholder {
 
   .intro .brand {
     margin-bottom: 0;
+  }
+
+  .clinic-content {
+    padding: 16px;
   }
 
   .entry-workflow {
