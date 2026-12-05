@@ -115,3 +115,63 @@ export function appointmentLabel(appointment: Appointment): string {
     timeZone: appointment.timeZone,
   }).format(new Date(appointment.scheduledAt));
 }
+
+export function localAppointmentTime(
+  instant: string,
+  timeZone: string,
+): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date(instant));
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((item) => item.type === type)?.value ?? "";
+  return (
+    part("year") +
+    "-" +
+    part("month") +
+    "-" +
+    part("day") +
+    "T" +
+    part("hour") +
+    ":" +
+    part("minute")
+  );
+}
+
+// Resolve wall-clock time by round-tripping candidate offsets. Reject gaps
+// and overlaps rather than silently choosing an instant at a DST transition.
+export function clinicSchedule(value: string, timeZone: string): ScheduleInput {
+  const wall = Date.parse(utcSchedule(value, timeZone).scheduledAt);
+  const matches = new Set<number>();
+  for (let hours = -36; hours <= 36; hours += 6) {
+    const sample = wall + hours * 3_600_000;
+    const displayed = localAppointmentTime(
+      new Date(sample).toISOString(),
+      timeZone,
+    );
+    const offset = Date.parse(displayed + ":00Z") - sample;
+    const candidate = wall - offset;
+    if (
+      localAppointmentTime(new Date(candidate).toISOString(), timeZone) ===
+      value
+    ) {
+      matches.add(candidate);
+    }
+  }
+  if (matches.size !== 1) {
+    throw new Error(
+      matches.size === 0
+        ? "This local time does not exist in the selected time zone. Choose another time."
+        : "This local time occurs twice in the selected time zone. Choose another time.",
+    );
+  }
+  const instant = [...matches][0];
+  if (instant === undefined) throw new Error("Invalid local time");
+  return { scheduledAt: new Date(instant).toISOString(), timeZone };
+}
