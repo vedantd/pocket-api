@@ -32,7 +32,11 @@ const services = {
 function AppointmentState({ status }: { status: Appointment["status"] }) {
   return (
     <span className="operations-pill" data-state={status}>
-      {status === "scheduled" ? "Scheduled" : "Cancelled"}
+      {status === "scheduled"
+        ? "Scheduled"
+        : status === "needs_review"
+          ? "Source needs review"
+          : "Cancelled"}
     </span>
   );
 }
@@ -240,6 +244,12 @@ function AppointmentDetail({
           <h3>{appointmentLabel(appointment)}</h3>
           <AppointmentState status={appointment.status} />
         </div>
+        {appointment.status === "needs_review" && (
+          <p role="alert">
+            The upstream appointment changed. The original schedule is retained
+            for review; eligibility requests are blocked.
+          </p>
+        )}
         <dl className="operations-facts">
           <div>
             <dt>Clinic time zone</dt>

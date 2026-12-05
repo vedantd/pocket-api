@@ -15,7 +15,7 @@ export interface AppointmentInput extends ScheduleInput {
 export interface Appointment extends AppointmentInput {
   id: string;
   serviceDate: string;
-  status: "scheduled" | "cancelled";
+  status: "scheduled" | "cancelled" | "needs_review";
   revision: number;
   createdAt: string;
 }

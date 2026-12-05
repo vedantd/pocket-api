@@ -276,6 +276,7 @@ test("restricted verification submissions are idempotent, isolated and atomic", 
   assert.equal(result.coverageState, "ACTIVE");
   assert.equal(result.patientId, patient.patientId);
   assert.equal(result.patientRevision, 2);
+  assert.equal(result.contextCurrent, true);
   assert.equal(result.serviceDate, "2026-12-05");
   assert.equal(result.failureCode, null);
   assert.equal(result.evidence.provider, "MOCK");
@@ -323,6 +324,8 @@ test("restricted verification submissions are idempotent, isolated and atomic", 
   assert.equal(worklist.verifications[0].maskedMemberId, "****TIVE");
   assert.equal(worklist.verifications[1].patientRevision, 1);
   assert.equal(worklist.verifications[1].currentPatientRevision, 2);
+  assert.equal(worklist.verifications[0].contextCurrent, true);
+  assert.equal(worklist.verifications[1].contextCurrent, false);
   assert.equal(JSON.stringify(worklist).includes("TEST-ACTIVE"), false);
   assert.deepEqual(
     (
@@ -477,7 +480,7 @@ test("restricted verification submissions are idempotent, isolated and atomic", 
   assert.equal(childResult.executionState, "QUEUED");
   assert.deepEqual(
     await (await request("GET", detailPath, viewer.cookie)).json(),
-    result,
+    { ...result, contextCurrent: false },
   );
   assert.equal(
     (await submit(randomUUID(), { ...adHoc, parentId: child.id })).status,
@@ -512,8 +515,8 @@ test("restricted verification submissions are idempotent, isolated and atomic", 
   assert.equal(afterRecheck.rechecks, 1);
   assert.equal(afterRecheck.rechecksCompleted, 0);
 
-  // Complete the existing HTTP-created benefits check through the fenced
-  // database commands, independently of the worker polling implementation.
+  // The original benefits request predates the demographic correction.
+  // Even the legacy boolean dispatch command must refuse stale context.
   const claimed = await worker.query(
     "SELECT * FROM app.claim_benefits_verification()",
   );
@@ -524,7 +527,7 @@ test("restricted verification submissions are idempotent, isolated and atomic", 
     "SELECT app.begin_benefits_dispatch($1,$2,$3) AS accepted",
     leaseArgs,
   );
-  assert.equal(dispatch.rows[0].accepted, true);
+  assert.equal(dispatch.rows[0].accepted, false);
   const benefitItem = {
     metric: "COPAY",
     network: "IN_NETWORK",
@@ -537,14 +540,15 @@ test("restricted verification submissions are idempotent, isolated and atomic", 
     "SELECT app.complete_benefits_verification($1,$2,$3,'ACTIVE','MOCK',NULL,NULL,NULL,$4::jsonb) AS accepted",
     [...leaseArgs, JSON.stringify([benefitItem])],
   );
-  assert.equal(finalized.rows[0].accepted, true);
+  assert.equal(finalized.rows[0].accepted, false);
   const benefitsPath = endpoint(a) + "/" + first.id;
   const read = await request("GET", benefitsPath, viewer.cookie);
   assert.equal(read.status, 200);
   const detailWithBenefits = await read.json();
-  assert.equal(detailWithBenefits.executionState, "COMPLETED");
-  assert.deepEqual(detailWithBenefits.benefits, { items: [benefitItem] });
-  assert.equal(detailWithBenefits.evidence.provider, "MOCK");
+  assert.equal(detailWithBenefits.executionState, "NEEDS_REVIEW");
+  assert.equal(detailWithBenefits.failureCode, "CLINICAL_CONTEXT_CHANGED");
+  assert.equal(detailWithBenefits.benefits, null);
+  assert.equal(detailWithBenefits.evidence, null);
   assert.equal(
     JSON.stringify(detailWithBenefits).includes("TEST-ACTIVE"),
     false,
@@ -570,6 +574,8 @@ test("restricted verification submissions are idempotent, isolated and atomic", 
   assert.equal(csv.split("\r\n").length, 3);
   assert.ok(csv.includes(first.id));
   assert.ok(csv.includes("****TIVE"));
+  assert.ok(csv.includes('"local_context_at_export"'));
+  assert.ok(csv.includes('"HISTORICAL"'));
   assert.equal(csv.includes("TEST-ACTIVE"), false);
   assert.equal(csv.includes(coverageCheck.id), false);
   const auditExport = await admin.query(

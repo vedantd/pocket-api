@@ -230,6 +230,44 @@ async function dev() {
       // Pass Google credentials only to the API, never Next.js or the worker.
       GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID ?? "",
       GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET ?? "",
+      ...(process.env.HEALTHIE_LOCAL_HTTP_ENABLED === "true"
+        ? {
+            HEALTHIE_LOCAL_HTTP_ENABLED: "true",
+            HEALTHIE_API_KEY: process.env.HEALTHIE_API_KEY ?? "",
+            HEALTHIE_SANDBOX_CONFIRMED:
+              process.env.HEALTHIE_SANDBOX_CONFIRMED ?? "",
+            HEALTHIE_LOCAL_ORGANIZATION_ID:
+              process.env.HEALTHIE_LOCAL_ORGANIZATION_ID ?? "",
+            HEALTHIE_LOCAL_CREDENTIAL_REFERENCE:
+              process.env.HEALTHIE_LOCAL_CREDENTIAL_REFERENCE ?? "",
+            ...(process.env.HEALTHIE_LOCAL_SYNC_ENABLED === "true"
+              ? {
+                  HEALTHIE_LOCAL_SYNC_ENABLED: "true",
+                  HEALTHIE_STEDI_SANDBOX_QUEUE_ENABLED:
+                    process.env.HEALTHIE_STEDI_SANDBOX_QUEUE_ENABLED ?? "",
+                  COVERAGE_PROVIDER: process.env.COVERAGE_PROVIDER ?? "mock",
+                  STEDI_SANDBOX_CONFIRMED:
+                    process.env.STEDI_SANDBOX_CONFIRMED ?? "",
+                  HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED:
+                    process.env.HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED ?? "",
+                  HEALTHIE_SYNTHETIC_ORGANIZATION_ID:
+                    process.env.HEALTHIE_SYNTHETIC_ORGANIZATION_ID ?? "",
+                  HEALTHIE_SYNTHETIC_PATIENT_ID:
+                    process.env.HEALTHIE_SYNTHETIC_PATIENT_ID ?? "",
+                  HEALTHIE_LOCAL_SYNC_START:
+                    process.env.HEALTHIE_LOCAL_SYNC_START ?? "",
+                  HEALTHIE_LOCAL_SYNC_END:
+                    process.env.HEALTHIE_LOCAL_SYNC_END ?? "",
+                }
+              : {}),
+            ...(process.env.HEALTHIE_AUTHORIZATION_SHARD
+              ? {
+                  HEALTHIE_AUTHORIZATION_SHARD:
+                    process.env.HEALTHIE_AUTHORIZATION_SHARD,
+                }
+              : {}),
+          }
+        : {}),
     });
     const interrupted = stopped.then(() => {
       throw new Error("Startup interrupted");
