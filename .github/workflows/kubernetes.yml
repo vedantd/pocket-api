@@ -19,6 +19,8 @@ jobs:
       - name: Install versioned kind
         run: go install sigs.k8s.io/kind@v0.27.0
       - name: Run isolated cluster smoke
+        env:
+          CLEARCHECK_TEST_KEDA: 'yes'
         run: |
           export PATH="$(go env GOPATH)/bin:$PATH"
           bash infra/kubernetes/local-smoke.sh
