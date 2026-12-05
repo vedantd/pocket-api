@@ -77,3 +77,19 @@ test("unapproved fixture or window cannot enter the sync command", async () => {
     );
   }
 });
+
+
+test("mapping routes are disabled without an approved synthetic fixture", async () => {
+  for (const config of [
+    { ...env, HEALTHIE_LOCAL_SYNC_ENABLED: "false" },
+    { ...env, HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED: "false" },
+  ]) {
+    const instance = service(config);
+    const result = await instance.previewMapping("actor", "clinic");
+    assert.ok(["DISABLED", "UNAVAILABLE"].includes(result.kind));
+    assert.deepEqual(
+      await instance.confirmMapping("actor", "clinic", {}),
+      result,
+    );
+  }
+});
