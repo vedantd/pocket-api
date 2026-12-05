@@ -81,6 +81,7 @@ test("CC-BROWSER-004: integration interactions preserve confirmed and uncertain 
           let registered = false;
           let connections = 0;
           let syncs = 0;
+          let stediEnabled = false;
           let release;
           let started;
           const gate = new Promise((resolve) => {
@@ -103,7 +104,9 @@ test("CC-BROWSER-004: integration interactions preserve confirmed and uncertain 
           });
           await page.route(webOrigin + path + "/sync", async (route) => {
             if (route.request().method() === "GET") {
-              return route.fulfill({ json: { kind: "READY" } });
+              return route.fulfill({
+                json: { kind: "READY", stediSandboxEnabled: stediEnabled },
+              });
             }
             assert.equal(route.request().method(), "POST");
             assert.deepEqual(route.request().postDataJSON(), {});
@@ -136,10 +139,14 @@ test("CC-BROWSER-004: integration interactions preserve confirmed and uncertain 
           const sync = section.getByRole("button", {
             name: "Sync appointments",
           });
-          const previewId = randomUUID();
+          let previewId = randomUUID();
           let confirmations = 0;
+          let previews = 0;
+          let confirmMode = "success";
           await page.route(webOrigin + path + "/mapping-preview", (route) => {
             assert.deepEqual(route.request().postDataJSON(), {});
+            previews++;
+            previewId = randomUUID();
             return route.fulfill({
               json: {
                 kind: "PREVIEW",
@@ -153,12 +160,18 @@ test("CC-BROWSER-004: integration interactions preserve confirmed and uncertain 
             confirmations++;
             assert.deepEqual(route.request().postDataJSON(), {
               previewId,
-              eligibilityProvider: "mock",
+              eligibilityProvider: confirmMode === "success" ? "mock" : "stedi",
               externalAppointmentTypeId: "therapy",
               serviceType: "PT",
               timeZone: "America/New_York",
             });
-            return route.fulfill({ json: { kind: "CONFIRMED" } });
+            if (confirmMode === "transport") return route.abort("failed");
+            return route.fulfill({
+              json:
+                confirmMode === "success"
+                  ? { kind: "CONFIRMED" }
+                  : { kind: "REVIEW", reason: "PREVIEW_EXPIRED" },
+            });
           });
           await section
             .getByRole("button", { name: "Discover mappings" })
@@ -170,20 +183,75 @@ test("CC-BROWSER-004: integration interactions preserve confirmed and uncertain 
           assert.equal(await confirm.isDisabled(), true);
           assert.equal(await sync.isDisabled(), true);
           assert.equal(await refresh.isDisabled(), true);
-          for (const [label, option] of [
-            ["Eligibility provider", "Mock coverage"],
-            ["Appointment type", "therapy"],
-            ["Therapy discipline", "Physical therapy"],
-          ]) {
-            await section.getByRole("combobox", { name: label }).click();
-            await page
-              .getByRole("option", { name: option, exact: true })
-              .click();
+          const provider = section.getByRole("combobox", {
+            name: "Eligibility provider",
+          });
+          await provider.click();
+          assert.equal(
+            await page.getByRole("option", { name: /Stedi UHC/ }).count(),
+            0,
+          );
+          await page
+            .getByRole("option", { name: "Mock coverage", exact: true })
+            .click();
+          async function fillMapping() {
+            for (const [label, option] of [
+              ["Appointment type", "therapy"],
+              ["Therapy discipline", "Physical therapy"],
+            ]) {
+              await section.getByRole("combobox", { name: label }).click();
+              await page
+                .getByRole("option", { name: option, exact: true })
+                .click();
+            }
+            await section
+              .getByLabel("Clinic time zone")
+              .fill("America/New_York");
           }
-          await section.getByLabel("Clinic time zone").fill("America/New_York");
+          await fillMapping();
           await confirm.click();
           await section.getByText(/Mappings confirmed/).waitFor();
           assert.equal(confirmations, 1);
+          await section.getByText(/Mock coverage only/).waitFor();
+
+          // A fresh readiness response, not local UI state, gates Stedi.
+          stediEnabled = true;
+          await section
+            .getByRole("button", { name: "Refresh readiness" })
+            .click();
+          await section.getByText(/Stedi UHC sandbox mappings/).waitFor();
+          const discover = section.getByRole("button", {
+            name: "Discover mappings",
+          });
+          for (const mode of ["expired", "transport"]) {
+            confirmMode = mode;
+            await discover.click();
+            await confirm.waitFor();
+            await provider.click();
+            await page.getByRole("option", { name: /Stedi UHC/ }).click();
+            await fillMapping();
+            await confirm.click();
+            await section
+              .getByText(
+                mode === "expired"
+                  ? /Mappings were not confirmed/
+                  : /Mapping confirmation could not be verified/,
+              )
+              .waitFor();
+            assert.equal(await confirm.count(), 0);
+            assert.equal(
+              await section.getByText(/Mappings confirmed/).count(),
+              0,
+            );
+            await section.getByText(/Stedi UHC sandbox mappings/).waitFor();
+          }
+          assert.equal(confirmations, 3);
+          await discover.click();
+          await confirm.waitFor();
+          await section.getByRole("button", { name: "Cancel mapping" }).click();
+          await section.getByText(/Stedi UHC sandbox mappings/).waitFor();
+          assert.equal(confirmations, 3);
+          assert.equal(previews, 4);
           await sync.click();
           await dispatched;
           try {
