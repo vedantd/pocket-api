@@ -59,7 +59,10 @@ export async function importHealthieVisit(
             appointment,
           ))
         ) {
-          return { kind: "REVIEW", reason: "SOURCE_APPOINTMENT_REVIEW" } as const;
+          return {
+            kind: "REVIEW",
+            reason: "SOURCE_APPOINTMENT_REVIEW",
+          } as const;
         }
         const plan = await prepareHealthieImportWithMapping(
           patient,
