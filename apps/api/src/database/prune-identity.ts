@@ -39,7 +39,10 @@ async function main(): Promise<void> {
       }
     }
     const counts = await pruneIdentity(db);
-    console.log(JSON.stringify(counts));
+    const oauth = await db.query<{ removed: number }>(
+      "SELECT app.prune_oauth_transactions() AS removed",
+    );
+    console.log(JSON.stringify({ ...counts, oauth: oauth.rows[0]?.removed }));
   } finally {
     await db.onApplicationShutdown();
   }

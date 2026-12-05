@@ -9,7 +9,7 @@ import { SESSION_TTL_SECONDS } from "./session-http";
 interface CredentialRow {
   id: string;
   email: string;
-  password_hash: string;
+  password_hash: string | null;
 }
 
 interface SessionRow {
@@ -46,12 +46,17 @@ export class SessionService {
       password,
       user?.password_hash ?? dummyHash,
     );
-    if (!user || !valid) throw new UnauthorizedException();
+    if (!user?.password_hash || !valid) throw new UnauthorizedException();
+    return this.issue(user.id);
+  }
+
+  // Call only after the chosen authentication method has verified identity.
+  async issue(userId: string): Promise<{ token: string }> {
     const token = randomBytes(32).toString("base64url");
     await this.db.query(
       `INSERT INTO app.sessions (user_id, token_hash, expires_at)
        VALUES ($1, $2, now() + make_interval(secs => $3::double precision))`,
-      [user.id, digest(token), SESSION_TTL_SECONDS],
+      [userId, digest(token), SESSION_TTL_SECONDS],
     );
     return { token };
   }
