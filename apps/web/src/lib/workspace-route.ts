@@ -11,7 +11,7 @@ export type WorkspaceView =
 export type WorkspaceRoute =
   | "auto"
   | "clinics"
-  | { clinicId: string; view: WorkspaceView };
+  | { clinicId: string; view: WorkspaceView; recordId?: string };
 
 const views: readonly WorkspaceView[] = [
   "today",
@@ -24,27 +24,42 @@ const views: readonly WorkspaceView[] = [
   "audit",
 ];
 
+const uuid =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function supportsRecord(view: WorkspaceView): boolean {
+  return ["patients", "verifications", "eligibility", "benefits"].includes(view);
+}
+
 export function readWorkspaceRoute(search: string): WorkspaceRoute {
   const params = new URLSearchParams(search);
   if (params.get("workspace") === "clinics") return "clinics";
   const clinicId = params.get("clinic");
   if (!clinicId) return "auto";
-  if (
-    !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-      clinicId,
-    )
-  ) {
+  if (!uuid.test(clinicId)) {
     return "clinics";
   }
-  const view = views.find((item) => item === params.get("view"));
-  return { clinicId: clinicId.toLowerCase(), view: view ?? "verifications" };
+  const view =
+    views.find((item) => item === params.get("view")) ?? "verifications";
+  const record = params.get("record");
+  return {
+    clinicId: clinicId.toLowerCase(),
+    view,
+    ...(record && supportsRecord(view) && uuid.test(record)
+      ? { recordId: record.toLowerCase() }
+      : {}),
+  };
 }
 
 export function workspaceUrl(route: WorkspaceRoute): string {
   if (route === "auto") return "/";
   if (route === "clinics") return "/?workspace=clinics";
-  return (
-    "/?" +
-    new URLSearchParams({ clinic: route.clinicId, view: route.view }).toString()
-  );
+  const params = new URLSearchParams({
+    clinic: route.clinicId,
+    view: route.view,
+  });
+  if (route.recordId && supportsRecord(route.view) && uuid.test(route.recordId)) {
+    params.set("record", route.recordId);
+  }
+  return "/?" + params.toString();
 }
