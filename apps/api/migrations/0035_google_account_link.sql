@@ -3,6 +3,7 @@
 -- confirmation with that exact, still-active session.
 ALTER TABLE app.oauth_transactions ADD COLUMN link_session_id uuid
   REFERENCES app.sessions(id) ON DELETE CASCADE;
+CREATE INDEX oauth_transactions_link_session_idx ON app.oauth_transactions(link_session_id);
 
 CREATE TABLE app.google_link_proofs (
   proof_hash bytea PRIMARY KEY CHECK (octet_length(proof_hash) = 32),
@@ -24,7 +25,7 @@ LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog
 AS $$
 DECLARE removed integer;
-DECLARE proofs integer;
+  proofs integer;
 BEGIN
   DELETE FROM app.oauth_transactions WHERE state_hash IN (
     SELECT state_hash FROM app.oauth_transactions
