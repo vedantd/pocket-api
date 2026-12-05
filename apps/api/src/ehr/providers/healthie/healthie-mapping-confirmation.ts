@@ -114,7 +114,9 @@ export async function confirmHealthieMapping(
         candidates.kind !== "CANDIDATES" ||
         input.externalPlanId !== candidates.payer.externalPlanId ||
         input.sourcePayerId !== candidates.payer.sourcePayerId ||
-        !candidates.appointmentTypes.includes(input.externalAppointmentTypeId) ||
+        !candidates.appointmentTypes.includes(
+          input.externalAppointmentTypeId,
+        ) ||
         !text(input.payerName, 160) ||
         !["PT", "OT", "ST"].includes(input.serviceType) ||
         !validZone(input.timeZone) ||
@@ -184,7 +186,8 @@ export async function confirmHealthieMapping(
            AND external_type_id = $3 AND service_type = $4 AND time_zone = $5`,
         service,
       );
-      if (!sameService.rowCount) throw new ConflictException("Mapping conflict");
+      if (!sameService.rowCount)
+        throw new ConflictException("Mapping conflict");
       return { kind: "CONFIRMED" } as const;
     },
   );

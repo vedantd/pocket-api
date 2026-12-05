@@ -344,7 +344,10 @@ test("EHR configurations and mappings are scoped, immutable and constrained", as
   const confirm = (input = selection, org = a, who = actor, read = batch) =>
     confirmHealthieMapping(tenant, who, org, scope, read, input);
   await assert.rejects(confirm(selection, b), (e) => e.getStatus() === 404);
-  await assert.rejects(confirm(selection, a, viewer), (e) => e.getStatus() === 403);
+  await assert.rejects(
+    confirm(selection, a, viewer),
+    (e) => e.getStatus() === 403,
+  );
   await assert.rejects(
     confirm({ ...selection, externalPlanId: "guessed" }),
     (e) => e.getStatus() === 400,
@@ -394,9 +397,13 @@ test("EHR configurations and mappings are scoped, immutable and constrained", as
     (e) => e.getStatus() === 409,
   );
   assert.equal(
-    (await run(a, (c) =>
-      c.query("SELECT connection_id FROM app.ehr_payer_mappings WHERE external_plan_id = 'plan-3'"),
-    )).rowCount,
+    (
+      await run(a, (c) =>
+        c.query(
+          "SELECT connection_id FROM app.ehr_payer_mappings WHERE external_plan_id = 'plan-3'",
+        ),
+      )
+    ).rowCount,
     0,
   );
 });
