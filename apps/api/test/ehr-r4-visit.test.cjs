@@ -119,6 +119,30 @@ const cases = [
     },
   ],
   [
+    "COVERAGE_UNSUPPORTED",
+    (input) => {
+      input.coverage.period = { end: "2026-12-01" };
+    },
+  ],
+  [
+    "COVERAGE_UNSUPPORTED",
+    (input) => {
+      input.coverage.class = [{ value: "synthetic-group" }];
+    },
+  ],
+  [
+    "COVERAGE_UNSUPPORTED",
+    (input) => {
+      input.coverage.modifierExtension = [{ url: "urn:synthetic:unknown" }];
+    },
+  ],
+  [
+    "PATIENT_INVALID",
+    (input) => {
+      input.patient.birthDate = "9998-01-01";
+    },
+  ],
+  [
     "PAYER_UNMAPPED",
     (input) => {
       input.coverage.payor[0].reference = "Organization/unknown";

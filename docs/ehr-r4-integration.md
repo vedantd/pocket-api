@@ -22,9 +22,10 @@ explicitly; it is never inferred from a numeric offset.
 
 The sample service coding system is a synthetic fixture, not an HL7 standard
 code set. Coverage.subscriberId is used only for the self-subscriber fixture.
-The current adapter does not interpret policy periods or plan/group identifiers;
-a future import must preserve or explicitly reject those fields before creating
-a policy. External resource IDs are not internal UUIDs.
+The adapter explicitly rejects policy periods, class/group identifiers and
+resource-level modifier extensions rather than dropping their semantics.
+Future slices may support these fields only after preserving and validating
+their meaning. External resource IDs are not internal UUIDs.
 
 ## Next implementation slices
 

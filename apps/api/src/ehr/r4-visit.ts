@@ -119,10 +119,12 @@ export function normalizeR4Visit(
   if (
     patient?.resourceType !== "Patient" ||
     patient.active === false ||
+    patient.modifierExtension !== undefined ||
     !patientId ||
     !firstName ||
     !lastName ||
-    !date(patient.birthDate)
+    !date(patient.birthDate) ||
+    patient.birthDate > new Date().toISOString().slice(0, 10)
   ) {
     return review("PATIENT_INVALID");
   }
@@ -136,6 +138,9 @@ export function normalizeR4Visit(
   if (
     coverage?.resourceType !== "Coverage" ||
     coverage.status !== "active" ||
+    coverage.modifierExtension !== undefined ||
+    coverage.period !== undefined ||
+    coverage.class !== undefined ||
     !coverageId ||
     reference(coverage.beneficiary) !== patientRef ||
     reference(coverage.subscriber) !== patientRef ||
@@ -171,6 +176,7 @@ export function normalizeR4Visit(
   if (
     appointment?.resourceType !== "Appointment" ||
     appointment.status !== "booked" ||
+    appointment.modifierExtension !== undefined ||
     !appointmentId ||
     !instant(appointment.start) ||
     !instant(appointment.end) ||
