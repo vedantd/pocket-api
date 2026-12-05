@@ -10,6 +10,7 @@ const {
 } = require("../dist/worker/recover-verification-leases");
 const {
   beginDispatch,
+  completeVerification,
   finishVerification,
 } = require("../dist/worker/verification-transitions");
 
@@ -162,18 +163,50 @@ test("restricted workers claim distinct jobs and atomically audit ownership", as
     code: "42501",
   });
   const active = {
-    execution: "COMPLETED",
     coverage: "ACTIVE",
-    failure: null,
+    provider: "MOCK",
+    providerReference: "synthetic-reference",
+    effectiveDate: "2026-01-01",
+    terminationDate: null,
   };
   const stale = { ...first, leaseToken: randomUUID() };
   assert.equal(await beginDispatch(other, stale), false);
-  assert.equal(await finishVerification(other, stale, active), false);
-  assert.equal(await finishVerification(worker, first, active), false);
+  assert.equal(await completeVerification(other, stale, active), false);
+  assert.equal(await completeVerification(worker, first, active), false);
   assert.equal(await beginDispatch(worker, first), true);
   assert.equal(await beginDispatch(other, first), false);
-  assert.equal(await finishVerification(worker, first, active), true);
-  assert.equal(await finishVerification(other, first, active), false);
+  const params = [first.organizationId, first.verificationId, first.leaseToken];
+  await assert.rejects(
+    worker.query(
+      "SELECT app.finish_verification_internal($1,$2,$3,'COMPLETED','ACTIVE',NULL)",
+      params,
+    ),
+    { code: "42501" },
+  );
+  await assert.rejects(
+    worker.query(
+      "SELECT app.finish_verification($1,$2,$3,'COMPLETED','ACTIVE',NULL)",
+      params,
+    ),
+    { code: "22023" },
+  );
+  await assert.rejects(completeVerification(api, first, active), {
+    code: "42501",
+  });
+  await assert.rejects(
+    completeVerification(worker, first, { ...active, provider: "INVALID" }),
+    { code: "23514" },
+  );
+  const rolledBack = await admin.query(
+    "SELECT execution_state,lease_token FROM app.verifications WHERE organization_id = $1 AND id = $2",
+    params.slice(0, 2),
+  );
+  assert.deepEqual(rolledBack.rows[0], {
+    execution_state: "PROCESSING",
+    lease_token: first.leaseToken,
+  });
+  assert.equal(await completeVerification(worker, first, active), true);
+  assert.equal(await completeVerification(other, first, active), false);
   const terminal = await admin.query(
     `SELECT execution_state,coverage_state,lease_token,finished_at
      FROM app.verifications WHERE organization_id = $1 AND id = $2`,
@@ -183,6 +216,28 @@ test("restricted workers claim distinct jobs and atomically audit ownership", as
   assert.equal(terminal.rows[0].coverage_state, "ACTIVE");
   assert.equal(terminal.rows[0].lease_token, null);
   assert.ok(terminal.rows[0].finished_at);
+  const evidence = await admin.query(
+    `SELECT schema_version,provider,provider_reference,
+       to_char(effective_date,'YYYY-MM-DD') AS effective_date,termination_date
+     FROM app.verification_coverage_evidence
+     WHERE organization_id = $1 AND verification_id = $2`,
+    params.slice(0, 2),
+  );
+  assert.deepEqual(evidence.rows, [
+    {
+      schema_version: 1,
+      provider: "MOCK",
+      provider_reference: "synthetic-reference",
+      effective_date: "2026-01-01",
+      termination_date: null,
+    },
+  ]);
+  for (const db of [api, worker]) {
+    await assert.rejects(
+      db.query("SELECT * FROM app.verification_coverage_evidence"),
+      { code: "42501" },
+    );
+  }
   const events = await admin.query(
     "SELECT action FROM app.audit_events WHERE organization_id = $1 AND resource_id = $2 ORDER BY occurred_at,id",
     [first.organizationId, first.verificationId],
@@ -283,7 +338,7 @@ test("restricted workers claim distinct jobs and atomically audit ownership", as
     assert.equal(row.failure_code, failure);
     assert.equal(row.lease_token, null);
     assert.ok(row.finished_at);
-    assert.equal(await finishVerification(worker, lease, active), false);
+    assert.equal(await completeVerification(worker, lease, active), false);
     const events = await admin.query(
       "SELECT count(*)::int AS count FROM app.audit_events WHERE organization_id = $1 AND resource_id = $2 AND action = $3",
       [lease.organizationId, lease.verificationId, "VERIFICATION_" + state],

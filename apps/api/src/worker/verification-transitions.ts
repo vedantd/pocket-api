@@ -8,11 +8,6 @@ type Lease = Pick<
 
 export type VerificationOutcome =
   | {
-      execution: "COMPLETED";
-      coverage: "ACTIVE" | "INACTIVE" | "UNKNOWN";
-      failure: null;
-    }
-  | {
       execution: "FAILED";
       coverage: "UNKNOWN";
       failure: "INVALID_SNAPSHOT" | "PROVIDER_REJECTED";
@@ -48,6 +43,35 @@ export async function finishVerification(
       outcome.execution,
       outcome.coverage,
       outcome.failure,
+    ],
+  );
+  return result.rows[0]?.accepted === true;
+}
+
+export interface CoverageEvidence {
+  coverage: "ACTIVE" | "INACTIVE" | "UNKNOWN";
+  provider: "MOCK" | "STEDI";
+  providerReference: string | null;
+  effectiveDate: string | null;
+  terminationDate: string | null;
+}
+
+export async function completeVerification(
+  db: Database,
+  lease: Lease,
+  evidence: CoverageEvidence,
+): Promise<boolean> {
+  const result = await db.query<{ accepted: boolean }>(
+    "SELECT app.complete_verification($1,$2,$3,$4,$5,$6,$7,$8) AS accepted",
+    [
+      lease.organizationId,
+      lease.verificationId,
+      lease.leaseToken,
+      evidence.coverage,
+      evidence.provider,
+      evidence.providerReference,
+      evidence.effectiveDate,
+      evidence.terminationDate,
     ],
   );
   return result.rows[0]?.accepted === true;
