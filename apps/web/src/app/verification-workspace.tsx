@@ -13,7 +13,9 @@ import type {
   VerificationKind,
   WorklistPage,
 } from "../lib/verifications";
+import { VerificationDetailPanel } from "./verification-detail";
 import "./workspace.css";
+import "./patient.css";
 
 type Query = { filters: Filters; search: Search | null };
 
@@ -28,12 +30,14 @@ function WorklistResults({
   cursor,
   previous,
   next,
+  select,
 }: {
   clinic: Clinic;
   query: Query;
   cursor: string | null;
   previous: (() => void) | undefined;
   next: (cursor: string) => void;
+  select: (id: string) => void;
 }) {
   const [result, setResult] = useState<Result>({ state: "loading" });
   useEffect(() => {
@@ -129,7 +133,9 @@ function WorklistResults({
                 {page.verifications.map((item) => (
                   <tr key={item.id}>
                     <td>
-                      <strong>{item.patientName}</strong>
+                      <button type="button" onClick={() => select(item.id)}>
+                        {item.patientName}
+                      </button>
                       <small>{item.maskedMemberId}</small>
                       {item.patientRevision !== item.currentPatientRevision && (
                         <small>Patient record updated since submission</small>
@@ -186,6 +192,7 @@ export function VerificationWorkspace({ clinic }: { clinic: Clinic }) {
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [revision, setRevision] = useState(0);
   const cursor = cursors.at(-1) ?? null;
+  const [selected, setSelected] = useState<string | null>(null);
 
   function apply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -201,6 +208,7 @@ export function VerificationWorkspace({ clinic }: { clinic: Clinic }) {
       ? { searchBy: searchBy as Search["searchBy"], query: term }
       : null;
     setQuery({ filters, search });
+    setSelected(null);
     setCursors([null]);
     setRevision((value) => value + 1);
   }
@@ -256,6 +264,14 @@ export function VerificationWorkspace({ clinic }: { clinic: Clinic }) {
         </label>
         <button type="submit">Apply filters</button>
       </form>
+      {selected && (
+        <VerificationDetailPanel
+          key={clinic.id + ":" + selected}
+          clinic={clinic}
+          id={selected}
+          onClose={() => setSelected(null)}
+        />
+      )}
       <WorklistResults
         key={clinic.id + ":" + revision + ":" + (cursor ?? "first")}
         clinic={clinic}
@@ -267,6 +283,7 @@ export function VerificationWorkspace({ clinic }: { clinic: Clinic }) {
             : undefined
         }
         next={(value) => setCursors((items) => [...items, value])}
+        select={setSelected}
       />
     </div>
   );
