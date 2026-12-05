@@ -256,9 +256,18 @@ test("restricted workers claim distinct jobs and atomically audit ownership", as
     recoverVerificationLeases(worker),
     recoverVerificationLeases(other),
   ]);
-  assert.equal(sweeps.reduce((n, r) => n + r.needsReview, 0), 1);
-  assert.equal(sweeps.reduce((n, r) => n + r.exhausted, 0), 1);
-  assert.equal(sweeps.reduce((n, r) => n + r.requeued, 0), 0);
+  assert.equal(
+    sweeps.reduce((n, r) => n + r.needsReview, 0),
+    1,
+  );
+  assert.equal(
+    sweeps.reduce((n, r) => n + r.exhausted, 0),
+    1,
+  );
+  assert.equal(
+    sweeps.reduce((n, r) => n + r.requeued, 0),
+    0,
+  );
   for (const [lease, state, failure] of [
     [second, "NEEDS_REVIEW", "LEASE_EXPIRED"],
     [third, "FAILED", "ATTEMPTS_EXHAUSTED"],
