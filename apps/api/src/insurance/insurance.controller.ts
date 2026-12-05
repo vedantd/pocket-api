@@ -18,7 +18,10 @@ import {
   TenantAccessGuard,
 } from "../organizations/tenant-access.guard";
 import type { TenantRequest } from "../organizations/tenant-access.guard";
-import { CreateInsurancePolicyDto, ListPolicyHistoryDto } from "./insurance.dto";
+import {
+  CreateInsurancePolicyDto,
+  ListPolicyHistoryDto,
+} from "./insurance.dto";
 import { InsuranceService } from "./insurance.service";
 
 @ApiTags("insurance")

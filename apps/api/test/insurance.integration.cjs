@@ -171,7 +171,10 @@ test("restricted insurance HTTP endpoints mask identifiers and serialize priorit
     request("POST", disable, owner.cookie),
     request("POST", disable, owner.cookie),
   ]);
-  assert.deepEqual(concurrent.map((r) => r.status), [201, 201]);
+  assert.deepEqual(
+    concurrent.map((r) => r.status),
+    [201, 201],
+  );
   for (const response of concurrent) {
     assert.equal((await response.json()).enabled, false);
   }

@@ -186,7 +186,8 @@ export class InsuranceService {
         const rows = result.rows.slice(0, 50);
         return {
           policies: rows.map(summary),
-          nextCursor: result.rows.length > 50 ? (rows.at(-1)?.id ?? null) : null,
+          nextCursor:
+            result.rows.length > 50 ? (rows.at(-1)?.id ?? null) : null,
         };
       },
     );
