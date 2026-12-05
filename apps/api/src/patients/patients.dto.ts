@@ -47,3 +47,12 @@ export class ListPatientsDto {
   @IsUUID("4")
   after?: string;
 }
+
+export class SearchPatientsDto extends ListPatientsDto {
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === "string" ? value.trim() : value,
+  )
+  @IsString()
+  @Length(2, 100)
+  query!: string;
+}

@@ -210,4 +210,39 @@ test("restricted HTTP patient endpoints enforce role, tenancy, dates and paginat
   assert.deepEqual(corrections.rows, [
     { actor_id: owner.id, resource_id: patient.id },
   ]);
+  const search = path(a) + "/search";
+  const matching = await request("POST", search, viewer.cookie, {
+    query: "  corrected patient  ",
+  });
+  assert.equal(matching.status, 200);
+  const matched = await matching.json();
+  assert.deepEqual(matched.patients.map((p) => p.id), [patient.id]);
+  assert.equal(matched.nextCursor, null);
+  const reversed = await request("POST", search, viewer.cookie, {
+    query: "Patient corrected",
+  });
+  assert.equal(reversed.status, 200);
+  assert.equal((await reversed.json()).patients[0].id, patient.id);
+  for (const query of ["%%", "__", "x' OR 1=1 --"]) {
+    const response = await request("POST", search, owner.cookie, { query });
+    assert.equal(response.status, 200);
+    assert.deepEqual((await response.json()).patients, []);
+  }
+  assert.equal(
+    (await request("POST", search, owner.cookie, { query: "a" })).status,
+    400,
+  );
+  assert.equal(
+    (
+      await request("POST", path(b) + "/search", viewer.cookie, {
+        query: "corrected",
+      })
+    ).status,
+    403,
+  );
+  const foreign = await request("POST", path(b) + "/search", owner.cookie, {
+    query: "corrected",
+  });
+  assert.equal(foreign.status, 200);
+  assert.deepEqual((await foreign.json()).patients, []);
 });
