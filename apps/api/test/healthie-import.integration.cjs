@@ -1,0 +1,240 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { randomUUID } = require("node:crypto");
+const { resolve } = require("node:path");
+const { Database } = require("../dist/database/database");
+const { migrate } = require("../dist/database/migrate");
+const { TenantDatabase } = require("../dist/database/tenant-database");
+
+const {
+  readHealthieConnectionScope,
+} = require("../dist/ehr/providers/healthie/healthie-context");
+
+const {
+  importHealthieVisit,
+} = require("../dist/ehr/providers/healthie/healthie-import");
+
+const url = process.env.TEST_DATABASE_URL;
+if (!url) throw new Error("TEST_DATABASE_URL is required");
+
+test("Healthie clinical import commits source history atomically and rejects stale changes", async (t) => {
+  await migrate(url, resolve(__dirname, "../migrations"));
+  const admin = new Database(url);
+  const role = "ehr_config_" + randomUUID().replaceAll("-", "");
+  const password = randomUUID().replaceAll("-", "");
+  await admin.query(
+    `CREATE ROLE "${role}" LOGIN PASSWORD '${password}' IN ROLE clearcheck_api`,
+  );
+  const runtime = new URL(url);
+  runtime.username = role;
+  runtime.password = password;
+  const db = new Database(runtime.toString());
+  t.after(async () => {
+    try {
+      await db.onApplicationShutdown();
+      await admin.query(`DROP ROLE "${role}"`);
+    } finally {
+      await admin.onApplicationShutdown();
+    }
+  });
+
+  const actor = randomUUID();
+  const a = randomUUID();
+  const b = randomUUID();
+  await admin.query(
+    "INSERT INTO app.users (id,email,password_hash,email_verified_at) VALUES ($1,$2,'synthetic',now())",
+    [actor, actor + "@example.invalid"],
+  );
+  await admin.query(
+    "INSERT INTO app.organizations (id,name,npi,created_by) VALUES ($1,'EHR A','1234567893',$3),($2,'EHR B','1234567893',$3)",
+    [a, b, actor],
+  );
+  await admin.query(
+    "INSERT INTO app.organization_memberships (organization_id,user_id,role) VALUES ($1,$3,'owner'),($2,$3,'owner')",
+    [a, b, actor],
+  );
+  const tenant = new TenantDatabase(db);
+  const run = (org, fn) => tenant.run(actor, org, "organization:manage", fn);
+  const connection = async (org) =>
+    run(org, async (c) => {
+      const result = await c.query(
+        "INSERT INTO app.ehr_connections (organization_id,source_key) VALUES ($1,'healthie') RETURNING id",
+        [org],
+      );
+      return result.rows[0].id;
+    });
+  const first = await connection(a);
+  const second = await connection(b);
+  const external = randomUUID();
+  const credential = randomUUID();
+  const configure = (org, id, source, reference, environment = "sandbox") =>
+    run(org, (c) =>
+      c.query(
+        `INSERT INTO app.ehr_connection_configurations
+          (organization_id,connection_id,provider,environment,external_organization_id,credential_reference)
+          VALUES ($1,$2,'healthie',$3,$4,$5)`,
+        [org, id, environment, source, reference],
+      ),
+    );
+  await configure(a, first, external, credential);
+  await assert.rejects(configure(b, second, external, randomUUID()), {
+    code: "23505",
+  });
+  await assert.rejects(configure(b, second, randomUUID(), credential), {
+    code: "23505",
+  });
+  await assert.rejects(
+    configure(b, second, randomUUID(), randomUUID(), "production"),
+    { code: "23514" },
+  );
+  await assert.rejects(configure(a, second, randomUUID(), randomUUID()), {
+    code: "23503",
+  });
+  await configure(b, second, randomUUID(), randomUUID());
+
+  const payer = (org, id, provider = "mock", payerId = "MOCK") =>
+    run(org, (c) =>
+      c.query(
+        `INSERT INTO app.ehr_payer_mappings
+          (organization_id,connection_id,external_plan_id,external_payer_id,
+           eligibility_provider,eligibility_payer_id,payer_name)
+          VALUES ($1,$2,'plan-1','payer-1',$3,$4,'Synthetic payer')`,
+        [org, id, provider, payerId],
+      ),
+    );
+  const service = (org, id, type = "PT") =>
+    run(org, (c) =>
+      c.query(
+        `INSERT INTO app.ehr_service_mappings
+          (organization_id,connection_id,external_type_id,service_type,time_zone)
+          VALUES ($1,$2,'type-1',$3,'America/New_York')`,
+        [org, id, type],
+      ),
+    );
+  await payer(a, first);
+  await payer(b, second);
+  await service(a, first);
+  await service(b, second);
+  await assert.rejects(payer(a, second), { code: "23503" });
+  await assert.rejects(service(a, second), { code: "23503" });
+  await assert.rejects(payer(a, first, "stedi", "MOCK"), { code: "23514" });
+  await assert.rejects(service(a, first, "UNKNOWN"), { code: "23514" });
+
+  const scope = await readHealthieConnectionScope(tenant, actor, a, first);
+  assert.deepEqual(scope, {
+    connectionId: first,
+    externalOrganizationId: external,
+    credentialReference: credential,
+  });
+  const now = new Date("2026-12-05T12:00:00Z");
+  const patient = {
+    externalId: "200",
+    active: true,
+    firstName: "Synthetic",
+    lastName: "Patient",
+    dateOfBirth: "1990-02-28",
+  };
+  const policy = {
+    externalId: "300",
+    externalPatientId: "200",
+    externalPlanId: "plan-1",
+    sourcePayerId: "payer-1",
+    sourcePayerName: "Synthetic payer",
+    memberId: "TEST-ACTIVE",
+    groupNumber: null,
+    sourceRelationship: "Self",
+    subscriberFirstName: "Synthetic",
+    subscriberLastName: "Patient",
+    subscriberDateOfBirth: "1990-02-28",
+    sourcePriority: "primary",
+    effectiveStart: null,
+    effectiveEnd: null,
+    sourceUpdatedAt: "2026-12-01T12:00:00.123456789Z",
+  };
+  const appointment = {
+    externalId: "500",
+    externalPatientId: "200",
+    externalTypeId: "type-1",
+    scheduledAt: "2026-12-08T15:00:00Z",
+    sourceUpdatedAt: "2026-12-01T12:00:00.123456789Z",
+    sourceStatus: null,
+    providerConfirmed: true,
+    clientConfirmed: true,
+  };
+  const perform = (p = policy, visit = appointment, org = a, ctx = scope) =>
+    importHealthieVisit(
+      tenant,
+      actor,
+      org,
+      ctx,
+      patient,
+      [p],
+      visit,
+      now,
+    );
+  const history = async () => {
+    const result = await run(a, (c) =>
+      c.query(
+        `SELECT resource_type,source_revision FROM app.ehr_source_revisions
+         ORDER BY resource_type,source_revision`,
+      ),
+    );
+    return result.rows;
+  };
+
+  const [one, two] = await Promise.all([perform(), perform()]);
+  assert.equal(one.kind, "IMPORTED");
+  assert.equal(two.kind, "IMPORTED");
+  assert.equal(one.appointmentId, two.appointmentId);
+  assert.equal(one.patientId, two.patientId);
+  assert.equal(one.policyId, two.policyId);
+  assert.equal(Number(one.createdAppointment) + Number(two.createdAppointment), 1);
+  assert.equal((await history()).length, 2);
+
+  const newer = "2026-12-01T12:00:00.123456790Z";
+  const unchanged = await perform(
+    { ...policy, sourceUpdatedAt: newer },
+    { ...appointment, sourceUpdatedAt: newer },
+  );
+  assert.equal(unchanged.kind, "IMPORTED");
+  assert.equal(unchanged.appointmentId, one.appointmentId);
+  assert.equal(unchanged.createdAppointment, false);
+  assert.equal((await history()).length, 4);
+
+  assert.deepEqual(await perform(), {
+    kind: "REVIEW",
+    reason: "SOURCE_REVISION_REJECTED",
+  });
+  const later = "2026-12-01T12:00:00.123456791Z";
+  assert.deepEqual(
+    await perform(
+      { ...policy, sourceUpdatedAt: later, memberId: "CHANGED" },
+      { ...appointment, sourceUpdatedAt: later },
+    ),
+    { kind: "REVIEW", reason: "CLINICAL_CONFLICT" },
+  );
+  assert.equal((await history()).length, 4);
+  await assert.rejects(perform(policy, appointment, b), (error) =>
+    error.getStatus() === 404,
+  );
+  assert.equal(
+    (await run(b, (c) => c.query("SELECT * FROM app.ehr_source_revisions")))
+      .rowCount,
+    0,
+  );
+  assert.equal(
+    (await db.query("SELECT * FROM app.ehr_source_revisions")).rowCount,
+    0,
+  );
+  await assert.rejects(
+    run(a, (c) =>
+      c.query("DELETE FROM app.ehr_source_revisions"),
+    ),
+    { code: "42501" },
+  );
+  const clinical = await admin.query(
+    "SELECT member_id FROM app.insurance_policies WHERE id = $1",
+    [one.policyId],
+  );
+  assert.deepEqual(clinical.rows, [{ member_id: policy.memberId }]);
+});
