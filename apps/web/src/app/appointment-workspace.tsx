@@ -279,17 +279,18 @@ function AppointmentResults({
   serviceDate,
   previous,
   next,
+  onNotice,
 }: {
   clinic: Clinic;
   cursor: string | null;
   serviceDate: string;
   previous: (() => void) | undefined;
   next: (id: string) => void;
+  onNotice: (message: string) => void;
 }) {
   const [page, setPage] = useState<AppointmentPage | null>(null);
   const [failed, setFailed] = useState(false);
   const [selected, setSelected] = useState<Appointment | null>(null);
-  const [notice, setNotice] = useState("");
   const [reload, setReload] = useState(0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: reload requests a fresh list after a confirmed mutation.
   useEffect(() => {
@@ -311,7 +312,6 @@ function AppointmentResults({
   if (!page) return <output>Loading appointments…</output>;
   return (
     <>
-      {notice && <output className="profile-notice">{notice}</output>}
       {selected && (
         <AppointmentDetail
           key={selected.id + ":" + selected.revision}
@@ -319,7 +319,7 @@ function AppointmentResults({
           appointment={selected}
           onChanged={(updated) => {
             setSelected(updated);
-            setNotice(
+            onNotice(
               updated.status === "cancelled"
                 ? "Appointment cancelled."
                 : "Appointment rescheduled.",
@@ -443,6 +443,7 @@ export function AppointmentWorkspace({ clinic }: { clinic: Clinic }) {
             value={serviceDate}
             onChange={(event) => {
               setServiceDate(event.target.value);
+              setNotice("");
               refresh();
             }}
           />
@@ -451,6 +452,7 @@ export function AppointmentWorkspace({ clinic }: { clinic: Clinic }) {
           type="button"
           onClick={() => {
             setServiceDate("");
+            setNotice("");
             refresh();
           }}
         >
@@ -483,6 +485,7 @@ export function AppointmentWorkspace({ clinic }: { clinic: Clinic }) {
             : undefined
         }
         next={(value) => setCursors((items) => [...items, value])}
+        onNotice={setNotice}
       />
     </div>
   );
