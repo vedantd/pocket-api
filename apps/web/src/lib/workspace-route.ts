@@ -28,9 +28,13 @@ const uuid =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function supportsRecord(view: WorkspaceView): boolean {
-  return ["patients", "verifications", "eligibility", "benefits"].includes(
-    view,
-  );
+  return [
+    "patients",
+    "verifications",
+    "eligibility",
+    "benefits",
+    "appointments",
+  ].includes(view);
 }
 
 export function readWorkspaceRoute(search: string): WorkspaceRoute {
