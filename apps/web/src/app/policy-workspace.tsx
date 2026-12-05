@@ -60,7 +60,7 @@ function PolicyForm({
       return;
     }
     const groupNumber = read("groupNumber");
-    const base = {
+    const base: Omit<PolicyInput, "relationship"> = {
       payerId,
       payerName,
       memberId,
