@@ -67,6 +67,11 @@ export function healthieMappingCandidates(batch: Batch) {
   } as const;
 }
 
+export type ObservedMappingCandidates = Extract<
+  ReturnType<typeof healthieMappingCandidates>,
+  { kind: "CANDIDATES" }
+>;
+
 export interface MappingConfirmation {
   externalPlanId: string;
   sourcePayerId: string;
@@ -104,12 +109,30 @@ export async function confirmHealthieMapping(
   batch: Batch,
   input: MappingConfirmation,
 ) {
+  return confirmObservedHealthieMapping(
+    tenant,
+    actorId,
+    organizationId,
+    scope,
+    healthieMappingCandidates(batch),
+    input,
+  );
+}
+
+// Candidates must be derived and retained exclusively by the trusted server.
+export async function confirmObservedHealthieMapping(
+  tenant: TenantDatabase,
+  actorId: string,
+  organizationId: string,
+  scope: HealthieConnectionScope,
+  candidates: ReturnType<typeof healthieMappingCandidates>,
+  input: MappingConfirmation,
+) {
   return tenant.run(
     actorId,
     organizationId,
     "organization:manage",
     async (client) => {
-      const candidates = healthieMappingCandidates(batch);
       if (
         candidates.kind !== "CANDIDATES" ||
         input.externalPlanId !== candidates.payer.externalPlanId ||
