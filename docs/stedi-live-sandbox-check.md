@@ -70,3 +70,14 @@ References:
 - https://www.stedi.com/docs/healthcare/eligibility-troubleshooting
 - https://www.stedi.com/docs/healthcare/api-reference/mock-requests-eligibility-checks
 - https://www.stedi.com/blog/introducing-our-redesigned-json-real-time-eligibility-check-api
+
+## Validated synthetic identity
+
+The exact published subscriber-only fixture (Jane Doe, UHC123456) was
+accepted in authenticated run 47560335431. The earlier John Doe example
+was rejected as a subscriber error in the dated checkpoint. The sandbox
+worker allowlist and connectivity probe now use the validated identity.
+The sandbox entrypoints require a test_ key in addition to explicit
+sandbox attestation. The date-specific coverage normalizer is unchanged;
+acceptance of an undated request does not prove coverage on a service date.
+No automatic live call is triggered by this code change.
