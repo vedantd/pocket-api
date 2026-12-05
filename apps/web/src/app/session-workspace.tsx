@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import { EntryFrame } from "./entry-frame";
 import {
   ApiError,
   completeRegistration,
@@ -13,6 +14,7 @@ import {
   startRegistration,
 } from "../lib/api";
 import type { Actor, Clinic } from "../lib/api";
+import { ClinicShell } from "./clinic-shell";
 
 type Screen = "login" | "register" | "verify";
 type Session =
@@ -55,6 +57,7 @@ export function SessionWorkspace() {
   const [notice, setNotice] = useState("");
   const [selected, setSelected] = useState("");
   const [creating, setCreating] = useState(false);
+  const [opened, setOpened] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -66,7 +69,12 @@ export function SessionWorkspace() {
 
   async function refresh() {
     setSession({ state: "loading" });
-    setSession(await loadSession());
+    const result = await loadSession();
+    if (result.state !== "authenticated") {
+      setSelected("");
+      setOpened(false);
+    }
+    setSession(result);
   }
 
   async function run(operation: () => Promise<void>) {
@@ -130,18 +138,36 @@ export function SessionWorkspace() {
     });
   }
 
+  function signOut() {
+    void run(async () => {
+      await logout();
+      setSelected("");
+      setCreating(false);
+      setOpened(false);
+      setEmail("");
+      changeScreen("login");
+      setSession({ state: "anonymous" });
+    });
+  }
+
   if (session.state === "loading") {
-    return <output>Checking your session…</output>;
+    return (
+      <EntryFrame>
+        <output>Checking your session…</output>
+      </EntryFrame>
+    );
   }
   if (session.state === "unavailable") {
     return (
-      <div className="stack">
-        <h2>Service unavailable</h2>
-        <p>The API could not be reached. Check your local setup.</p>
-        <button type="button" onClick={() => void refresh()}>
-          Retry
-        </button>
-      </div>
+      <EntryFrame>
+        <div className="stack">
+          <h2>Service unavailable</h2>
+          <p>The API could not be reached. Check your local setup.</p>
+          <button type="button" onClick={() => void refresh()}>
+            Retry
+          </button>
+        </div>
+      </EntryFrame>
     );
   }
   const feedback = (
@@ -156,174 +182,192 @@ export function SessionWorkspace() {
   );
   if (session.state === "anonymous") {
     return (
-      <div className="stack">
-        <p className="eyebrow">ACCOUNT ACCESS</p>
-        <h2>
-          {screen === "login"
-            ? "Sign in"
-            : screen === "register"
-              ? "Create your account"
-              : "Verify your email"}
-        </h2>
-        {feedback}
-        <form key={screen} className="stack" onSubmit={authenticate}>
-          {screen !== "verify" && (
-            <label>
-              Email
-              <input
-                name="email"
-                type="email"
-                autoComplete="email"
-                defaultValue={email}
-                maxLength={254}
-                required
-              />
-            </label>
-          )}
-          {screen === "verify" && (
-            <label>
-              Registration code
-              <input
-                name="token"
-                autoComplete="one-time-code"
-                pattern="[A-Za-z0-9_-]{43}"
-                required
-              />
-            </label>
-          )}
-          {screen !== "register" && (
-            <label>
-              Password
-              <input
-                name="password"
-                type="password"
-                autoComplete={
-                  screen === "login" ? "current-password" : "new-password"
-                }
-                minLength={12}
-                maxLength={128}
-                required
-              />
-            </label>
-          )}
-          <button type="submit" disabled={busy}>
-            {busy
-              ? "Working…"
-              : screen === "login"
-                ? "Sign in"
-                : screen === "register"
-                  ? "Send verification code"
-                  : "Complete registration"}
-          </button>
-        </form>
-        <button
-          className="secondary"
-          type="button"
-          disabled={busy}
-          onClick={() =>
-            changeScreen(screen === "login" ? "register" : "login")
-          }
-        >
-          {screen === "login" ? "Create an account" : "Back to sign in"}
-        </button>
-        {screen === "login" && (
+      <EntryFrame>
+        <div className="stack">
+          <p className="eyebrow">ACCOUNT ACCESS</p>
+          <h2>
+            {screen === "login"
+              ? "Sign in"
+              : screen === "register"
+                ? "Create your account"
+                : "Verify your email"}
+          </h2>
+          {feedback}
+          <form key={screen} className="stack" onSubmit={authenticate}>
+            {screen !== "verify" && (
+              <label>
+                Email
+                <input
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  defaultValue={email}
+                  maxLength={254}
+                  required
+                />
+              </label>
+            )}
+            {screen === "verify" && (
+              <label>
+                Registration code
+                <input
+                  name="token"
+                  autoComplete="one-time-code"
+                  pattern="[A-Za-z0-9_-]{43}"
+                  required
+                />
+              </label>
+            )}
+            {screen !== "register" && (
+              <label>
+                Password
+                <input
+                  name="password"
+                  type="password"
+                  autoComplete={
+                    screen === "login" ? "current-password" : "new-password"
+                  }
+                  minLength={12}
+                  maxLength={128}
+                  required
+                />
+              </label>
+            )}
+            <button type="submit" disabled={busy}>
+              {busy
+                ? "Working…"
+                : screen === "login"
+                  ? "Sign in"
+                  : screen === "register"
+                    ? "Send verification code"
+                    : "Complete registration"}
+            </button>
+          </form>
           <button
             className="secondary"
             type="button"
             disabled={busy}
-            onClick={() => changeScreen("verify")}
+            onClick={() =>
+              changeScreen(screen === "login" ? "register" : "login")
+            }
           >
-            I have a registration code
+            {screen === "login" ? "Create an account" : "Back to sign in"}
           </button>
-        )}
-        <p className="small">
-          Local demo: use a synthetic email ending in .invalid and retrieve the
-          code from Mailpit at localhost:8025.
-        </p>
-      </div>
+          {screen === "login" && (
+            <button
+              className="secondary"
+              type="button"
+              disabled={busy}
+              onClick={() => changeScreen("verify")}
+            >
+              I have a registration code
+            </button>
+          )}
+          <p className="small">
+            Local demo: use a synthetic email ending in .invalid and retrieve
+            the code from Mailpit at localhost:8025.
+          </p>
+        </div>
+      </EntryFrame>
     );
   }
 
   const clinic = session.clinics.find((item) => item.id === selected);
+  if (clinic && opened) {
+    return (
+      <>
+        {feedback}
+        <ClinicShell
+          actor={session.actor}
+          clinic={clinic}
+          clinics={session.clinics}
+          busy={busy}
+          onSwitch={setSelected}
+          onManage={() => setOpened(false)}
+          onRefresh={() => void refresh()}
+          onLogout={signOut}
+        />
+      </>
+    );
+  }
   return (
-    <div className="stack">
-      <p className="eyebrow">CLINIC ACCESS</p>
-      <h2>{clinic ? clinic.name : "Choose a clinic"}</h2>
-      <p className="small">Signed in as {session.actor.email}</p>
-      {feedback}
-      {session.clinics.length > 0 && (
-        <label>
-          Clinic
-          <select
-            value={selected}
+    <EntryFrame>
+      <div className="stack">
+        <p className="eyebrow">CLINIC ACCESS</p>
+        <h2>{clinic ? clinic.name : "Choose a clinic"}</h2>
+        <p className="small">Signed in as {session.actor.email}</p>
+        {feedback}
+        {session.clinics.length > 0 && (
+          <label>
+            Clinic
+            <select
+              value={selected}
+              disabled={busy}
+              onChange={(event) => setSelected(event.target.value)}
+            >
+              <option value="">Select a clinic</option>
+              {session.clinics.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name} ({item.role})
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {clinic && (
+          <div className="selection">
+            <strong>{clinic.name}</strong>
+            <span>
+              NPI {clinic.npi} · {clinic.role}
+            </span>
+            <button
+              type="button"
+              onClick={() => setOpened(true)}
+              disabled={busy}
+            >
+              Open workspace
+            </button>
+          </div>
+        )}
+        {creating || session.clinics.length === 0 ? (
+          <form className="stack" onSubmit={addClinic}>
+            <label>
+              Clinic name
+              <input name="name" maxLength={120} required />
+            </label>
+            <label>
+              Synthetic NPI
+              <input
+                name="npi"
+                inputMode="numeric"
+                pattern="[0-9]{10}"
+                placeholder="1234567893"
+                required
+              />
+            </label>
+            <button type="submit" disabled={busy}>
+              {busy ? "Creating…" : "Create clinic"}
+            </button>
+          </form>
+        ) : (
+          <button
+            className="secondary"
+            type="button"
             disabled={busy}
-            onChange={(event) => setSelected(event.target.value)}
+            onClick={() => setCreating(true)}
           >
-            <option value="">Select a clinic</option>
-            {session.clinics.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name} ({item.role})
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {clinic && (
-        <div className="selection">
-          <strong>{clinic.name}</strong>
-          <span>
-            NPI {clinic.npi} · {clinic.role}
-          </span>
-          <span>The verification dashboard is the next release.</span>
-        </div>
-      )}
-      {creating || session.clinics.length === 0 ? (
-        <form className="stack" onSubmit={addClinic}>
-          <label>
-            Clinic name
-            <input name="name" maxLength={120} required />
-          </label>
-          <label>
-            Synthetic NPI
-            <input
-              name="npi"
-              inputMode="numeric"
-              pattern="[0-9]{10}"
-              placeholder="1234567893"
-              required
-            />
-          </label>
-          <button type="submit" disabled={busy}>
-            {busy ? "Creating…" : "Create clinic"}
+            Create another clinic
           </button>
-        </form>
-      ) : (
+        )}
         <button
           className="secondary"
           type="button"
           disabled={busy}
-          onClick={() => setCreating(true)}
+          onClick={signOut}
         >
-          Create another clinic
+          Sign out
         </button>
-      )}
-      <button
-        className="secondary"
-        type="button"
-        disabled={busy}
-        onClick={() =>
-          void run(async () => {
-            await logout();
-            setSelected("");
-            setCreating(false);
-            setEmail("");
-            changeScreen("login");
-            setSession({ state: "anonymous" });
-          })
-        }
-      >
-        Sign out
-      </button>
-    </div>
+      </div>
+    </EntryFrame>
   );
 }
