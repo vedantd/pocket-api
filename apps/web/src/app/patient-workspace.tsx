@@ -295,6 +295,7 @@ function PatientDetails({
               clinic={clinic}
               patientId={patient.id}
               onChanged={() => setPolicyRevision((value) => value + 1)}
+              onVerify={() => setTab("actions")}
             />
           )}
           {tab === "actions" && (
