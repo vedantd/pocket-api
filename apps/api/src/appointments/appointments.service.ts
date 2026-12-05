@@ -55,7 +55,10 @@ function parseInstant(input: ScheduleDto): Date {
   return instant;
 }
 
-async function requireZone(client: PoolClient, timeZone: string): Promise<void> {
+async function requireZone(
+  client: PoolClient,
+  timeZone: string,
+): Promise<void> {
   const zone = await client.query(
     "SELECT name FROM pg_catalog.pg_timezone_names WHERE name = $1",
     [timeZone],
@@ -117,7 +120,12 @@ export class AppointmentsService {
       "clinic:write",
       async (client) => {
         await requireZone(client, input.timeZone);
-        await lockEnabledPolicy(client, organizationId, input.patientId, input.policyId);
+        await lockEnabledPolicy(
+          client,
+          organizationId,
+          input.patientId,
+          input.policyId,
+        );
         const result = await client.query<AppointmentRow>(
           `INSERT INTO app.appointments
            (organization_id,patient_id,policy_id,scheduled_at,time_zone,service_date,service_type)
@@ -159,7 +167,12 @@ export class AppointmentsService {
       organizationId,
       "clinic:write",
       async (client) => {
-        await lockScheduledAppointment(client, organizationId, appointmentId, revision);
+        await lockScheduledAppointment(
+          client,
+          organizationId,
+          appointmentId,
+          revision,
+        );
         const result = await client.query<AppointmentRow>(
           `UPDATE app.appointments SET status = 'cancelled', revision = revision + 1
            WHERE organization_id = $1 AND id = $2 RETURNING ${fields}`,
@@ -209,7 +222,13 @@ export class AppointmentsService {
                service_date = ($3::timestamptz AT TIME ZONE $4)::date,
                policy_id = $5, revision = revision + 1
            WHERE organization_id = $1 AND id = $2 RETURNING ${fields}`,
-          [organizationId, appointmentId, instant.toISOString(), input.timeZone, input.policyId],
+          [
+            organizationId,
+            appointmentId,
+            instant.toISOString(),
+            input.timeZone,
+            input.policyId,
+          ],
         );
         const row = result.rows[0];
         if (!row) throw new Error("Appointment update returned no row");
