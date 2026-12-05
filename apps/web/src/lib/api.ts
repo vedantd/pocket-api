@@ -175,3 +175,34 @@ export async function startGoogleLink(password: string) {
 export function confirmGoogleLink() {
   return apiRequest<void>("/v1/auth/google/link/confirm", { method: "POST" });
 }
+
+export interface ActiveSession {
+  id: string;
+  createdAt: string;
+  expiresAt: string;
+  current: boolean;
+}
+
+export function listActiveSessions(signal?: AbortSignal) {
+  return apiRequest<{ sessions: ActiveSession[]; truncated: boolean }>(
+    "/v1/auth/sessions",
+    signal ? { signal } : {},
+  );
+}
+
+export function revokeSession(id: string) {
+  if (
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      id,
+    )
+  ) {
+    throw new Error("Invalid session identifier");
+  }
+  return apiRequest<void>("/v1/auth/sessions/" + id, { method: "DELETE" });
+}
+
+export function revokeOtherSessions() {
+  return apiRequest<void>("/v1/auth/sessions/revoke-others", {
+    method: "POST",
+  });
+}
