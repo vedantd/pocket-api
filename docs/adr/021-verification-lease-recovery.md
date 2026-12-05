@@ -1,0 +1,7 @@
+# Expired verification lease recovery
+
+Recovery is a bounded command over at most 50 expired PROCESSING rows, ordered by expiry and acquired with SKIP LOCKED. Concurrent sweepers cannot apply the same transition twice. The same row lock serializes recovery with dispatch and completion; the database clock defines expiry. All recovered rows lose their old lease capability, and each transition writes its SYSTEM audit event in the transaction.
+
+An expired lease without dispatch intent can safely requeue: attempt one delays five seconds, attempt two delays thirty seconds, attempt three terminates FAILED with ATTEMPTS_EXHAUSTED. The next claim increments the attempt count and issues a fresh token. An expired lease with dispatch intent always enters NEEDS_REVIEW with LEASE_EXPIRED and UNKNOWN coverage, regardless of attempts; it never requeues automatically. A provider may already have received the request, so automatic repeat would be unsafe. Recovery is deliberately conservative even when the worker crashed immediately after committing intent.
+
+The command returns only counts, grants EXECUTE only to the worker, and does not expose clinical inputs. A worker loop and its periodic sweeps, runtime snapshot validation, normalized result persistence, and bounded provider I/O remain separate increments. A fencing token protects durable transitions, not exactly-once external execution. Synthetic data only.
