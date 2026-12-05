@@ -3,6 +3,7 @@ import type { PoolClient } from "pg";
 export type AuditAction =
   | "PATIENT_CREATED"
   | "INSURANCE_POLICY_CREATED"
+  | "APPOINTMENT_CREATED"
   | "ORGANIZATION_CREATED"
   | "ORGANIZATION_RENAMED"
   | "INVITATION_CREATED"
