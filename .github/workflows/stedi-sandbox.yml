@@ -25,7 +25,7 @@ jobs:
           node-version-file: .nvmrc
       - run: npm ci
       - run: npm run build -w @clearcheck/api
-      - name: Validate fixed synthetic coverage through Stedi
+      - name: Validate fixed synthetic coverage and bounded Stedi diagnostics
         env:
           NODE_ENV: development
           STEDI_SANDBOX_CONFIRMED: 'true'
