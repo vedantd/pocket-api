@@ -12,6 +12,9 @@ export async function withWorkers(database, count, operation) {
     throw new Error("Harness supports one or two synthetic workers");
   }
   const workers = [];
+  let result;
+  let failure;
+  let failed = false;
   try {
     for (let index = 0; index < count; index++) {
       const child = spawn(process.execPath, [entry], {
@@ -22,22 +25,20 @@ export async function withWorkers(database, count, operation) {
         }),
         stdio: "ignore",
       });
-      const state = { child, ended: false, failed: false };
+      const state = { child, ended: false };
       state.done = new Promise((resolve) => {
         child.once("error", () => {
-          state.failed = true;
           state.ended = true;
           resolve();
         });
-        child.once("exit", (code) => {
-          state.failed = code !== 0;
+        child.once("exit", () => {
           state.ended = true;
           resolve();
         });
       });
       workers.push(state);
     }
-    const result = await operation(() => {
+    result = await operation(() => {
       if (workers.some((worker) => worker.ended)) {
         throw new Error("Harness worker exited unexpectedly");
       }
@@ -45,24 +46,30 @@ export async function withWorkers(database, count, operation) {
     if (workers.some((worker) => worker.ended)) {
       throw new Error("Harness worker exited unexpectedly");
     }
-    return result;
+  } catch (error) {
+    failed = true;
+    failure = error;
   } finally {
     await Promise.all(
       workers.map(async (state) => {
         if (!state.ended) {
           state.child.kill("SIGTERM");
-          await Promise.race([state.done, delay(5000)]);
+          await Promise.race([state.done, delay(5000, undefined, { ref: false })]);
         }
         if (!state.ended) {
           state.child.kill("SIGKILL");
-          await Promise.race([state.done, delay(3000)]);
+          await Promise.race([state.done, delay(3000, undefined, { ref: false })]);
         }
       }),
     );
-    if (workers.some((worker) => !worker.ended)) {
-      // The database must not outlive the callback's worker processes.
-      // A failed shutdown is reported without child environment or output.
-      console.error("Harness worker shutdown deadline exceeded");
-    }
   }
+  if (workers.some((worker) => !worker.ended)) {
+    const cleanup = new Error("Harness worker shutdown deadline exceeded");
+    if (failed) {
+      throw new AggregateError([failure, cleanup], "Worker scenario failed");
+    }
+    throw cleanup;
+  }
+  if (failed) throw failure;
+  return result;
 }
