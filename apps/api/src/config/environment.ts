@@ -1,6 +1,12 @@
 import { isIP } from "node:net";
 import { validateDatabaseUrl } from "./database-url";
 
+export interface GoogleOAuthConfig {
+  clientId: string;
+  clientSecret: string;
+  redirectUri: string;
+}
+
 export interface Environment {
   port: number;
   host: string;
@@ -12,6 +18,7 @@ export interface Environment {
   mailpitUrl: string;
   resendApiKey: string;
   emailFrom: string;
+  google: GoogleOAuthConfig | null;
 }
 
 export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
@@ -82,6 +89,24 @@ export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
   if (nodeEnv === "production" && (!resendApiKey || !emailFrom)) {
     throw new Error("Production requires a configured email delivery provider");
   }
+  const googleClientId = env.GOOGLE_CLIENT_ID ?? "";
+  const googleClientSecret = env.GOOGLE_CLIENT_SECRET ?? "";
+  if (
+    Boolean(googleClientId) !== Boolean(googleClientSecret) ||
+    (googleClientId &&
+      (!/^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(googleClientId) ||
+        googleClientId.length > 255 ||
+        !/^[!-~]{1,512}$/.test(googleClientSecret)))
+  ) {
+    throw new Error("Invalid Google OAuth configuration");
+  }
+  const google = googleClientId
+    ? {
+        clientId: googleClientId,
+        clientSecret: googleClientSecret,
+        redirectUri: appOrigin + "/v1/auth/google/callback",
+      }
+    : null;
   return {
     port,
     host: env.HOST ?? "0.0.0.0",
@@ -93,5 +118,6 @@ export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
     mailpitUrl,
     resendApiKey,
     emailFrom,
+    google,
   };
 }
