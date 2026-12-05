@@ -9,7 +9,10 @@ import {
 } from "../lib/verifications";
 import type { VerificationDetail as Detail } from "../lib/verifications";
 
-function Result({ clinicId, id }: { clinicId: string; id: string }) {
+import { LinkedCheck } from "./linked-check";
+
+function Result({ clinic, id }: { clinic: Clinic; id: string }) {
+  const clinicId = clinic.id;
   const [detail, setDetail] = useState<Detail | null>(null);
   const [error, setError] = useState(false);
 
@@ -115,6 +118,16 @@ function Result({ clinicId, id }: { clinicId: string; id: string }) {
           )}
         </>
       )}
+      {detail.appointmentId &&
+        detail.executionState !== "QUEUED" &&
+        detail.executionState !== "PROCESSING" && (
+          <LinkedCheck
+            clinic={clinic}
+            appointmentId={detail.appointmentId}
+            parentId={detail.id}
+            fixedKind={detail.kind}
+          />
+        )}
       <p className="small">
         Synthetic verification only. Coverage does not guarantee payment.
       </p>
@@ -148,7 +161,7 @@ export function VerificationDetailPanel({
       </div>
       <Result
         key={clinic.id + ":" + id + ":" + revision}
-        clinicId={clinic.id}
+        clinic={clinic}
         id={id}
       />
     </section>
