@@ -1,0 +1,41 @@
+name: Design dependency preview
+on:
+  push:
+    branches: ['feat/design-system-controls']
+    paths:
+      - '.github/workflows/design-lock-preview.yml'
+permissions:
+  contents: read
+jobs:
+  lockfile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .nvmrc
+      - name: Generate pinned dependency lock
+        run: |
+          cp package-lock.json /tmp/original-lock.json
+          npm install --package-lock-only --ignore-scripts --save-exact -w @clearcheck/web @radix-ui/react-select@2.4.1
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const previous = JSON.parse(fs.readFileSync('/tmp/original-lock.json','utf8'));
+          const next = JSON.parse(fs.readFileSync('package-lock.json','utf8'));
+          const changed = {};
+          for (const [key,value] of Object.entries(next.packages)) {
+            if (JSON.stringify(value) !== JSON.stringify(previous.packages[key])) changed[key] = value;
+          }
+          const removed = Object.keys(previous.packages).filter(key => !(key in next.packages));
+          console.log('DESIGN_LOCK_PATCH:' + JSON.stringify({changed,removed}));
+          JS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: design-lock-preview
+          path: |
+            package-lock.json
+            apps/web/package.json
+          retention-days: 2
