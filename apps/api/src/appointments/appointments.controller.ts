@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Inject,
   Param,
   ParseUUIDPipe,
@@ -18,7 +19,12 @@ import {
   TenantAccessGuard,
 } from "../organizations/tenant-access.guard";
 import type { TenantRequest } from "../organizations/tenant-access.guard";
-import { CreateAppointmentDto, ListAppointmentsDto } from "./appointments.dto";
+import {
+  CancelAppointmentDto,
+  CreateAppointmentDto,
+  ListAppointmentsDto,
+  RescheduleAppointmentDto,
+} from "./appointments.dto";
 import { AppointmentsService } from "./appointments.service";
 
 @ApiTags("appointments")
@@ -40,6 +46,42 @@ export class AppointmentsController {
     return this.appointments.create(
       req.actor.userId,
       req.tenant.organizationId,
+      input,
+    );
+  }
+
+  @Post(":appointmentId/cancel")
+  @HttpCode(200)
+  @RequirePermission("clinic:write")
+  cancel(
+    @Req() req: TenantRequest,
+    @Param("appointmentId", new ParseUUIDPipe({ version: "4" }))
+    appointmentId: string,
+    @Body() input: CancelAppointmentDto,
+  ) {
+    if (!req.actor || !req.tenant) throw new UnauthorizedException();
+    return this.appointments.cancel(
+      req.actor.userId,
+      req.tenant.organizationId,
+      appointmentId,
+      input.revision,
+    );
+  }
+
+  @Post(":appointmentId/reschedule")
+  @HttpCode(200)
+  @RequirePermission("clinic:write")
+  reschedule(
+    @Req() req: TenantRequest,
+    @Param("appointmentId", new ParseUUIDPipe({ version: "4" }))
+    appointmentId: string,
+    @Body() input: RescheduleAppointmentDto,
+  ) {
+    if (!req.actor || !req.tenant) throw new UnauthorizedException();
+    return this.appointments.reschedule(
+      req.actor.userId,
+      req.tenant.organizationId,
+      appointmentId,
       input,
     );
   }
