@@ -280,12 +280,8 @@ test("EHR configurations and mappings are scoped, immutable and constrained", as
   );
 
   await assert.rejects(
-    registerLocalHealthieConnection(
-      tenant,
-      viewer,
-      a,
-      localEnv,
-      async () => assert.fail("Unauthorized local transport"),
+    registerLocalHealthieConnection(tenant, viewer, a, localEnv, async () =>
+      assert.fail("Unauthorized local transport"),
     ),
     (error) => error.getStatus() === 403,
   );

@@ -1,5 +1,6 @@
 import { ConflictException } from "@nestjs/common";
 import type { TenantDatabase } from "../../../database/tenant-database";
+import type { VerificationsService } from "../../../verifications/verifications.service";
 import { classifySourceRevision } from "../../domain/source-revision";
 import { importCanonicalVisitInTransaction } from "../../import-normalized-visit";
 import type {
@@ -14,7 +15,8 @@ import {
 import { prepareHealthieImportWithMapping } from "./healthie-import-plan";
 
 // Internal sandbox import. No routes, credential lookup, external traffic,
-// automatic dispatch or update of existing clinical records.
+// outbound dispatch or update of existing clinical records. Optional local
+// mock verification submission commits in the same transaction.
 export async function importHealthieVisit(
   tenant: TenantDatabase,
   actorId: string,
@@ -24,6 +26,10 @@ export async function importHealthieVisit(
   policies: readonly HealthiePolicyRecord[],
   appointment: HealthieAppointmentRecord,
   now: Date,
+  verifications?: Pick<
+    VerificationsService,
+    "submitHealthieCoverageInTransaction"
+  >,
 ) {
   try {
     return await tenant.run(
@@ -111,7 +117,16 @@ export async function importHealthieVisit(
             [organizationId, scope.connectionId, type, externalId, revision],
           );
         }
-        return imported;
+        if (!verifications) return imported;
+        const verification =
+          await verifications.submitHealthieCoverageInTransaction(
+            client,
+            actorId,
+            organizationId,
+            scope.connectionId,
+            imported.appointmentId,
+          );
+        return { ...imported, verification };
       },
     );
   } catch (error) {

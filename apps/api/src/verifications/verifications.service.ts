@@ -1,4 +1,5 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import type { PoolClient } from "pg";
 import {
   BadRequestException,
   ConflictException,
@@ -7,7 +8,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { recordAudit } from "../audit/record-audit";
-import { TenantDatabase } from "../database/tenant-database";
+import { establishTenant, TenantDatabase } from "../database/tenant-database";
 import { verificationCsv } from "./verification-csv";
 import { canonicalSubmission } from "./verification-input";
 import type { VerificationSnapshotV1 } from "./verification-input";
@@ -478,233 +479,347 @@ export class VerificationsService {
     );
   }
 
+  // Internal only: same transaction as the validated Healthie import.
+  // A distinct deterministic UUIDv8 key is stable across actors and replays.
+  async submitHealthieCoverageInTransaction(
+    client: PoolClient,
+    actorId: string,
+    organizationId: string,
+    connectionId: string,
+    appointmentId: string,
+  ) {
+    await establishTenant(
+      client,
+      actorId,
+      organizationId,
+      "eligibility:submit",
+    );
+    const hex = createHash("sha256")
+      .update("healthie-coverage-v1:" + connectionId + ":" + appointmentId)
+      .digest("hex");
+    const key =
+      hex.slice(0, 8) +
+      "-" +
+      hex.slice(8, 12) +
+      "-8" +
+      hex.slice(13, 16) +
+      "-a" +
+      hex.slice(17, 20) +
+      "-" +
+      hex.slice(20, 32);
+    return this.submitWithContext(
+      actorId,
+      organizationId,
+      key,
+      { appointmentId, kind: "COVERAGE", priority: "NORMAL" },
+      false,
+      { client, connectionId },
+    );
+  }
+
   private async submitWithContext(
     actorId: string,
     organizationId: string,
     key: string,
     input: SubmitVerificationDto,
     ehrDemo: boolean,
+    healthie?: { client: PoolClient; connectionId: string },
   ) {
     const { request, hash } = canonicalSubmission(
-      ehrDemo ? "ehr-demo-coverage-v1" : actorId,
+      healthie
+        ? "healthie-coverage-v1:" + healthie.connectionId
+        : ehrDemo
+          ? "ehr-demo-coverage-v1"
+          : actorId,
       input,
     );
+    const execute = async (client: PoolClient) => {
+      // Serialize identical keys before reading mutable clinical context.
+      // A hash collision only serializes unrelated keys, never merges them.
+      await client.query(
+        "SELECT pg_advisory_xact_lock(hashtextextended($1::text || ':' || $2::text, 738024))",
+        [organizationId, key],
+      );
+      const prior = await client.query<CheckRow & { request_hash: Buffer }>(
+        `SELECT ${fields},request_hash FROM app.verifications
+         WHERE organization_id = $1 AND idempotency_key = $2`,
+        [organizationId, key],
+      );
+      if (prior.rows[0]) {
+        if (!prior.rows[0].request_hash.equals(hash)) {
+          throw new ConflictException("Idempotency key already used");
+        }
+        return response(prior.rows[0]);
+      }
+
+      // Lock order: membership, appointment, policy, patient. No network I/O.
+      let appointment: AppointmentRow | undefined;
+      if (request.appointmentId) {
+        const result = await client.query<AppointmentRow>(
+          `SELECT id,patient_id,policy_id,revision,status,
+                  to_char(service_date,'YYYY-MM-DD') AS service_date,service_type
+           FROM app.appointments WHERE organization_id = $1 AND id = $2
+           FOR SHARE`,
+          [organizationId, request.appointmentId],
+        );
+        appointment = result.rows[0];
+        if (!appointment) throw new NotFoundException();
+        if (appointment.status !== "scheduled") {
+          throw new ConflictException("Appointment is not scheduled");
+        }
+      }
+      const patientId = appointment?.patient_id ?? request.patientId;
+      const policyId = appointment?.policy_id ?? request.policyId;
+      const serviceDate = appointment?.service_date ?? request.serviceDate;
+      const serviceType = appointment?.service_type ?? request.serviceType;
+      if (!patientId || !policyId || !serviceDate) {
+        throw new Error("Missing validated verification context");
+      }
+
+      // A recheck is a new immutable submission, never a mutation of the
+      // earlier result. Parent state is terminal and immutable to runtime.
+      if (request.parentId) {
+        const parent = await client.query<{
+          execution_state: string;
+          kind: string;
+        }>(
+          `SELECT execution_state,kind FROM app.verifications
+           WHERE organization_id = $1 AND id = $2 AND patient_id = $3`,
+          [organizationId, request.parentId, patientId],
+        );
+        const previous = parent.rows[0];
+        if (!previous) throw new NotFoundException();
+        if (
+          previous.kind !== request.kind ||
+          !["COMPLETED", "FAILED", "NEEDS_REVIEW"].includes(
+            previous.execution_state,
+          )
+        ) {
+          throw new ConflictException("Incompatible recheck parent");
+        }
+      }
+
+      const policies = await client.query<PolicyRow>(
+        `SELECT id,payer_id,payer_name,member_id,group_number,relationship,
+                subscriber_first_name,subscriber_last_name,
+                to_char(subscriber_date_of_birth,'YYYY-MM-DD') AS subscriber_date_of_birth
+         FROM app.insurance_policies
+         WHERE organization_id = $1 AND patient_id = $2 AND id = $3 AND enabled
+         FOR SHARE`,
+        [organizationId, patientId, policyId],
+      );
+      const policy = policies.rows[0];
+      if (!policy) throw new NotFoundException();
+
+      const patients = await client.query<PatientRow>(
+        `SELECT id,revision,first_name,last_name,
+                to_char(date_of_birth,'YYYY-MM-DD') AS date_of_birth
+         FROM app.patients WHERE organization_id = $1 AND id = $2 FOR SHARE`,
+        [organizationId, patientId],
+      );
+      const patient = patients.rows[0];
+      if (!patient) throw new NotFoundException();
+
+      if (ehrDemo) {
+        if (
+          !appointment ||
+          appointment.revision !== 1 ||
+          patient.revision !== 1 ||
+          policy.payer_id !== "MOCK" ||
+          policy.member_id !== "TEST-ACTIVE" ||
+          policy.relationship !== "self"
+        ) {
+          throw new ConflictException("Synthetic EHR context changed");
+        }
+        const source = await client.query(
+          `SELECT a.external_id
+           FROM app.ehr_resource_links a
+           JOIN app.ehr_connections c
+             ON c.organization_id = a.organization_id AND c.id = a.connection_id
+           JOIN app.ehr_resource_links p
+             ON p.organization_id = a.organization_id AND p.connection_id = a.connection_id
+           JOIN app.ehr_resource_links i
+             ON i.organization_id = a.organization_id AND i.connection_id = a.connection_id
+           WHERE a.organization_id = $1 AND c.source_key = 'synthetic'
+             AND a.resource_type = 'Appointment' AND a.appointment_id = $2
+             AND p.resource_type = 'Patient' AND p.patient_id = $3
+             AND p.external_id = 'demo-patient'
+             AND i.resource_type = 'Coverage' AND i.policy_id = $4
+             AND i.external_id = 'demo-coverage'`,
+          [organizationId, appointment.id, patient.id, policy.id],
+        );
+        if (!source.rowCount) {
+          throw new ConflictException("Synthetic EHR context changed");
+        }
+      }
+
+      if (healthie) {
+        // Only known mock fixtures may enter the automatic queue. The worker
+        // routes MOCK locally even with the Stedi sandbox configured.
+        if (
+          !appointment ||
+          appointment.revision !== 1 ||
+          patient.revision !== 1 ||
+          policy.payer_id !== "MOCK" ||
+          ![
+            "TEST-ACTIVE",
+            "TEST-INACTIVE",
+            "TEST-UNKNOWN",
+            "TEST-UNCERTAIN",
+          ].includes(policy.member_id) ||
+          policy.relationship !== "self" ||
+          policy.group_number !== null ||
+          (policy.subscriber_first_name !== null &&
+            policy.subscriber_first_name !== patient.first_name) ||
+          (policy.subscriber_last_name !== null &&
+            policy.subscriber_last_name !== patient.last_name) ||
+          (policy.subscriber_date_of_birth !== null &&
+            policy.subscriber_date_of_birth !== patient.date_of_birth)
+        ) {
+          throw new ConflictException(
+            "Healthie automatic coverage unavailable",
+          );
+        }
+        const source = await client.query(
+          `SELECT a.external_id
+           FROM app.ehr_resource_links a
+           JOIN app.ehr_connection_configurations c
+             ON c.organization_id = a.organization_id
+             AND c.connection_id = a.connection_id
+           JOIN app.ehr_resource_links p
+             ON p.organization_id = a.organization_id AND p.connection_id = a.connection_id
+           JOIN app.ehr_resource_links i
+             ON i.organization_id = a.organization_id AND i.connection_id = a.connection_id
+           WHERE a.organization_id = $1 AND a.connection_id = $2
+             AND c.provider = 'healthie' AND c.environment = 'sandbox'
+             AND a.resource_type = 'Appointment' AND a.appointment_id = $3
+             AND p.resource_type = 'Patient' AND p.patient_id = $4
+             AND i.resource_type = 'Coverage' AND i.policy_id = $5
+             AND EXISTS (
+               SELECT 1 FROM app.ehr_source_revisions r
+               WHERE r.organization_id = a.organization_id
+                 AND r.connection_id = a.connection_id
+                 AND r.resource_type = a.resource_type AND r.external_id = a.external_id
+             )
+             AND EXISTS (
+               SELECT 1 FROM app.ehr_source_revisions r
+               WHERE r.organization_id = i.organization_id
+                 AND r.connection_id = i.connection_id
+                 AND r.resource_type = i.resource_type AND r.external_id = i.external_id
+             )`,
+          [
+            organizationId,
+            healthie.connectionId,
+            appointment.id,
+            patient.id,
+            policy.id,
+          ],
+        );
+        if (!source.rowCount) {
+          throw new ConflictException(
+            "Healthie automatic coverage unavailable",
+          );
+        }
+      }
+
+      const clinics = await client.query<{
+        id: string;
+        name: string;
+        npi: string;
+      }>("SELECT id,name,npi FROM app.organizations WHERE id = $1", [
+        organizationId,
+      ]);
+      const clinic = clinics.rows[0];
+      if (!clinic) throw new NotFoundException();
+
+      const locations = await client.query<{ id: string; name: string }>(
+        `SELECT id,name FROM app.clinic_locations WHERE organization_id = $1
+         AND (($2::uuid IS NULL AND is_default) OR id = $2)`,
+        [organizationId, request.locationId],
+      );
+      const location = locations.rows[0];
+      if (!location) throw new NotFoundException();
+
+      const subscriber = {
+        firstName: policy.subscriber_first_name ?? patient.first_name,
+        lastName: policy.subscriber_last_name ?? patient.last_name,
+        dateOfBirth: policy.subscriber_date_of_birth ?? patient.date_of_birth,
+      };
+      const snapshot: VerificationSnapshotV1 = {
+        clinic,
+        location,
+        patient: {
+          id: patient.id,
+          revision: patient.revision,
+          firstName: patient.first_name,
+          lastName: patient.last_name,
+          dateOfBirth: patient.date_of_birth,
+        },
+        policy: {
+          id: policy.id,
+          payerId: policy.payer_id,
+          payerName: policy.payer_name,
+          memberId: policy.member_id,
+          groupNumber: policy.group_number,
+          relationship: policy.relationship,
+          subscriber,
+        },
+        appointment: appointment
+          ? { id: appointment.id, revision: appointment.revision }
+          : null,
+        serviceDate,
+        serviceType,
+        kind: request.kind,
+      };
+      const id = randomUUID();
+      const inserted = await client.query<CheckRow>(
+        `INSERT INTO app.verifications
+         (organization_id,id,patient_id,policy_id,appointment_id,requested_by,
+          kind,priority,patient_revision,appointment_revision,service_date,
+          service_type,location_id,idempotency_key,request_hash,parent_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+         ON CONFLICT DO NOTHING RETURNING ${fields}`,
+        [
+          organizationId,
+          id,
+          patient.id,
+          policy.id,
+          appointment?.id ?? null,
+          actorId,
+          request.kind,
+          request.priority,
+          patient.revision,
+          appointment?.revision ?? null,
+          serviceDate,
+          serviceType,
+          location.id,
+          key,
+          hash,
+          request.parentId ?? null,
+        ],
+      );
+      const row = inserted.rows[0];
+      if (!row) throw new ConflictException("Verification already in flight");
+      await client.query(
+        `INSERT INTO app.verification_inputs
+         (organization_id,verification_id,schema_version,snapshot)
+         VALUES ($1,$2,1,$3)`,
+        [organizationId, id, snapshot],
+      );
+      await recordAudit(client, {
+        organizationId,
+        actorId,
+        action: "VERIFICATION_QUEUED",
+        resourceId: id,
+      });
+      return response(row);
+    };
+    if (healthie) return execute(healthie.client);
     return this.tenant.run(
       actorId,
       organizationId,
       "eligibility:submit",
-      async (client) => {
-        // Serialize identical keys before reading mutable clinical context.
-        // A hash collision only serializes unrelated keys, never merges them.
-        await client.query(
-          "SELECT pg_advisory_xact_lock(hashtextextended($1::text || ':' || $2::text, 738024))",
-          [organizationId, key],
-        );
-        const prior = await client.query<CheckRow & { request_hash: Buffer }>(
-          `SELECT ${fields},request_hash FROM app.verifications
-           WHERE organization_id = $1 AND idempotency_key = $2`,
-          [organizationId, key],
-        );
-        if (prior.rows[0]) {
-          if (!prior.rows[0].request_hash.equals(hash)) {
-            throw new ConflictException("Idempotency key already used");
-          }
-          return response(prior.rows[0]);
-        }
-
-        // Lock order: membership, appointment, policy, patient. No network I/O.
-        let appointment: AppointmentRow | undefined;
-        if (request.appointmentId) {
-          const result = await client.query<AppointmentRow>(
-            `SELECT id,patient_id,policy_id,revision,status,
-                    to_char(service_date,'YYYY-MM-DD') AS service_date,service_type
-             FROM app.appointments WHERE organization_id = $1 AND id = $2
-             FOR SHARE`,
-            [organizationId, request.appointmentId],
-          );
-          appointment = result.rows[0];
-          if (!appointment) throw new NotFoundException();
-          if (appointment.status !== "scheduled") {
-            throw new ConflictException("Appointment is not scheduled");
-          }
-        }
-        const patientId = appointment?.patient_id ?? request.patientId;
-        const policyId = appointment?.policy_id ?? request.policyId;
-        const serviceDate = appointment?.service_date ?? request.serviceDate;
-        const serviceType = appointment?.service_type ?? request.serviceType;
-        if (!patientId || !policyId || !serviceDate) {
-          throw new Error("Missing validated verification context");
-        }
-
-        // A recheck is a new immutable submission, never a mutation of the
-        // earlier result. Parent state is terminal and immutable to runtime.
-        if (request.parentId) {
-          const parent = await client.query<{
-            execution_state: string;
-            kind: string;
-          }>(
-            `SELECT execution_state,kind FROM app.verifications
-             WHERE organization_id = $1 AND id = $2 AND patient_id = $3`,
-            [organizationId, request.parentId, patientId],
-          );
-          const previous = parent.rows[0];
-          if (!previous) throw new NotFoundException();
-          if (
-            previous.kind !== request.kind ||
-            !["COMPLETED", "FAILED", "NEEDS_REVIEW"].includes(
-              previous.execution_state,
-            )
-          ) {
-            throw new ConflictException("Incompatible recheck parent");
-          }
-        }
-
-        const policies = await client.query<PolicyRow>(
-          `SELECT id,payer_id,payer_name,member_id,group_number,relationship,
-                  subscriber_first_name,subscriber_last_name,
-                  to_char(subscriber_date_of_birth,'YYYY-MM-DD') AS subscriber_date_of_birth
-           FROM app.insurance_policies
-           WHERE organization_id = $1 AND patient_id = $2 AND id = $3 AND enabled
-           FOR SHARE`,
-          [organizationId, patientId, policyId],
-        );
-        const policy = policies.rows[0];
-        if (!policy) throw new NotFoundException();
-
-        const patients = await client.query<PatientRow>(
-          `SELECT id,revision,first_name,last_name,
-                  to_char(date_of_birth,'YYYY-MM-DD') AS date_of_birth
-           FROM app.patients WHERE organization_id = $1 AND id = $2 FOR SHARE`,
-          [organizationId, patientId],
-        );
-        const patient = patients.rows[0];
-        if (!patient) throw new NotFoundException();
-
-        if (ehrDemo) {
-          if (
-            !appointment ||
-            appointment.revision !== 1 ||
-            patient.revision !== 1 ||
-            policy.payer_id !== "MOCK" ||
-            policy.member_id !== "TEST-ACTIVE" ||
-            policy.relationship !== "self"
-          ) {
-            throw new ConflictException("Synthetic EHR context changed");
-          }
-          const source = await client.query(
-            `SELECT a.external_id
-             FROM app.ehr_resource_links a
-             JOIN app.ehr_connections c
-               ON c.organization_id = a.organization_id AND c.id = a.connection_id
-             JOIN app.ehr_resource_links p
-               ON p.organization_id = a.organization_id AND p.connection_id = a.connection_id
-             JOIN app.ehr_resource_links i
-               ON i.organization_id = a.organization_id AND i.connection_id = a.connection_id
-             WHERE a.organization_id = $1 AND c.source_key = 'synthetic'
-               AND a.resource_type = 'Appointment' AND a.appointment_id = $2
-               AND p.resource_type = 'Patient' AND p.patient_id = $3
-               AND p.external_id = 'demo-patient'
-               AND i.resource_type = 'Coverage' AND i.policy_id = $4
-               AND i.external_id = 'demo-coverage'`,
-            [organizationId, appointment.id, patient.id, policy.id],
-          );
-          if (!source.rowCount) {
-            throw new ConflictException("Synthetic EHR context changed");
-          }
-        }
-
-        const clinics = await client.query<{
-          id: string;
-          name: string;
-          npi: string;
-        }>("SELECT id,name,npi FROM app.organizations WHERE id = $1", [
-          organizationId,
-        ]);
-        const clinic = clinics.rows[0];
-        if (!clinic) throw new NotFoundException();
-
-        const locations = await client.query<{ id: string; name: string }>(
-          `SELECT id,name FROM app.clinic_locations WHERE organization_id = $1
-           AND (($2::uuid IS NULL AND is_default) OR id = $2)`,
-          [organizationId, request.locationId],
-        );
-        const location = locations.rows[0];
-        if (!location) throw new NotFoundException();
-
-        const subscriber = {
-          firstName: policy.subscriber_first_name ?? patient.first_name,
-          lastName: policy.subscriber_last_name ?? patient.last_name,
-          dateOfBirth: policy.subscriber_date_of_birth ?? patient.date_of_birth,
-        };
-        const snapshot: VerificationSnapshotV1 = {
-          clinic,
-          location,
-          patient: {
-            id: patient.id,
-            revision: patient.revision,
-            firstName: patient.first_name,
-            lastName: patient.last_name,
-            dateOfBirth: patient.date_of_birth,
-          },
-          policy: {
-            id: policy.id,
-            payerId: policy.payer_id,
-            payerName: policy.payer_name,
-            memberId: policy.member_id,
-            groupNumber: policy.group_number,
-            relationship: policy.relationship,
-            subscriber,
-          },
-          appointment: appointment
-            ? { id: appointment.id, revision: appointment.revision }
-            : null,
-          serviceDate,
-          serviceType,
-          kind: request.kind,
-        };
-        const id = randomUUID();
-        const inserted = await client.query<CheckRow>(
-          `INSERT INTO app.verifications
-           (organization_id,id,patient_id,policy_id,appointment_id,requested_by,
-            kind,priority,patient_revision,appointment_revision,service_date,
-            service_type,location_id,idempotency_key,request_hash,parent_id)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
-           ON CONFLICT DO NOTHING RETURNING ${fields}`,
-          [
-            organizationId,
-            id,
-            patient.id,
-            policy.id,
-            appointment?.id ?? null,
-            actorId,
-            request.kind,
-            request.priority,
-            patient.revision,
-            appointment?.revision ?? null,
-            serviceDate,
-            serviceType,
-            location.id,
-            key,
-            hash,
-            request.parentId ?? null,
-          ],
-        );
-        const row = inserted.rows[0];
-        if (!row) throw new ConflictException("Verification already in flight");
-        await client.query(
-          `INSERT INTO app.verification_inputs
-           (organization_id,verification_id,schema_version,snapshot)
-           VALUES ($1,$2,1,$3)`,
-          [organizationId, id, snapshot],
-        );
-        await recordAudit(client, {
-          organizationId,
-          actorId,
-          action: "VERIFICATION_QUEUED",
-          resourceId: id,
-        });
-        return response(row);
-      },
+      execute,
     );
   }
 }
