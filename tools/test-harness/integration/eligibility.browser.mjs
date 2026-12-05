@@ -436,6 +436,13 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
             .click();
           await page.getByText("Appointment rescheduled.").waitFor();
           await visit.getByRole("heading", { name: /10:30 AM/ }).waitFor();
+          const appointmentUrl = new URL(page.url());
+          assert.match(
+            appointmentUrl.searchParams.get("record") ?? "",
+            /^[0-9a-f-]{36}$/,
+          );
+          await page.reload();
+          await visit.getByRole("heading", { name: /10:30 AM/ }).waitFor();
           assert.equal(
             await visit
               .getByRole("button", { name: "Save new schedule" })
