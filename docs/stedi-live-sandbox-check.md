@@ -35,3 +35,18 @@ References:
 - https://www.stedi.com/docs/healthcare/test-mode
 - https://www.stedi.com/docs/healthcare/api-reference/mock-requests-eligibility-checks
 - https://www.stedi.com/blog/introducing-our-redesigned-json-real-time-eligibility-check-api
+
+## Bounded failure diagnostics
+
+The authenticated checkpoint can emit a fixed reason enum for HTTP categories,
+transport/JSON failures, missing response structures, identity/date mismatches,
+provider errors or warnings, and unsupported status evidence. No provider
+reference, field value, raw error, response payload, or credentials are emitted.
+Runtime worker construction does not enable the diagnostic sink.
+
+Stedi's current [coverage guidance](https://www.stedi.com/docs/healthcare/eligibility-active-coverage-benefits)
+describes checking the eligibility period and the requested service status.
+The current adapter additionally requires the exact echoed service date. This
+checkpoint deliberately retains that requirement and does not change the fixture
+or request. Investigate the observed diagnostic before changing the evidence
+contract or sending another sandbox request.

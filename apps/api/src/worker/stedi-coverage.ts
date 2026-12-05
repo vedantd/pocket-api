@@ -61,68 +61,115 @@ function cleanName(value: unknown): string | null {
 // Conservative first slice: only explicit general-plan status, matching
 // subscriber/payer and echoed service date. No inference from cost sharing,
 // no dependent mapping, and no storage of raw response or free-form messages.
+export type StediDiagnostic =
+  | "ABORTED"
+  | "REQUEST_REJECTED"
+  | "HTTP_3XX"
+  | "HTTP_4XX"
+  | "HTTP_429"
+  | "HTTP_5XX"
+  | "HTTP_OTHER"
+  | "BODY_MISSING"
+  | "CONTENT_TYPE_UNSUPPORTED"
+  | "BODY_TOO_LARGE"
+  | "TRANSPORT_OR_PARSE_FAILURE"
+  | "RESPONSE_SHAPE"
+  | "REFERENCE_INVALID"
+  | "PAYER_MISMATCH"
+  | "DEPENDENT_PRESENT"
+  | "PROVIDER_ERRORS_OR_WARNINGS"
+  | "SUBSCRIBER_MISSING"
+  | "IDENTITY_MISMATCH"
+  | "SERVICE_DATE_MISSING"
+  | "SERVICE_DATE_MISMATCH"
+  | "PLAN_CARDINALITY"
+  | "STATUSES_MISSING"
+  | "GENERAL_STATUS_CARDINALITY"
+  | "STATUS_UNSUPPORTED"
+  | "DATE_RANGE_INVALID";
+
+export type StediDiagnosticSink = (reason: StediDiagnostic) => void;
+
 export function normalizeStediCoverage(
   raw: unknown,
   snapshot: VerificationSnapshotV1,
+  diagnostic?: StediDiagnosticSink,
 ): CoverageProviderResult {
-  const uncertain = { kind: "UNCERTAIN" } as const;
+  const uncertain = (reason: StediDiagnostic): CoverageProviderResult => {
+    diagnostic?.(reason);
+    return { kind: "UNCERTAIN" };
+  };
   const response = obj(raw);
+  if (!buildStediCoverageRequest(snapshot) || !response) {
+    return uncertain("RESPONSE_SHAPE");
+  }
   if (
-    !buildStediCoverageRequest(snapshot) ||
-    !response ||
     typeof response.id !== "string" ||
     !/^ec_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
       response.id,
-    ) ||
-    response.payerId !== snapshot.policy.payerId ||
-    response.dependent != null ||
+    )
+  ) {
+    return uncertain("REFERENCE_INVALID");
+  }
+  if (response.payerId !== snapshot.policy.payerId) {
+    return uncertain("PAYER_MISMATCH");
+  }
+  if (response.dependent != null) return uncertain("DEPENDENT_PRESENT");
+  if (
     (response.errors !== undefined &&
       (!Array.isArray(response.errors) || response.errors.length !== 0)) ||
     (response.warnings !== undefined &&
       (!Array.isArray(response.warnings) || response.warnings.length !== 0))
   ) {
-    return uncertain;
+    return uncertain("PROVIDER_ERRORS_OR_WARNINGS");
   }
   const subscriber = obj(response.subscriber);
   const person = obj(obj(subscriber?.name)?.person);
   const dates = obj(subscriber?.dates);
   const service = obj(dates?.service);
+  if (!subscriber) return uncertain("SUBSCRIBER_MISSING");
   if (
-    !subscriber ||
     subscriber.memberId !== snapshot.policy.memberId ||
     subscriber.dateOfBirth !== snapshot.patient.dateOfBirth ||
     cleanName(person?.firstName) !== cleanName(snapshot.patient.firstName) ||
-    cleanName(person?.lastName) !== cleanName(snapshot.patient.lastName) ||
-    service?.start !== snapshot.serviceDate ||
-    (service.end !== undefined && service.end !== snapshot.serviceDate) ||
-    !Array.isArray(response.plans) ||
-    response.plans.length !== 1
+    cleanName(person?.lastName) !== cleanName(snapshot.patient.lastName)
   ) {
-    return uncertain;
+    return uncertain("IDENTITY_MISMATCH");
+  }
+  if (!service) return uncertain("SERVICE_DATE_MISSING");
+  if (
+    service.start !== snapshot.serviceDate ||
+    (service.end !== undefined && service.end !== snapshot.serviceDate)
+  ) {
+    return uncertain("SERVICE_DATE_MISMATCH");
+  }
+  if (!Array.isArray(response.plans) || response.plans.length !== 1) {
+    return uncertain("PLAN_CARDINALITY");
   }
   const benefits = obj(obj(response.plans[0])?.benefits);
-  if (!Array.isArray(benefits?.statuses)) return uncertain;
+  if (!Array.isArray(benefits?.statuses)) return uncertain("STATUSES_MISSING");
   const statuses = benefits.statuses.map(obj).filter((entry) => {
     const svc = obj(entry?.service);
     return svc?.system === "STC" && svc.value === "30";
   });
-  if (statuses.length !== 1) return uncertain;
+  if (statuses.length !== 1) return uncertain("GENERAL_STATUS_CARDINALITY");
   const entry = statuses[0];
-  if (!entry) return uncertain;
+  if (!entry) return uncertain("GENERAL_STATUS_CARDINALITY");
   const coverage =
     entry.status === "ACTIVE_COVERAGE"
       ? "ACTIVE"
       : entry.status === "INACTIVE"
         ? "INACTIVE"
         : null;
-  if (!coverage) return uncertain;
+  if (!coverage) return uncertain("STATUS_UNSUPPORTED");
 
   // If several date scopes apply, do not assert a range that contradicts
   // any of them. Dates outside the requested day need manual interpretation.
   let effectiveDate: string | null = null;
   let terminationDate: string | null = null;
   const entryDates = obj(entry.dates);
-  if (entry.dates !== undefined && !entryDates) return uncertain;
+  if (entry.dates !== undefined && !entryDates)
+    return uncertain("DATE_RANGE_INVALID");
   for (const rawRange of [
     dates?.plan,
     dates?.eligibility,
@@ -131,10 +178,10 @@ export function normalizeStediCoverage(
   ]) {
     if (rawRange === undefined) continue;
     const range = obj(rawRange);
-    if (!range) return uncertain;
+    if (!range) return uncertain("DATE_RANGE_INVALID");
     if (range.start !== undefined) {
       if (!date(range.start) || range.start > snapshot.serviceDate) {
-        return uncertain;
+        return uncertain("DATE_RANGE_INVALID");
       }
       if (effectiveDate === null || range.start > effectiveDate) {
         effectiveDate = range.start;
@@ -142,7 +189,7 @@ export function normalizeStediCoverage(
     }
     if (range.end !== undefined) {
       if (!date(range.end) || range.end < snapshot.serviceDate) {
-        return uncertain;
+        return uncertain("DATE_RANGE_INVALID");
       }
       if (terminationDate === null || range.end < terminationDate) {
         terminationDate = range.end;

@@ -4,7 +4,12 @@ import { checkStediSandboxCoverage } from "./stedi-sandbox-check";
 async function main() {
   const key = readSandboxKey(process.env);
   const serviceDate = new Date().toISOString().slice(0, 10);
-  const result = await checkStediSandboxCoverage(key, serviceDate);
+  const result = await checkStediSandboxCoverage(
+    key,
+    serviceDate,
+    fetch,
+    (reason) => console.log("Stedi sandbox diagnostic: " + reason),
+  );
   // No member information, provider reference or raw response in CI.
   console.log("Stedi synthetic UHC coverage: " + result);
   if (result !== "ACTIVE") process.exitCode = 1;
