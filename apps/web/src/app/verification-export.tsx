@@ -89,18 +89,16 @@ export function VerificationExport({
 
   if (clinic.role !== "owner" && clinic.role !== "administrator") return null;
   return (
-    <div className="stack">
+    <div className="export-action">
       <button
         className="secondary"
         type="button"
         onClick={() => void download()}
         disabled={busy}
+        title="Exports applied filters, not just the visible page"
       >
         {busy ? "Exporting…" : "Export filtered CSV"}
       </button>
-      <p className="small">
-        Exports applied filters, not just the visible page.
-      </p>
       {error && <p role="alert">{error}</p>}
     </div>
   );

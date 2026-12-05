@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { ApiError } from "../lib/api";
 import type { Clinic } from "../lib/api";
-import { fetchMetrics, fetchWorklist, statusLabel } from "../lib/verifications";
+import { fetchMetrics, fetchWorklist } from "../lib/verifications";
 import type {
   ExecutionState,
   Filters,
@@ -17,6 +17,8 @@ import { VerificationDetailPanel } from "./verification-detail";
 import { VerificationExport } from "./verification-export";
 import "./workspace.css";
 import "./patient.css";
+import "./verification.css";
+import { VerificationStatus } from "./verification-status";
 
 type Query = { filters: Filters; search: Search | null };
 
@@ -32,6 +34,7 @@ function WorklistResults({
   previous,
   next,
   select,
+  selected,
 }: {
   clinic: Clinic;
   query: Query;
@@ -39,6 +42,7 @@ function WorklistResults({
   previous: (() => void) | undefined;
   next: (cursor: string) => void;
   select: (id: string) => void;
+  selected: string | null;
 }) {
   const [result, setResult] = useState<Result>({ state: "loading" });
   useEffect(() => {
@@ -87,13 +91,30 @@ function WorklistResults({
   }
   const { metrics, page } = result;
   const cards = [
-    { label: "Total checks", value: metrics.total },
+    {
+      label: "Total checks",
+      value: metrics.total,
+      tone: "neutral",
+      hint: "All matching verifications",
+    },
     {
       label: "In progress",
+      tone: "progress",
+      hint: "Queued or processing",
       value: metrics.execution.queued + metrics.execution.processing,
     },
-    { label: "Active coverage", value: metrics.completedCoverage.active },
-    { label: "Needs review", value: metrics.execution.needsReview },
+    {
+      label: "Active coverage",
+      value: metrics.completedCoverage.active,
+      tone: "success",
+      hint: "Completed with active coverage",
+    },
+    {
+      label: "Needs review",
+      value: metrics.execution.needsReview,
+      tone: "review",
+      hint: "Requires manual follow-up",
+    },
   ];
   return (
     <>
@@ -102,9 +123,10 @@ function WorklistResults({
         aria-label="Filtered verification metrics"
       >
         {cards.map((card) => (
-          <div className="metric-card" key={card.label}>
+          <div className="metric-card" data-tone={card.tone} key={card.label}>
             <span>{card.label}</span>
             <strong>{card.value.toLocaleString("en-US")}</strong>
+            <span className="metric-hint">{card.hint}</span>
           </div>
         ))}
       </section>
@@ -114,9 +136,13 @@ function WorklistResults({
           <span>{metrics.total.toLocaleString("en-US")} matching checks</span>
         </div>
         {page.verifications.length === 0 ? (
-          <p className="workspace-message">
-            No checks match your filters. New submissions will appear here.
-          </p>
+          <div className="verification-empty">
+            <span className="empty-symbol" aria-hidden="true">
+              ✓
+            </span>
+            <h3>No matching verifications</h3>
+            <p>Adjust your filters or submit a check from a patient record.</p>
+          </div>
         ) : (
           <div className="table-scroll">
             <table>
@@ -132,9 +158,13 @@ function WorklistResults({
               </thead>
               <tbody>
                 {page.verifications.map((item) => (
-                  <tr key={item.id}>
+                  <tr key={item.id} data-selected={selected === item.id}>
                     <td>
-                      <button type="button" onClick={() => select(item.id)}>
+                      <button
+                        type="button"
+                        aria-expanded={selected === item.id}
+                        onClick={() => select(item.id)}
+                      >
                         {item.patientName}
                       </button>
                       <small>{item.maskedMemberId}</small>
@@ -148,16 +178,7 @@ function WorklistResults({
                       {item.kind === "BENEFITS" ? "Benefits" : "Coverage"}
                     </td>
                     <td>
-                      <span
-                        className="check-status"
-                        data-state={
-                          item.executionState === "COMPLETED"
-                            ? item.coverageState
-                            : item.executionState
-                        }
-                      >
-                        {statusLabel(item)}
-                      </span>
+                      <VerificationStatus check={item} />
                     </td>
                     <td>
                       {item.priority === "SAME_DAY" ? "Same day" : "Normal"}
@@ -222,9 +243,19 @@ export function VerificationWorkspace({ clinic }: { clinic: Clinic }) {
           <h2>Verifications</h2>
           <p className="small">Track coverage, benefits and exceptions.</p>
         </div>
-        <button type="button" onClick={() => setRevision((value) => value + 1)}>
-          Refresh
-        </button>
+        <div className="workspace-actions">
+          <VerificationExport
+            clinic={clinic}
+            filters={query.filters}
+            search={query.search}
+          />
+          <button
+            type="button"
+            onClick={() => setRevision((value) => value + 1)}
+          >
+            Refresh
+          </button>
+        </div>
       </header>
       <form className="worklist-filters" onSubmit={apply}>
         <label>
@@ -265,11 +296,6 @@ export function VerificationWorkspace({ clinic }: { clinic: Clinic }) {
         </label>
         <button type="submit">Apply filters</button>
       </form>
-      <VerificationExport
-        clinic={clinic}
-        filters={query.filters}
-        search={query.search}
-      />
       {selected && (
         <VerificationDetailPanel
           key={clinic.id + ":" + selected}
@@ -290,6 +316,7 @@ export function VerificationWorkspace({ clinic }: { clinic: Clinic }) {
         }
         next={(value) => setCursors((items) => [...items, value])}
         select={setSelected}
+        selected={selected}
       />
     </div>
   );

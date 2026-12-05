@@ -1,15 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Clinic } from "../lib/api";
-import {
-  benefitValue,
-  fetchVerification,
-  statusLabel,
-} from "../lib/verifications";
+import { benefitValue, fetchVerification } from "../lib/verifications";
 import type { VerificationDetail as Detail } from "../lib/verifications";
 
 import { LinkedCheck } from "./linked-check";
+import { VerificationStatus } from "./verification-status";
 
 function Result({ clinic, id }: { clinic: Clinic; id: string }) {
   const clinicId = clinic.id;
@@ -50,28 +47,54 @@ function Result({ clinic, id }: { clinic: Clinic; id: string }) {
   if (!detail) return <output>Loading verification…</output>;
   return (
     <>
-      <div className="stack">
-        <h3>{statusLabel(detail)}</h3>
-        <p>Check type: {detail.kind}</p>
-        <p>Service date: {detail.serviceDate}</p>
-        <p>Patient record revision: {detail.patientRevision}</p>
+      <div className="result-summary">
+        <div className="result-summary-heading">
+          <div>
+            <p className="eyebrow">VERIFICATION OUTCOME</p>
+            <h3>
+              {detail.kind === "BENEFITS" ? "Benefits" : "Coverage"} check
+            </h3>
+          </div>
+          <VerificationStatus check={detail} />
+        </div>
+        <dl className="result-facts">
+          <div>
+            <dt>Service date</dt>
+            <dd>{detail.serviceDate}</dd>
+          </div>
+          <div>
+            <dt>Patient record revision</dt>
+            <dd>{detail.patientRevision}</dd>
+          </div>
+          {detail.evidence && (
+            <>
+              <div>
+                <dt>Provider</dt>
+                <dd>{detail.evidence.provider}</dd>
+              </div>
+              <div>
+                <dt>Effective date</dt>
+                <dd>{detail.evidence.effectiveDate ?? "Unavailable"}</dd>
+              </div>
+              <div>
+                <dt>Termination date</dt>
+                <dd>{detail.evidence.terminationDate ?? "Unavailable"}</dd>
+              </div>
+            </>
+          )}
+        </dl>
+        {!detail.evidence && (
+          <p className="small">No normalized coverage evidence available.</p>
+        )}
+        {detail.failureCode && (
+          <p className="review-reason">
+            <strong>Review reason:</strong>{" "}
+            {detail.failureCode.replaceAll("_", " ")}
+          </p>
+        )}
         <p className="small">Check ID: {detail.id}</p>
         {detail.parentId && (
           <p className="small">Recheck of: {detail.parentId}</p>
-        )}
-        {detail.failureCode && (
-          <p>Review reason: {detail.failureCode.replaceAll("_", " ")}</p>
-        )}
-        {detail.evidence ? (
-          <>
-            <p>Provider: {detail.evidence.provider}</p>
-            <p>Effective: {detail.evidence.effectiveDate ?? "Unavailable"}</p>
-            <p>
-              Termination: {detail.evidence.terminationDate ?? "Unavailable"}
-            </p>
-          </>
-        ) : (
-          <p>No normalized coverage evidence available.</p>
         )}
       </div>
       {detail.kind === "BENEFITS" && (
@@ -146,7 +169,7 @@ function Result({ clinic, id }: { clinic: Clinic; id: string }) {
             fixedKind={detail.kind}
           />
         )}
-      <p className="small">
+      <p className="result-disclaimer">
         Synthetic verification only. Coverage does not guarantee payment.
       </p>
     </>
@@ -163,19 +186,32 @@ export function VerificationDetailPanel({
   onClose: () => void;
 }) {
   const [revision, setRevision] = useState(0);
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  // Move focus to the newly opened result, not every polling update.
+  useEffect(() => {
+    heading.current?.focus();
+  }, []);
   return (
     <section
-      className="worklist-card patient-panel"
+      className="worklist-card patient-panel verification-detail"
       aria-label="Verification detail"
     >
       <div className="workspace-heading">
-        <h3>Verification detail</h3>
-        <button type="button" onClick={() => setRevision((value) => value + 1)}>
-          Refresh result
-        </button>
-        <button type="button" onClick={onClose}>
-          Close result
-        </button>
+        <h3 tabIndex={-1} ref={heading}>
+          Verification detail
+        </h3>
+        <div className="workspace-actions">
+          <button
+            type="button"
+            onClick={() => setRevision((value) => value + 1)}
+          >
+            Refresh result
+          </button>
+          <button type="button" onClick={onClose}>
+            Close result
+          </button>
+        </div>
       </div>
       <Result
         key={clinic.id + ":" + id + ":" + revision}
