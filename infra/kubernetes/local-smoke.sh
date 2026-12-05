@@ -79,7 +79,7 @@ pod="$(k get pods -l app=api -o jsonpath='{.items[0].metadata.name}')"
 k delete pod "$pod" --wait=true
 k rollout status deployment/api --timeout=190s
 # Check the actual private exporter with an independently restricted DB login.
-k apply -k infra/kubernetes/monitoring/local
+k apply -k infra/kubernetes/overlays/monitoring-local
 k rollout status deployment/queue-exporter --timeout=190s
 k exec deploy/api -- node -e '
   (async () => {
