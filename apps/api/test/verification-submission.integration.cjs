@@ -276,6 +276,7 @@ test("restricted verification submissions are idempotent, isolated and atomic", 
   assert.equal(result.coverageState, "ACTIVE");
   assert.equal(result.patientId, patient.patientId);
   assert.equal(result.patientRevision, 2);
+  assert.equal(result.contextCurrent, true);
   assert.equal(result.serviceDate, "2026-12-05");
   assert.equal(result.failureCode, null);
   assert.equal(result.evidence.provider, "MOCK");
@@ -323,6 +324,8 @@ test("restricted verification submissions are idempotent, isolated and atomic", 
   assert.equal(worklist.verifications[0].maskedMemberId, "****TIVE");
   assert.equal(worklist.verifications[1].patientRevision, 1);
   assert.equal(worklist.verifications[1].currentPatientRevision, 2);
+  assert.equal(worklist.verifications[0].contextCurrent, true);
+  assert.equal(worklist.verifications[1].contextCurrent, false);
   assert.equal(JSON.stringify(worklist).includes("TEST-ACTIVE"), false);
   assert.deepEqual(
     (
@@ -477,7 +480,7 @@ test("restricted verification submissions are idempotent, isolated and atomic", 
   assert.equal(childResult.executionState, "QUEUED");
   assert.deepEqual(
     await (await request("GET", detailPath, viewer.cookie)).json(),
-    result,
+    { ...result, contextCurrent: false },
   );
   assert.equal(
     (await submit(randomUUID(), { ...adHoc, parentId: child.id })).status,
@@ -570,6 +573,8 @@ test("restricted verification submissions are idempotent, isolated and atomic", 
   assert.equal(csv.split("\r\n").length, 3);
   assert.ok(csv.includes(first.id));
   assert.ok(csv.includes("****TIVE"));
+  assert.ok(csv.includes('"local_context_at_export"'));
+  assert.ok(csv.includes('"HISTORICAL"'));
   assert.equal(csv.includes("TEST-ACTIVE"), false);
   assert.equal(csv.includes(coverageCheck.id), false);
   const auditExport = await admin.query(

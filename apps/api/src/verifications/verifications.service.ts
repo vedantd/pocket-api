@@ -37,6 +37,7 @@ interface WorklistRow extends CheckRow {
   patient_last_name: string;
   patient_revision: number;
   current_patient_revision: number;
+  context_current: boolean;
   policy_id: string;
   payer_name: string;
   masked_member_id: string;
@@ -70,6 +71,7 @@ interface DetailRow extends CheckRow {
   parent_id: string | null;
   patient_revision: number;
   appointment_revision: number | null;
+  context_current: boolean;
   service_date: string;
   service_type: string | null;
   finished_at: Date | null;
@@ -119,6 +121,14 @@ const response = (row: CheckRow) => ({
   requestedAt: row.requested_at.toISOString(),
 });
 
+// Evidence is historical. Compare current local context without mutating
+// the immutable result or claiming current coverage at a different date.
+const currentContext = `(p.revision = v.patient_revision AND i.enabled
+  AND (v.appointment_id IS NULL OR (
+    a.revision = v.appointment_revision AND a.status = 'scheduled'
+    AND a.policy_id = v.policy_id AND a.patient_id = v.patient_id
+  ))) IS TRUE`;
+
 // Both page and aggregate queries use the same filter and join contract.
 const worklistSelect = `SELECT v.id,v.execution_state,v.coverage_state,v.requested_at,
              v.kind,v.priority,v.patient_id,v.policy_id,v.location_id,v.parent_id,
@@ -126,6 +136,7 @@ const worklistSelect = `SELECT v.id,v.execution_state,v.coverage_state,v.request
              v.failure_code,to_char(v.service_date,'YYYY-MM-DD') AS service_date,
              p.first_name AS patient_first_name,p.last_name AS patient_last_name,
              p.revision AS current_patient_revision,i.payer_name,
+             ${currentContext} AS context_current,
              CASE WHEN length(i.member_id) <= 4 THEN '****'
                   ELSE '****' || right(i.member_id,4) END AS masked_member_id,
              l.name AS location_name`;
@@ -136,7 +147,9 @@ const worklistFrom = `
            JOIN app.insurance_policies i
              ON i.organization_id = v.organization_id AND i.id = v.policy_id
            JOIN app.clinic_locations l
-             ON l.organization_id = v.organization_id AND l.id = v.location_id`;
+             ON l.organization_id = v.organization_id AND l.id = v.location_id
+           LEFT JOIN app.appointments a
+             ON a.organization_id = v.organization_id AND a.id = v.appointment_id`;
 const worklistWhere = `
            WHERE v.organization_id = $1
              AND ($2::text IS NULL OR v.execution_state = $2)
@@ -247,6 +260,7 @@ export class VerificationsService {
             patientName: row.patient_first_name + " " + row.patient_last_name,
             patientRevision: row.patient_revision,
             currentPatientRevision: row.current_patient_revision,
+            contextCurrent: row.context_current,
             policyId: row.policy_id,
             payerName: row.payer_name,
             maskedMemberId: row.masked_member_id,
@@ -313,6 +327,7 @@ export class VerificationsService {
             row.requested_at.toISOString(),
             row.finished_at?.toISOString() ?? null,
             row.failure_code,
+            row.context_current ? "CURRENT" : "HISTORICAL",
           ]),
         );
         const exportId = randomUUID();
@@ -400,6 +415,7 @@ export class VerificationsService {
              v.location_id,v.parent_id,v.patient_revision,v.appointment_revision,
              to_char(v.service_date,'YYYY-MM-DD') AS service_date,
              v.service_type,v.finished_at,v.failure_code,
+             ${currentContext} AS context_current,
              e.schema_version,e.provider,
              to_char(e.effective_date,'YYYY-MM-DD') AS effective_date,
              to_char(e.termination_date,'YYYY-MM-DD') AS termination_date,
@@ -413,6 +429,12 @@ export class VerificationsService {
                WHERE i.organization_id = v.organization_id AND i.verification_id = v.id
              ),'[]'::jsonb) AS benefit_items
            FROM app.verifications v
+           JOIN app.patients p
+             ON p.organization_id = v.organization_id AND p.id = v.patient_id
+           JOIN app.insurance_policies i
+             ON i.organization_id = v.organization_id AND i.id = v.policy_id
+           LEFT JOIN app.appointments a
+             ON a.organization_id = v.organization_id AND a.id = v.appointment_id
            LEFT JOIN app.verification_coverage_evidence e
              ON e.organization_id = v.organization_id AND e.verification_id = v.id
            WHERE v.organization_id = $1 AND v.id = $2`,
@@ -431,6 +453,7 @@ export class VerificationsService {
           parentId: row.parent_id,
           patientRevision: row.patient_revision,
           appointmentRevision: row.appointment_revision,
+          contextCurrent: row.context_current,
           serviceDate: row.service_date,
           serviceType: row.service_type,
           finishedAt: row.finished_at?.toISOString() ?? null,
