@@ -11,12 +11,7 @@ const env = {
   HEALTHIE_SYNTHETIC_ORGANIZATION_ID: "100",
   HEALTHIE_SYNTHETIC_PATIENT_ID: "200",
 };
-const args = [
-  "100",
-  "200",
-  "2026-12-05T00:00:00Z",
-  "2026-12-19T00:00:00Z",
-];
+const args = ["100", "200", "2026-12-05T00:00:00Z", "2026-12-19T00:00:00Z"];
 
 test("approved fixture requires explicit scope and bounded valid UTC window", () => {
   assert.deepEqual(approvedHealthieFixture(env, args), {
