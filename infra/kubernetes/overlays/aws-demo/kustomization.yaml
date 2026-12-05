@@ -3,7 +3,7 @@ kind: Kustomization
 namespace: clearcheck-demo
 resources:
   - ../../base
-  - ../../monitoring/queue-exporter.yaml
+  - ../../monitoring
   - mailpit.yaml
   - network.yaml
   - maintenance.yaml
