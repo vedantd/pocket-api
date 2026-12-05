@@ -6,7 +6,9 @@ type IconName =
   | "team"
   | "clinics"
   | "refresh"
-  | "logout";
+  | "logout"
+  | "sidebar"
+  | "settings";
 
 // Decorative icons complement existing accessible button names.
 const paths: Record<IconName, string> = {
@@ -18,6 +20,8 @@ const paths: Record<IconName, string> = {
   team: "M15 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M17 9v6 M14 12h6",
   clinics: "M4 21V7l8-4 8 4v14 M2 21h20 M9 21v-5h6v5 M9 10h6 M12 7v6",
   refresh: "M20 8a8 8 0 1 0 0 8 M20 3v5h-5",
+  sidebar: "M3 4h18v16H3z M9 4v16",
+  settings: "M4 7h16 M4 12h16 M4 17h16 M8 5v4 M16 10v4 M10 15v4",
   logout: "M10 4H4v16h6 M9 12h12 M17 8l4 4-4 4",
 };
 
