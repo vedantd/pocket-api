@@ -83,16 +83,23 @@ k apply -k infra/kubernetes/overlays/monitoring-local
 k rollout status deployment/queue-exporter --timeout=190s
 k exec deploy/api -- node -e '
   (async () => {
-    const response = await fetch("http://queue-exporter:9091/metrics", {
-      signal: AbortSignal.timeout(5000), redirect: "error"
-    });
-    if (response.status !== 200) throw new Error("Queue scrape failed");
+    let response;
+    for (let attempt = 0; attempt < 20; attempt++) {
+      try {
+        response = await fetch("http://queue-exporter:9091/metrics", {
+          signal: AbortSignal.timeout(3000), redirect: "error"
+        });
+        if (response.status === 200) break;
+      } catch {}
+      await new Promise(resolve => setTimeout(resolve, 1000));
+    }
+    if (response?.status !== 200) throw new Error("Queue scrape failed");
     const text = await response.text();
     for (const name of ["ready_jobs", "delayed_jobs", "processing_jobs", "expired_leases", "oldest_ready_seconds"]) {
       if (!text.split("\n").includes("clearcheck_queue_" + name + " 0")) throw new Error("Unexpected empty queue metric");
     }
     console.log("Restricted queue exporter smoke passed");
-  })().catch(() => { process.exitCode = 1; });
+  })().catch(error => { console.error(error.message); process.exitCode = 1; });
 '
 curl --fail --silent --show-error --retry 10 --retry-all-errors --retry-delay 1 --max-time 5 http://127.0.0.1:3000/v1/health/ready
 k get deployments
