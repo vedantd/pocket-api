@@ -4,10 +4,15 @@ on:
     branches: ['feat/design-system-controls']
     paths:
       - '.github/workflows/design-lock-preview.yml'
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - '.github/workflows/design-lock-preview.yml'
 permissions:
   contents: read
 jobs:
   lockfile:
+    if: github.head_ref == 'feat/design-system-controls' || github.ref == 'refs/heads/feat/design-system-controls'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

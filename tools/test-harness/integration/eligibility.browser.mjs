@@ -186,6 +186,36 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
           }
           await page.goBack();
           await page.getByRole("heading", { name: "Clinic members" }).waitFor();
+          await page
+            .getByRole("button", { name: "Invite member", exact: true })
+            .click();
+          const invite = page.getByRole("dialog", {
+            name: "Invite team member",
+          });
+          await invite.getByLabel("Email").fill("discarded@example.invalid");
+          await invite
+            .getByRole("button", { name: "Cancel", exact: true })
+            .click();
+          assert.equal(await page.getByRole("dialog").count(), 0);
+          await page
+            .getByRole("button", { name: "Invite member", exact: true })
+            .click();
+          await invite
+            .getByLabel("Email")
+            .fill("staff-" + randomUUID() + "@example.invalid");
+          await invite
+            .getByLabel("Role", { exact: true })
+            .selectOption("staff");
+          await page.screenshot({
+            path: resolve(screenshotDir, "team-invite.png"),
+          });
+          await invite.getByRole("button", { name: "Send invitation" }).click();
+          await page.getByText(/Invitation sent\. Retrieve the code/).waitFor();
+          assert.equal(await page.getByRole("dialog").count(), 0);
+          assert.equal(
+            await page.getByRole("button", { name: "Send invitation" }).count(),
+            0,
+          );
           await page.reload();
           await page.getByRole("heading", { name: "Clinic members" }).waitFor();
           await page.goForward();
