@@ -1,0 +1,7 @@
+# Verification domain storage
+
+Separate request execution from coverage. A completed check may have inactive or unknown coverage; failed/needs-review outcomes do not assert a coverage determination. Terminal timestamps describe execution, not appointment dates. Normal and same-day are internal priority labels, not payer guarantees. BENEFITS requires a therapy context; COVERAGE may omit it.
+
+Verification metadata references tenant, patient, selected policy, optional appointment, optional parent and requesting user. Parent must belong to the same tenant and patient. Appointment references the stable tenant/patient identity, rather than mutable appointment policy; submission must lock and validate the current appointment/policy and copy its revision. Patient revision is captured too. Lineage creation, canonical request hash, in-flight uniqueness and idempotency enforcement follow in the submission increment.
+
+The input payload is a separate versioned immutable JSON object, bounded at 16 KiB. API role can append but not read, update or delete snapshots. API can only insert queued metadata with unknown coverage and server timestamp; it cannot directly mark a result completed. The submission transaction must atomically write metadata, a validated typed snapshot and audit. This migration alone does not enforce exactly one snapshot per verification or authorize workers. Worker access, result storage, state transitions and system attribution follow explicitly. No Stedi credentials or calls, no real PHI.
