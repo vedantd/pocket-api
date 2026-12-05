@@ -642,10 +642,7 @@ test("restricted workers claim distinct jobs and atomically audit ownership", as
     items: 0,
     events: 0,
   });
-  assert.equal(
-    await completeBenefitsVerification(worker, lease, result),
-    true,
-  );
+  assert.equal(await completeBenefitsVerification(worker, lease, result), true);
   assert.equal(
     await completeBenefitsVerification(worker, lease, result),
     false,
