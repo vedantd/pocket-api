@@ -1,9 +1,12 @@
 -- Structured, service-specific benefit evidence. A missing item is unknown;
 -- zero is an explicit reported value. Never store raw payer text or decimals.
 -- Money is USD cents, coinsurance is basis points, visits are whole counts.
+ALTER TABLE app.verifications ADD CONSTRAINT verification_kind_identity
+  UNIQUE (organization_id,id,kind);
 CREATE TABLE app.verification_benefit_items (
   organization_id uuid NOT NULL,
   verification_id uuid NOT NULL,
+  verification_kind text NOT NULL DEFAULT 'BENEFITS' CHECK (verification_kind = 'BENEFITS'),
   metric text NOT NULL CHECK (metric IN (
     'COPAY','COINSURANCE','DEDUCTIBLE','OUT_OF_POCKET','VISIT_LIMIT'
   )),
@@ -15,6 +18,8 @@ CREATE TABLE app.verification_benefit_items (
   PRIMARY KEY (organization_id,verification_id,metric,network,coverage_level,period),
   FOREIGN KEY (organization_id,verification_id)
     REFERENCES app.verification_coverage_evidence(organization_id,verification_id) ON DELETE RESTRICT,
+  FOREIGN KEY (organization_id,verification_id,verification_kind)
+    REFERENCES app.verifications(organization_id,id,kind) ON DELETE RESTRICT,
   CHECK (total IS NOT NULL OR remaining IS NOT NULL),
   CHECK (total IS NULL OR total >= 0),
   CHECK (remaining IS NULL OR remaining >= 0),
