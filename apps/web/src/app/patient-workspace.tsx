@@ -62,7 +62,8 @@ function PatientForm({
     } catch (failure) {
       const conflict = failure instanceof ApiError && failure.status === 409;
       const rejected =
-        failure instanceof ApiError && [400, 401, 403, 404, 429].includes(failure.status);
+        failure instanceof ApiError &&
+        [400, 401, 403, 404, 429].includes(failure.status);
       setBlocked(conflict || !rejected);
       setError(
         conflict
@@ -153,11 +154,14 @@ function PatientDetails({
   const [policyRevision, setPolicyRevision] = useState(0);
   const [failed, setFailed] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [tab, setTab] = useState<"overview" | "insurance" | "actions">(initialTab);
+  const [tab, setTab] = useState<"overview" | "insurance" | "actions">(
+    initialTab,
+  );
   const [notice, setNotice] = useState("");
   const [reload, setReload] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reload explicitly requests a fresh record after a conflict.
   useEffect(() => {
     const controller = new AbortController();
     setPatient(null);
@@ -204,7 +208,9 @@ function PatientDetails({
               <h3>
                 {patient.firstName} {patient.lastName}
               </h3>
-              <p className="small">Date of birth: {formatDob(patient.dateOfBirth)}</p>
+              <p className="small">
+                Date of birth: {formatDob(patient.dateOfBirth)}
+              </p>
             </div>
             {clinic.role !== "viewer" && (
               <button type="button" onClick={() => setEditing(true)}>
@@ -409,7 +415,9 @@ export function PatientWorkspace({ clinic }: { clinic: Clinic }) {
   const [revision, setRevision] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
-  const [initialTab, setInitialTab] = useState<"overview" | "insurance">("overview");
+  const [initialTab, setInitialTab] = useState<"overview" | "insurance">(
+    "overview",
+  );
   const [notice, setNotice] = useState("");
   const cursor = cursors.at(-1) ?? null;
 
