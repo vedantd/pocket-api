@@ -160,8 +160,7 @@ test("CC-BROWSER-004: integration interactions preserve confirmed and uncertain 
             confirmations++;
             assert.deepEqual(route.request().postDataJSON(), {
               previewId,
-              eligibilityProvider:
-                confirmMode === "success" ? "mock" : "stedi",
+              eligibilityProvider: confirmMode === "success" ? "mock" : "stedi",
               externalAppointmentTypeId: "therapy",
               serviceType: "PT",
               timeZone: "America/New_York",
@@ -249,9 +248,7 @@ test("CC-BROWSER-004: integration interactions preserve confirmed and uncertain 
           assert.equal(confirmations, 3);
           await discover.click();
           await confirm.waitFor();
-          await section
-            .getByRole("button", { name: "Cancel mapping" })
-            .click();
+          await section.getByRole("button", { name: "Cancel mapping" }).click();
           await section.getByText(/Stedi UHC sandbox mappings/).waitFor();
           assert.equal(confirmations, 3);
           assert.equal(previews, 4);
