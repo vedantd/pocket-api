@@ -18,3 +18,8 @@ export interface CoverageProvider {
   readonly name: "MOCK" | "STEDI";
   verify(request: CoverageProviderRequest): Promise<CoverageProviderResult>;
 }
+
+// The worker chooses one provider after validating the immutable snapshot.
+export type CoverageProviderSelection =
+  | CoverageProvider
+  | ((snapshot: VerificationSnapshotV1) => CoverageProvider);

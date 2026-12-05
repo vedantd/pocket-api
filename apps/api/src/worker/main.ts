@@ -4,6 +4,9 @@ import { MockCoverageProvider } from "./mock-coverage-provider";
 import { MockBenefitsProvider } from "./mock-benefits-provider";
 import { runVerificationWorker } from "./run-verification-worker";
 import { assertRestrictedWorkerRole } from "./runtime-role";
+import { readSandboxKey } from "./stedi-sandbox-cli";
+import { StediSandboxCoverageProvider } from "./stedi-sandbox-coverage-provider";
+import type { CoverageProviderSelection } from "./coverage-provider";
 
 export function readWorkerEnvironment(env: NodeJS.ProcessEnv): string {
   const nodeEnv = env.NODE_ENV ?? "development";
@@ -12,13 +15,36 @@ export function readWorkerEnvironment(env: NodeJS.ProcessEnv): string {
       "Synthetic coverage worker is disabled outside local/test mode",
     );
   }
-  if (env.COVERAGE_PROVIDER !== "mock") {
-    throw new Error("Explicit mock provider selection is required");
+  if (env.COVERAGE_PROVIDER === "stedi-sandbox") {
+    readSandboxKey(env);
+  } else if (env.COVERAGE_PROVIDER !== "mock") {
+    throw new Error("Explicit supported provider selection is required");
   }
   const url = env.WORKER_DATABASE_URL;
   if (!url) throw new Error("WORKER_DATABASE_URL is required");
   validateDatabaseUrl(url, false);
+  if (
+    env.COVERAGE_PROVIDER === "stedi-sandbox" &&
+    !["localhost", "127.0.0.1", "[::1]"].includes(new URL(url).hostname)
+  ) {
+    throw new Error("Stedi sandbox requires a local worker database");
+  }
   return url;
+}
+
+export function selectCoverageProvider(
+  env: NodeJS.ProcessEnv,
+  transport: typeof fetch,
+): CoverageProviderSelection {
+  // Validate configuration even when called independently of startup.
+  readWorkerEnvironment(env);
+  const mock = new MockCoverageProvider();
+  if (env.COVERAGE_PROVIDER === "mock") return mock;
+  const sandbox = new StediSandboxCoverageProvider(
+    readSandboxKey(env),
+    transport,
+  );
+  return (snapshot) => (snapshot.policy.payerId === "MOCK" ? mock : sandbox);
 }
 
 async function main(): Promise<void> {
@@ -31,7 +57,7 @@ async function main(): Promise<void> {
     await assertRestrictedWorkerRole(db);
     await runVerificationWorker(
       db,
-      new MockCoverageProvider(),
+      selectCoverageProvider(process.env, fetch),
       new MockBenefitsProvider(),
       controller.signal,
     );

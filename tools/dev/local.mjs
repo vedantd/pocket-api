@@ -240,7 +240,13 @@ async function dev() {
     ]);
     start(["dist/worker/main.js"], api, {
       NODE_ENV: "development",
-      COVERAGE_PROVIDER: "mock",
+      COVERAGE_PROVIDER: process.env.COVERAGE_PROVIDER ?? "mock",
+      ...(process.env.COVERAGE_PROVIDER === "stedi-sandbox"
+        ? {
+            STEDI_API_KEY: process.env.STEDI_API_KEY ?? "",
+            STEDI_SANDBOX_CONFIRMED: process.env.STEDI_SANDBOX_CONFIRMED ?? "",
+          }
+        : {}),
       WORKER_DATABASE_URL: workerUrl,
     });
     start(
@@ -264,7 +270,9 @@ async function dev() {
     ]);
     console.log("ClearCheck: " + origin + " | Mailpit: http://localhost:8025");
     console.log(
-      "Synthetic mock provider. Press Ctrl-C to stop application processes.",
+      process.env.COVERAGE_PROVIDER === "stedi-sandbox"
+        ? "Synthetic Stedi sandbox + mock routing. Press Ctrl-C to stop."
+        : "Synthetic mock provider. Press Ctrl-C to stop application processes.",
     );
     process.exitCode = await stopped;
   } finally {

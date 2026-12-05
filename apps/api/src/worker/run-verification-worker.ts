@@ -1,5 +1,5 @@
 import type { Database } from "../database/database";
-import type { CoverageProvider } from "./coverage-provider";
+import type { CoverageProviderSelection } from "./coverage-provider";
 import { processNextBenefits } from "./process-next-benefits";
 import type { BenefitsProvider } from "./process-next-benefits";
 import { processNextCoverage } from "./process-next-coverage";
@@ -33,7 +33,7 @@ export function createFairProcessor(
 
 export function runVerificationWorker(
   db: Database,
-  coverage: CoverageProvider,
+  coverage: CoverageProviderSelection,
   benefits: BenefitsProvider,
   signal: AbortSignal,
 ): Promise<void> {
