@@ -56,6 +56,7 @@ export async function withPostgres(
   let created = false;
   let result;
   let failure;
+  let cleanupFailure;
   try {
     // Docker chooses a free host port atomically; no race with the dev database.
     // The label is checked again before cleanup, including failed startup.
@@ -166,16 +167,28 @@ export async function withPostgres(
           identity.name,
         ]);
         if (label !== identity.runId) {
-          throw new Error("Harness ownership check failed; refusing cleanup");
+          cleanupFailure = new Error(
+            "Harness cleanup failed: ownership mismatch",
+          );
+        } else {
+          // Delete only the named, labeled container and anonymous volumes.
+          await docker(["rm", "-f", "-v", identity.name]);
         }
-        // Only this named, labeled container and its anonymous volumes.
-        // No docker compose down, prune, or shared database reset.
-        await docker(["rm", "-f", "-v", identity.name]);
       } catch {
-        throw new Error("Harness cleanup failed for " + identity.name);
+        cleanupFailure = new Error(
+          `Harness cleanup failed for ${identity.name}`,
+        );
       }
     }
   }
+  // Never throw inside finally or silently discard an earlier failure.
+  if (cleanupFailure && failure) {
+    throw new AggregateError(
+      [failure, cleanupFailure],
+      "Scenario and cleanup failed",
+    );
+  }
+  if (cleanupFailure) throw cleanupFailure;
   if (failure) throw failure;
   return result;
 }
