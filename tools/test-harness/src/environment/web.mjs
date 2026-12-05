@@ -21,7 +21,14 @@ export async function withWeb(operation) {
   }
   const child = spawn(
     process.execPath,
-    [require.resolve("next/dist/bin/next"), "start", "-H", "127.0.0.1", "-p", "3000"],
+    [
+      require.resolve("next/dist/bin/next"),
+      "start",
+      "-H",
+      "127.0.0.1",
+      "-p",
+      "3000",
+    ],
     {
       cwd: webDirectory,
       env: childEnvironment({
@@ -34,9 +41,17 @@ export async function withWeb(operation) {
   );
   let ended = false;
   let ready = false;
+  let failure;
+  let failed = false;
   const done = new Promise((resolve) => {
-    child.once("error", () => { ended = true; resolve(); });
-    child.once("exit", () => { ended = true; resolve(); });
+    child.once("error", () => {
+      ended = true;
+      resolve();
+    });
+    child.once("exit", () => {
+      ended = true;
+      resolve();
+    });
   });
   child.stdout.on("data", (chunk) => {
     if (chunk.toString().includes("Ready in")) ready = true;
@@ -56,6 +71,9 @@ export async function withWeb(operation) {
     }
     await operation(webOrigin);
     if (ended) throw new Error("Web process exited during browser test");
+  } catch (error) {
+    failed = true;
+    failure = error;
   } finally {
     if (!ended) {
       child.kill("SIGTERM");
@@ -65,6 +83,13 @@ export async function withWeb(operation) {
       child.kill("SIGKILL");
       await Promise.race([done, delay(3000, undefined, { ref: false })]);
     }
-    if (!ended) throw new Error("Owned web process failed to terminate");
   }
+  if (!ended) {
+    const cleanup = new Error("Owned web process failed to terminate");
+    if (failed) {
+      throw new AggregateError([failure, cleanup], "Browser scenario failed");
+    }
+    throw cleanup;
+  }
+  if (failed) throw failure;
 }
