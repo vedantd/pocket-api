@@ -14,7 +14,9 @@ cleanup() {
   if [[ "$status" != 0 ]]; then
     kubectl --context "$context" -n "$ns" get pods -o wide || true
     kubectl --context "$context" -n "$ns" get events --sort-by=.lastTimestamp || true
-    kubectl --context "$context" -n "$ns" logs job/migrate-local --tail=100 || true
+    kubectl --context "$context" -n "$ns" logs job/migrate-local --all-containers=true --tail=100 || true
+    kubectl --context "$context" -n "$ns" get endpointslices -o wide || true
+    kubectl --context "$context" -n kube-system get pods -o wide || true
     kubectl --context "$context" -n "$ns" logs deployment/postgres --tail=60 || true
   fi
   if [[ -n "$pf" ]]; then kill "$pf" 2>/dev/null || true; wait "$pf" 2>/dev/null || true; fi

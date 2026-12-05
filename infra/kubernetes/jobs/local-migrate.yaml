@@ -16,6 +16,46 @@ spec:
         runAsGroup: 1000
         seccompProfile:
           type: RuntimeDefault
+      initContainers:
+        - name: database-preflight
+          image: clearcheck-api:local
+          imagePullPolicy: Never
+          command: ["node", "-e"]
+          args:
+            - |
+              const { Pool } = require('pg');
+              const pool = new Pool({ connectionString: process.env.MIGRATION_DATABASE_URL, max: 1, connectionTimeoutMillis: 3000 });
+              (async () => {
+                for (let i = 0; i < 20; i++) {
+                  try {
+                    await pool.query('SELECT 1');
+                    console.log('Migration database preflight passed');
+                    return;
+                  } catch (error) {
+                    const code = error && error.code;
+                    console.log('Database preflight failure: ' + (typeof code === 'string' && /^[A-Z0-9_]{1,30}$/.test(code) ? code : 'UNKNOWN'));
+                    await new Promise(resolve => setTimeout(resolve, 1000));
+                  }
+                }
+                process.exitCode = 1;
+              })().finally(() => pool.end());
+          env:
+            - name: MIGRATION_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: migration-db
+                  key: url
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
       containers:
         - name: migrate
           image: clearcheck-api:local
