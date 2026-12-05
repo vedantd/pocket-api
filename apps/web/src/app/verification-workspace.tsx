@@ -226,9 +226,13 @@ function WorklistResults({
 export function VerificationWorkspace({
   clinic,
   initialKind,
+  selected,
+  onSelect,
 }: {
   clinic: Clinic;
   initialKind?: VerificationKind | undefined;
+  selected: string | null;
+  onSelect: (id: string | null) => void;
 }) {
   const [query, setQuery] = useState<Query>({
     filters: initialKind ? { kind: initialKind } : {},
@@ -237,7 +241,6 @@ export function VerificationWorkspace({
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [revision, setRevision] = useState(0);
   const cursor = cursors.at(-1) ?? null;
-  const [selected, setSelected] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
 
   function changeStatus(status: ExecutionState | undefined) {
@@ -248,7 +251,7 @@ export function VerificationWorkspace({
       return { ...current, filters };
     });
     setCursors([null]);
-    setSelected(null);
+    onSelect(null);
   }
 
   function apply(event: FormEvent<HTMLFormElement>) {
@@ -266,7 +269,7 @@ export function VerificationWorkspace({
       ? { searchBy: searchBy as Search["searchBy"], query: term }
       : null;
     setQuery({ filters, search });
-    setSelected(null);
+    onSelect(null);
     setCursors([null]);
     setRevision((value) => value + 1);
   }
@@ -378,7 +381,7 @@ export function VerificationWorkspace({
             });
             setCursors([null]);
             setRevision((value) => value + 1);
-            setSelected(result.id);
+            onSelect(result.id);
           }}
         />
       )}
@@ -387,7 +390,7 @@ export function VerificationWorkspace({
           key={clinic.id + ":" + selected}
           clinic={clinic}
           id={selected}
-          onClose={() => setSelected(null)}
+          onClose={() => onSelect(null)}
         />
       )}
       <WorklistResults
@@ -401,7 +404,7 @@ export function VerificationWorkspace({
             : undefined
         }
         next={(value) => setCursors((items) => [...items, value])}
-        select={setSelected}
+        select={onSelect}
         selected={selected}
       />
     </div>
