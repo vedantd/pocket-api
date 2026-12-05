@@ -44,7 +44,7 @@ scaler="$(openssl rand -hex 24)"
 k create secret generic migration-db --from-literal=password="$owner" --from-literal=url="postgresql://clearcheck_local:$owner@postgres:5432/clearcheck_demo"
 k create secret generic api-db --from-literal=url="postgresql://demo_api:$api@postgres:5432/clearcheck_demo"
 k create secret generic worker-db --from-literal=url="postgresql://demo_worker:$worker@postgres:5432/clearcheck_demo"
-k create secret generic scaler-db --from-literal=url="postgresql://demo_scaler:$scaler@postgres:5432/clearcheck_demo"
+k create secret generic scaler-db --from-literal=url="postgresql://demo_scaler:$scaler@postgres.clearcheck-local.svc.cluster.local:5432/clearcheck_demo?sslmode=disable"
 k apply -f infra/kubernetes/overlays/local/dependencies.yaml
 k rollout status deployment/postgres --timeout=180s
 k apply -f infra/kubernetes/jobs/local-migrate.yaml
@@ -96,3 +96,7 @@ k exec deploy/api -- node -e '
 '
 curl --fail --silent --show-error --retry 10 --retry-all-errors --retry-delay 1 --max-time 5 http://127.0.0.1:3000/v1/health/ready
 k get deployments
+if [[ "${CLEARCHECK_TEST_KEDA:-}" == yes ]]; then
+  # This script runs only within the freshly owned kind context.
+  bash infra/kubernetes/tests/keda-smoke.sh "$context" "$ns"
+fi
