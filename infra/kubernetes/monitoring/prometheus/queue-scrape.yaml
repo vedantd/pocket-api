@@ -1,0 +1,7 @@
+# Append to the Prometheus scrape_configs list.
+- job_name: clearcheck-queue
+  scrape_interval: 15s
+  scrape_timeout: 5s
+  static_configs:
+    - targets:
+        - queue-exporter.clearcheck-demo.svc.cluster.local:9091
