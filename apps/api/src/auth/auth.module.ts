@@ -7,6 +7,7 @@ import { AuthController } from "./auth.controller";
 import { AUTH_CONFIG } from "./auth.tokens";
 import { ExternalIdentityService } from "./external-identity.service";
 import { GoogleAuthController } from "./google-auth.controller";
+import { GoogleLinkService } from "./google-link.service";
 import { GoogleOidcService } from "./google-oidc.service";
 import { OAuthTransactionService } from "./oauth-transaction.service";
 import { SessionGuard } from "./session.guard";
@@ -31,6 +32,7 @@ export class AuthModule {
         ExternalIdentityService,
         OAuthTransactionService,
         GoogleOidcService,
+        GoogleLinkService,
       ],
       exports: [AUTH_CONFIG, SessionGuard, SessionService],
     };

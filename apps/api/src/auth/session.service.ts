@@ -50,6 +50,20 @@ export class SessionService {
     return this.issue(user.id);
   }
 
+  async requirePassword(actor: Actor, password: string): Promise<void> {
+    await this.limiter.require("login_email", actor.email);
+    const result = await this.db.query<CredentialRow>(
+      "SELECT id, email, password_hash FROM app.users WHERE id = $1 AND email_verified_at IS NOT NULL",
+      [actor.userId],
+    );
+    const user = result.rows[0];
+    const valid = await verifyPassword(
+      password,
+      user?.password_hash ?? dummyHash,
+    );
+    if (!user?.password_hash || !valid) throw new UnauthorizedException();
+  }
+
   // Call only after the chosen authentication method has verified identity.
   async issue(userId: string): Promise<{ token: string }> {
     const token = randomBytes(32).toString("base64url");
