@@ -61,7 +61,12 @@ test("completed evidence becomes historical when a local appointment or policy c
         assert.equal(original.coverageState, "ACTIVE");
         if (change === "disable") {
           await client.request(
-            base + "/patients/" + patient.id + "/policies/" + policy.id + "/disable",
+            base +
+              "/patients/" +
+              patient.id +
+              "/policies/" +
+              policy.id +
+              "/disable",
             { method: "POST", expected: 201 },
           );
         } else {
@@ -83,7 +88,9 @@ test("completed evidence becomes historical when a local appointment or policy c
         }
         const historical = await (await client.request(path)).json();
         assert.deepEqual(historical, { ...original, contextCurrent: false });
-        const list = await (await client.request(base + "/verifications")).json();
+        const list = await (
+          await client.request(base + "/verifications")
+        ).json();
         const row = list.verifications.find((item) => item.id === submitted.id);
         assert.equal(row.contextCurrent, false);
         assert.equal(row.coverageState, "ACTIVE");
