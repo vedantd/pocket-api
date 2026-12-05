@@ -260,7 +260,7 @@ h2 {
   gap: 8px;
 }
 
-.nav-current {
+.clinic-sidebar nav button[aria-current="page"] {
   background: #e8f1ec;
   border-radius: 8px;
   padding: 10px 12px;

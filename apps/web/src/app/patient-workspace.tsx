@@ -11,6 +11,7 @@ import {
   listPatients,
 } from "../lib/patients";
 import type { Patient, PatientInput, PatientPage } from "../lib/patients";
+import { PolicyWorkspace } from "./policy-workspace";
 import "./workspace.css";
 import "./patient.css";
 
@@ -146,6 +147,7 @@ function PatientDetails({
               }}
             />
           )}
+          <PolicyWorkspace clinic={clinic} patientId={patient.id} />
         </>
       ) : (
         <output>Loading patient…</output>
