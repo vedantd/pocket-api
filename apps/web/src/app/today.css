@@ -8,8 +8,8 @@
   display: grid;
   gap: 8px;
   border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 16px;
+  border-radius: var(--radius-card);
+  padding: 18px;
   background: var(--surface);
 }
 
@@ -19,7 +19,9 @@
 }
 
 .today-metric strong {
-  font-size: 26px;
+  font-size: 28px;
+  font-weight: 650;
+  letter-spacing: -0.035em;
   font-variant-numeric: tabular-nums;
 }
 

@@ -8,6 +8,7 @@ import { AuditWorkspace } from "./audit-workspace";
 import { Brand } from "./brand";
 import { NavigationIcon } from "./navigation-icon";
 import { PatientWorkspace } from "./patient-workspace";
+import { SelectField } from "./select-field";
 import { TodayWorkspace } from "./today-workspace";
 import { TeamWorkspace } from "./team-workspace";
 import { VerificationWorkspace } from "./verification-workspace";
@@ -85,20 +86,19 @@ export function ClinicShell({
             <NavigationIcon name="sidebar" />
           </button>
         </div>
-        <label className="clinic-picker">
-          Clinic
-          <select
+        <div className="clinic-picker">
+          <span>Clinic</span>
+          <SelectField
+            label="Clinic"
             value={clinic.id}
             disabled={busy}
-            onChange={(event) => onSwitch(event.target.value)}
-          >
-            {clinics.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </select>
-        </label>
+            onValueChange={onSwitch}
+            options={clinics.map((item) => ({
+              value: item.id,
+              label: item.name,
+            }))}
+          />
+        </div>
         <span className="clinic-role">{clinic.role}</span>
         <nav aria-label="Workspace">
           <p className="nav-caption">Workspace</p>

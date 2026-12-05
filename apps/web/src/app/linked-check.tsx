@@ -11,6 +11,7 @@ import type {
   VerificationInput,
   VerificationKind,
 } from "../lib/verifications";
+import { SelectField } from "./select-field";
 
 export function LinkedCheck({
   clinic,
@@ -101,13 +102,19 @@ export function LinkedCheck({
       ) : (
         <form className="stack" onSubmit={submit}>
           {!fixedKind && (
-            <label>
-              Check type
-              <select name="kind" disabled={busy || attempt !== null}>
-                <option value="COVERAGE">Coverage</option>
-                <option value="BENEFITS">Benefits</option>
-              </select>
-            </label>
+            <div className="ds-field">
+              <span>Check type</span>
+              <SelectField
+                label="Check type"
+                name="kind"
+                defaultValue="COVERAGE"
+                disabled={busy || attempt !== null}
+                options={[
+                  { value: "COVERAGE", label: "Coverage" },
+                  { value: "BENEFITS", label: "Benefits" },
+                ]}
+              />
+            </div>
           )}
           {error && <p role="alert">{error}</p>}
           {attempt ? (

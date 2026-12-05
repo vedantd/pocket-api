@@ -12,6 +12,7 @@ import {
 } from "../lib/team";
 import type { InvitableRole, Member, MemberPage } from "../lib/team";
 import { FocusedDialog } from "./focused-dialog";
+import { SelectField } from "./select-field";
 import "./workspace.css";
 import "./patient.css";
 import "./operations.css";
@@ -90,16 +91,22 @@ function InviteForm({
             Email
             <input name="email" type="email" maxLength={254} required />
           </label>
-          <label>
-            Role
-            <select name="role" aria-label="Role">
-              <option value="viewer">Viewer</option>
-              <option value="staff">Staff</option>
-              {clinic.role === "owner" && (
-                <option value="administrator">Administrator</option>
-              )}
-            </select>
-          </label>
+          <div className="ds-field">
+            <span>Role</span>
+            <SelectField
+              label="Role"
+              name="role"
+              defaultValue="viewer"
+              disabled={busy || blocked}
+              options={[
+                { value: "viewer", label: "Viewer" },
+                { value: "staff", label: "Staff" },
+                ...(clinic.role === "owner"
+                  ? [{ value: "administrator", label: "Administrator" }]
+                  : []),
+              ]}
+            />
+          </div>
           <p className="small">
             Viewers read clinic records. Staff manage patients and requests.
             Administrators manage staff access.
@@ -194,20 +201,19 @@ function MemberActions({
         >
           <div className="stack">
             {mode === "role" ? (
-              <label>
-                New role
-                <select
+              <div className="ds-field">
+                <span>New role</span>
+                <SelectField
+                  label="New role"
                   value={role}
                   disabled={busy || blocked}
-                  onChange={(event) =>
-                    setRole(event.target.value as ClinicRole)
-                  }
-                >
-                  {roles.map((value) => (
-                    <option key={value}>{value}</option>
-                  ))}
-                </select>
-              </label>
+                  onValueChange={(value) => setRole(value as ClinicRole)}
+                  options={roles.map((value) => ({
+                    value,
+                    label: value[0]?.toUpperCase() + value.slice(1),
+                  }))}
+                />
+              </div>
             ) : (
               <p>This member will lose access to this clinic.</p>
             )}

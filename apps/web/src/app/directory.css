@@ -21,6 +21,7 @@
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
 }
 
 .directory-search label {
@@ -34,9 +35,9 @@
 
 .directory-search input,
 .directory-search button {
-  min-height: 40px;
-  padding: 9px 12px;
-  font: inherit;
+  min-height: var(--control-height);
+  padding: 8px 12px;
+  font-size: 13px;
   border-radius: var(--radius);
 }
 

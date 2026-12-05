@@ -12,8 +12,15 @@ import {
 import type { Appointment } from "../lib/appointments";
 import type { Patient, Policy } from "../lib/patients";
 import type { ServiceType } from "../lib/verifications";
+import { SelectField } from "./select-field";
 
-export function ScheduleFields({ appointment }: { appointment?: Appointment }) {
+export function ScheduleFields({
+  appointment,
+  disabled = false,
+}: {
+  appointment?: Appointment;
+  disabled?: boolean;
+}) {
   return (
     <>
       <label>
@@ -32,13 +39,14 @@ export function ScheduleFields({ appointment }: { appointment?: Appointment }) {
           required
         />
       </label>
-      <label>
-        Clinic time zone
-        <select
+      <div className="ds-field">
+        <span>Clinic time zone</span>
+        <SelectField
+          label="Clinic time zone"
           name="timeZone"
           defaultValue={appointment?.timeZone ?? "America/New_York"}
-        >
-          {Array.from(
+          disabled={disabled}
+          options={Array.from(
             new Set([
               appointment?.timeZone ?? "UTC",
               "UTC",
@@ -47,11 +55,9 @@ export function ScheduleFields({ appointment }: { appointment?: Appointment }) {
               "America/Denver",
               "America/Los_Angeles",
             ]),
-          ).map((zone) => (
-            <option key={zone}>{zone}</option>
-          ))}
-        </select>
-      </label>
+          ).map((zone) => ({ value: zone, label: zone }))}
+        />
+      </div>
       <p className="small">
         Enter the time as it appears at the clinic. Choose the correct time
         zone.
@@ -148,26 +154,35 @@ export function AppointmentForm({
       ) : (
         <form className="stack" onSubmit={submit}>
           <fieldset disabled={busy || blocked}>
-            <label>
-              Appointment policy
-              <select name="policyId" required>
-                {enabled.map((policy) => (
-                  <option key={policy.id} value={policy.id}>
-                    {policy.payerName} · {policy.maskedMemberId} ·{" "}
-                    {policy.priority}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Appointment service
-              <select name="serviceType">
-                <option value="PT">Physical therapy</option>
-                <option value="OT">Occupational therapy</option>
-                <option value="ST">Speech therapy</option>
-              </select>
-            </label>
-            <ScheduleFields />
+            <div className="ds-field">
+              <span>Appointment policy</span>
+              <SelectField
+                label="Appointment policy"
+                name="policyId"
+                defaultValue={enabled[0]?.id ?? ""}
+                required
+                disabled={busy || blocked}
+                options={enabled.map((policy) => ({
+                  value: policy.id,
+                  label: `${policy.payerName} · ${policy.maskedMemberId} · ${policy.priority}`,
+                }))}
+              />
+            </div>
+            <div className="ds-field">
+              <span>Appointment service</span>
+              <SelectField
+                label="Appointment service"
+                name="serviceType"
+                defaultValue="PT"
+                disabled={busy || blocked}
+                options={[
+                  { value: "PT", label: "Physical therapy" },
+                  { value: "OT", label: "Occupational therapy" },
+                  { value: "ST", label: "Speech therapy" },
+                ]}
+              />
+            </div>
+            <ScheduleFields disabled={busy || blocked} />
           </fieldset>
           {error && <p role="alert">{error}</p>}
           <button type="submit" disabled={busy || blocked}>

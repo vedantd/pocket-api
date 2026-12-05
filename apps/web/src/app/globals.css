@@ -1,15 +1,15 @@
 :root {
   color-scheme: light;
-  --ink: #18243a;
-  --muted: #58667c;
-  --canvas: #f5f7fa;
+  --ink: #24242b;
+  --muted: #62636d;
+  --canvas: #f7f7f8;
   --surface: #ffffff;
-  --surface-subtle: #f8fafc;
-  --line: #dce3ed;
-  --accent: #2455b5;
-  --accent-hover: #1c4291;
-  --accent-soft: #eaf1ff;
-  --focus: #315ec8;
+  --surface-subtle: #f5f5f7;
+  --line: #e4e4e8;
+  --accent: #5146a5;
+  --accent-hover: #42388f;
+  --accent-soft: #f0eefb;
+  --focus: #7166c5;
   --danger: #a32943;
   --danger-soft: #fce8ec;
   --danger-border: #eed1d8;
@@ -20,10 +20,13 @@
   --review-soft: #fff2d9;
   --neutral-status: #46556d;
   --neutral-status-soft: #edf0f5;
-  --control-line: #8493aa;
-  --radius: 10px;
-  --radius-card: 14px;
-  --shadow-card: 0 1px 2px #16253c0a, 0 4px 16px #16253c05;
+  --control-line: #c8c8d0;
+  --radius: 8px;
+  --radius-card: 12px;
+  --control-height: 38px;
+  --control-shadow: 0 1px 2px #24242b0a;
+  --shadow-card: 0 1px 3px #24242b08;
+  --shadow-dialog: 0 24px 64px #24242b26, 0 4px 16px #24242b0d;
   font-family:
     Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI",
     sans-serif;
@@ -77,18 +80,20 @@ select {
 }
 
 button {
-  min-height: 38px;
+  min-height: var(--control-height);
   padding: 8px 14px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-line);
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--ink);
   font-weight: 550;
+  font-size: 13px;
+  line-height: 1.4;
   cursor: pointer;
 }
 
 button:not(:disabled):hover {
-  border-color: #b8c6dd;
+  border-color: #b7b7c2;
   background: var(--surface-subtle);
 }
 
@@ -97,15 +102,17 @@ button:disabled {
   cursor: not-allowed;
 }
 
-input,
+input:not([type="checkbox"], [type="radio"], [type="hidden"]),
 select {
   min-width: 0;
-  min-height: 40px;
-  padding: 9px 11px;
+  min-height: var(--control-height);
+  padding: 8px 11px;
   border: 1px solid var(--control-line);
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--ink);
+  font-size: 13px;
+  box-shadow: var(--control-shadow);
 }
 
 input::placeholder {
@@ -114,7 +121,7 @@ input::placeholder {
 
 :is(button, input, select, a):focus-visible {
   outline: 2px solid var(--focus);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
 
 .eyebrow {
@@ -264,7 +271,7 @@ input::placeholder {
 .stack {
   display: grid;
   min-width: 0;
-  gap: 14px;
+  gap: 16px;
 }
 
 .stack label,
@@ -275,7 +282,7 @@ input::placeholder {
   font-weight: 550;
 }
 
-.stack input,
+.stack input:not([type="checkbox"], [type="radio"], [type="hidden"]),
 .stack select,
 .clinic-picker select {
   width: 100%;
@@ -320,8 +327,8 @@ input::placeholder {
 .selection {
   display: grid;
   gap: 5px;
-  border: 1px solid #ccdaf5;
-  background: #f1f5ff;
+  border: 1px solid var(--line);
+  background: var(--surface-subtle);
   border-radius: var(--radius);
   padding: 12px 14px;
   font-size: 13px;

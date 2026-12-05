@@ -165,6 +165,73 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
             "workspace-screenshots",
           );
           await mkdir(screenshotDir, { recursive: true });
+          const searchBy = page.getByRole("combobox", { name: "Search by" });
+          await searchBy.focus();
+          await searchBy.press("Enter");
+          await page
+            .getByRole("option", { name: "Patient name", exact: true })
+            .waitFor();
+          await page.screenshot({
+            path: resolve(screenshotDir, "select-open.png"),
+          });
+          await page.keyboard.press("Escape");
+          assert.equal(await page.getByRole("listbox").count(), 0);
+          assert.equal(
+            await searchBy.evaluate((node) => node === document.activeElement),
+            true,
+          );
+          await searchBy.press("Enter");
+          // Radix moves focus into its portal after the menu is positioned.
+          // Wait for that handoff before sending navigation keys.
+          await page
+            .locator('[role="option"]:focus')
+            .filter({ hasText: "Patient name" })
+            .waitFor();
+          await page.keyboard.press("ArrowDown");
+          await page
+            .locator('[role="option"]:focus')
+            .filter({ hasText: "Member ID" })
+            .waitFor();
+          await page.keyboard.press("Enter");
+          await page.waitForFunction(
+            () =>
+              document.querySelector('input[name="searchBy"]')?.value ===
+              "MEMBER_ID",
+          );
+          assert.equal(
+            await page.locator('input[name="searchBy"]').inputValue(),
+            "MEMBER_ID",
+          );
+          await searchBy.click();
+          await page
+            .getByRole("option", { name: "Patient name", exact: true })
+            .click();
+          assert.equal(
+            await page.locator('input[name="searchBy"]').inputValue(),
+            "PATIENT_NAME",
+          );
+          const kind = page.getByRole("combobox", {
+            name: "Type",
+            exact: true,
+          });
+          await kind.click();
+          await page
+            .getByRole("option", { name: "Coverage", exact: true })
+            .click();
+          await page.getByRole("button", { name: "Apply filters" }).click();
+          await page
+            .getByRole("heading", { name: "No matching verifications" })
+            .waitFor();
+          await page.screenshot({
+            path: resolve(screenshotDir, "worklist-empty.png"),
+          });
+          await kind.click();
+          await page
+            .getByRole("option", { name: "All checks", exact: true })
+            .click();
+          await page.getByRole("button", { name: "Apply filters" }).click();
+          await active.waitFor();
+
           await page.screenshot({
             path: resolve(screenshotDir, "desktop.png"),
           });
@@ -203,9 +270,31 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
           await invite
             .getByLabel("Email")
             .fill("staff-" + randomUUID() + "@example.invalid");
+          const inviteRole = invite.getByRole("combobox", {
+            name: "Role",
+            exact: true,
+          });
+          await inviteRole.click();
           await invite
-            .getByLabel("Role", { exact: true })
-            .selectOption("staff");
+            .getByRole("option", { name: "Staff", exact: true })
+            .waitFor();
+          await page.screenshot({
+            path: resolve(screenshotDir, "team-role-open.png"),
+          });
+          await page.keyboard.press("Escape");
+          await inviteRole.waitFor();
+          await page.waitForFunction(
+            () => document.activeElement?.getAttribute("aria-label") === "Role",
+          );
+          assert.equal(await invite.getByRole("listbox").count(), 0);
+          await inviteRole.click();
+          await invite
+            .getByRole("option", { name: "Staff", exact: true })
+            .click();
+          assert.equal(
+            await invite.locator('input[name="role"]').inputValue(),
+            "staff",
+          );
           await page.screenshot({
             path: resolve(screenshotDir, "team-invite.png"),
           });
@@ -246,13 +335,31 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
             .getByRole("button", { name: "Add insurance", exact: true })
             .click();
           const insurance = page.getByRole("dialog", { name: "Add insurance" });
-          await insurance.getByLabel("Insurance payer").selectOption("uhc");
+          const payerSelect = insurance.getByRole("combobox", {
+            name: "Insurance payer",
+          });
+          await payerSelect.click();
+          await insurance
+            .getByRole("option", { name: "Other synthetic payer" })
+            .click();
+          await insurance.getByLabel("Payer ID", { exact: true }).waitFor();
+          await payerSelect.click();
+          await insurance
+            .getByRole("option", { name: "UnitedHealthcare (Stedi sandbox)" })
+            .click();
+          assert.equal(
+            await insurance.getByLabel("Payer ID", { exact: true }).count(),
+            0,
+          );
           await insurance
             .getByLabel("Member ID", { exact: true })
             .fill("UHC202649");
           await insurance
-            .getByLabel("Patient relationship to policyholder")
-            .selectOption("child");
+            .getByRole("combobox", {
+              name: "Patient relationship to policyholder",
+            })
+            .click();
+          await insurance.getByRole("option", { name: "Child" }).click();
           await insurance
             .getByLabel("Policyholder first name")
             .fill("Synthetic");
@@ -272,10 +379,24 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
           await page
             .getByRole("button", { name: "Add insurance", exact: true })
             .click();
-          await insurance.getByLabel("Insurance payer").selectOption("mock");
+          await payerSelect.click();
           await insurance
-            .getByLabel("Member ID", { exact: true })
-            .selectOption("TEST-ACTIVE");
+            .getByRole("option", { name: "Mock payer (local demo)" })
+            .click();
+          const memberSelect = insurance.getByRole("combobox", {
+            name: "Member ID",
+            exact: true,
+          });
+          await memberSelect.click();
+          await insurance
+            .getByRole("option", { name: "TEST-INACTIVE" })
+            .click();
+          assert.equal(
+            await insurance.locator('input[name="memberId"]').inputValue(),
+            "TEST-INACTIVE",
+          );
+          await memberSelect.click();
+          await insurance.getByRole("option", { name: "TEST-ACTIVE" }).click();
           await insurance
             .getByRole("button", { name: "Save insurance" })
             .click();
@@ -384,6 +505,21 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
             .getByRole("navigation", { name: "Workspace", exact: true })
             .getByRole("button", { name: "All checks", exact: true })
             .click();
+          await searchBy.click();
+          await page
+            .getByRole("option", { name: "Member ID", exact: true })
+            .click();
+          await page
+            .getByRole("textbox", { name: "Search", exact: true })
+            .fill("NO-MATCH");
+          await kind.click();
+          await page
+            .getByRole("option", { name: "Coverage", exact: true })
+            .click();
+          await page.getByRole("button", { name: "Apply filters" }).click();
+          await page
+            .getByRole("heading", { name: "No matching verifications" })
+            .waitFor();
           await page
             .getByRole("button", { name: "New check", exact: true })
             .click();
@@ -395,6 +531,17 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
           await newCheck
             .getByRole("button", { name: /Jordan Latest Sample/ })
             .click();
+          const checkKind = newCheck.getByRole("combobox", {
+            name: "Check type",
+          });
+          await checkKind.click();
+          await newCheck.getByRole("option", { name: "Benefits" }).click();
+          assert.equal(
+            await newCheck.locator('input[name="kind"]').inputValue(),
+            "BENEFITS",
+          );
+          await checkKind.click();
+          await newCheck.getByRole("option", { name: "Coverage" }).click();
           await newCheck.getByLabel("Service date").fill("2026-12-05");
           await page.screenshot({
             path: resolve(screenshotDir, "new-check.png"),
@@ -404,6 +551,20 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
             .getByRole("region", { name: "Verification detail" })
             .waitFor();
           assert.equal(await page.getByRole("dialog").count(), 0);
+          assert.equal(
+            await page.locator('input[name="searchBy"]').inputValue(),
+            "PATIENT_NAME",
+          );
+          assert.equal(
+            await page.locator('input[name="kind"]').inputValue(),
+            "ALL",
+          );
+          assert.equal(
+            await page
+              .getByRole("textbox", { name: "Search", exact: true })
+              .inputValue(),
+            "",
+          );
           const resultUrl = new URL(page.url());
           assert.match(
             resultUrl.searchParams.get("record") ?? "",
@@ -436,6 +597,36 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
           await booking.getByRole("button", { name: "Find patient" }).click();
           await booking
             .getByRole("button", { name: /Jordan Latest Sample/ })
+            .click();
+          const service = booking.getByRole("combobox", {
+            name: "Appointment service",
+          });
+          await service.click();
+          await booking
+            .getByRole("option", { name: "Occupational therapy" })
+            .click();
+          assert.equal(
+            await booking.locator('input[name="serviceType"]').inputValue(),
+            "OT",
+          );
+          await service.click();
+          await booking
+            .getByRole("option", { name: "Physical therapy" })
+            .click();
+          const zone = booking.getByRole("combobox", {
+            name: "Clinic time zone",
+          });
+          await zone.click();
+          await booking
+            .getByRole("option", { name: "America/Chicago" })
+            .click();
+          assert.equal(
+            await booking.locator('input[name="timeZone"]').inputValue(),
+            "America/Chicago",
+          );
+          await zone.click();
+          await booking
+            .getByRole("option", { name: "America/New_York" })
             .click();
           await booking
             .getByLabel("Appointment date and time (clinic local)")
