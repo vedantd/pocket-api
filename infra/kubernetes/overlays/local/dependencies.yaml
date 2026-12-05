@@ -42,7 +42,7 @@ spec:
                   key: password
           readinessProbe:
             exec:
-              command: ["pg_isready", "-U", "clearcheck_local", "-d", "clearcheck_demo"]
+              command: ["pg_isready", "-h", "127.0.0.1", "-U", "clearcheck_local", "-d", "clearcheck_demo"]
             periodSeconds: 2
           resources:
             requests:

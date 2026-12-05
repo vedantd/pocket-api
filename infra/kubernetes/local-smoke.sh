@@ -14,6 +14,8 @@ cleanup() {
   if [[ "$status" != 0 ]]; then
     kubectl --context "$context" -n "$ns" get pods -o wide || true
     kubectl --context "$context" -n "$ns" get events --sort-by=.lastTimestamp || true
+    kubectl --context "$context" -n "$ns" logs job/migrate-local --tail=100 || true
+    kubectl --context "$context" -n "$ns" logs deployment/postgres --tail=60 || true
   fi
   if [[ -n "$pf" ]]; then kill "$pf" 2>/dev/null || true; wait "$pf" 2>/dev/null || true; fi
   kind delete cluster --name "$cluster" >/dev/null 2>&1 || true
@@ -41,7 +43,17 @@ k create secret generic worker-db --from-literal=url="postgresql://demo_worker:$
 k apply -f infra/kubernetes/overlays/local/dependencies.yaml
 k rollout status deployment/postgres --timeout=180s
 k apply -f infra/kubernetes/jobs/local-migrate.yaml
-k wait --for=condition=complete job/migrate-local --timeout=190s
+# Fail immediately on a failed Job instead of waiting for a success timeout.
+deadline=$((SECONDS + 190))
+while :; do
+  conditions="$(k get job migrate-local -o jsonpath='{range .status.conditions[*]}{.type}={.status}{" "}{end}')"
+  case "$conditions" in
+    *Failed=True*) echo "Migration job failed" >&2; exit 1 ;;
+    *Complete=True*) break ;;
+  esac
+  if (( SECONDS >= deadline )); then echo "Migration job timed out" >&2; exit 1; fi
+  sleep 2
+done
 # Random, disposable passwords are hex only, so SQL literal interpolation is bounded.
 k exec -i deploy/postgres -- psql -U clearcheck_local -d clearcheck_demo -v ON_ERROR_STOP=1 >/dev/null <<SQL
 CREATE ROLE demo_api LOGIN PASSWORD '$api' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS IN ROLE clearcheck_api;
