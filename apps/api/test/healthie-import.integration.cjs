@@ -412,4 +412,85 @@ test("Healthie clinical import commits source history atomically and rejects sta
     [a],
   );
   assert.equal(syncAudit.rowCount, 2);
+
+  // The Stedi path is opt-in and requires the exact published synthetic
+  // identity. This test queues offline; no network transport is involved.
+  await run(a, (c) =>
+    c.query(
+      `INSERT INTO app.ehr_payer_mappings
+        (organization_id,connection_id,external_plan_id,external_payer_id,
+         eligibility_provider,eligibility_payer_id,payer_name)
+       VALUES ($1,$2,'plan-stedi','payer-stedi','stedi','87726','Synthetic UHC')`,
+      [a, first],
+    ),
+  );
+  const stediPatient = {
+    ...patient,
+    externalId: "201",
+    firstName: "Jane",
+    lastName: "Doe",
+    dateOfBirth: "1971-01-01",
+  };
+  const stediPolicy = {
+    ...policy,
+    externalId: "301",
+    externalPatientId: "201",
+    externalPlanId: "plan-stedi",
+    sourcePayerId: "payer-stedi",
+    memberId: "UHC123456",
+    subscriberFirstName: "Jane",
+    subscriberLastName: "Doe",
+    subscriberDateOfBirth: "1971-01-01",
+  };
+  const stediVisit = {
+    ...appointment,
+    externalId: "504",
+    externalPatientId: "201",
+  };
+  const stediImport = (allowed, p = stediPolicy) =>
+    importHealthieVisit(
+      tenant,
+      actor,
+      a,
+      scope,
+      stediPatient,
+      [p],
+      stediVisit,
+      now,
+      verifications,
+      allowed,
+    );
+  assert.deepEqual(await stediImport(false), {
+    kind: "REVIEW",
+    reason: "ELIGIBILITY_PROVIDER_UNSUPPORTED",
+  });
+  assert.deepEqual(
+    await stediImport(true, { ...stediPolicy, memberId: "unapproved" }),
+    { kind: "REVIEW", reason: "ELIGIBILITY_PROVIDER_UNSUPPORTED" },
+  );
+  // Wrong clinic NPI must roll back the whole visit and its source history.
+  const historyBefore = (await history()).length;
+  assert.deepEqual(await stediImport(true), {
+    kind: "REVIEW",
+    reason: "CLINICAL_CONFLICT",
+  });
+  assert.equal((await history()).length, historyBefore);
+  await admin.query(
+    "UPDATE app.organizations SET npi = '1999999984' WHERE id = $1",
+    [a],
+  );
+  const [stediQueued, stediReplay] = await Promise.all([
+    stediImport(true),
+    stediImport(true),
+  ]);
+  assert.equal(stediQueued.kind, "IMPORTED");
+  assert.equal(stediReplay.kind, "IMPORTED");
+  assert.equal(stediQueued.verification.id, stediReplay.verification.id);
+  const stediChecks = await admin.query(
+    `SELECT i.snapshot->'policy'->>'payerId' AS payer
+     FROM app.verification_inputs i
+     WHERE i.organization_id = $1 AND i.verification_id = $2`,
+    [a, stediQueued.verification.id],
+  );
+  assert.deepEqual(stediChecks.rows, [{ payer: "87726" }]);
 });
