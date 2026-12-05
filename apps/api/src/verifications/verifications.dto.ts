@@ -17,6 +17,10 @@ export class SubmitVerificationDto {
 
   @IsOptional()
   @IsUUID("4")
+  parentId?: string;
+
+  @IsOptional()
+  @IsUUID("4")
   appointmentId?: string;
 
   @IsOptional()
