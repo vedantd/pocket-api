@@ -44,9 +44,9 @@ test("rolling clinic and creator invitation limits remain atomic across instance
     first.query(
       `INSERT INTO app.invitations
          (organization_id,email,role,token_hash,created_by,expires_at)
-       SELECT $1, $1::text || '-' || (n + $4::integer)::text || '@example.invalid',
-              'viewer', decode(md5($1::text || ':' || (n + $4::integer)::text) ||
-              md5((n + $4::integer)::text || ':' || $1::text),'hex'),
+       SELECT $1::uuid, $1::uuid::text || '-' || (n + $4::integer)::text || '@example.invalid',
+              'viewer', decode(md5($1::uuid::text || ':' || (n + $4::integer)::text) ||
+              md5((n + $4::integer)::text || ':' || $1::uuid::text),'hex'),
               $2, now() + interval '48 hours'
        FROM generate_series(1,$3::integer) n`,
       [clinic, owner, count, offset],
