@@ -131,9 +131,10 @@ test("CC-IDENTITY-002: OAuth state is browser-bound and redeemed once", async ()
           code: "42501",
         },
       );
-      await assert.rejects(worker.query("SELECT app.prune_oauth_transactions()"), {
-        code: "42501",
-      });
+      await assert.rejects(
+        worker.query("SELECT app.prune_oauth_transactions()"),
+        { code: "42501" },
+      );
       assert.equal(
         (await db.query("SELECT app.prune_oauth_transactions() AS removed"))
           .rows[0].removed,
