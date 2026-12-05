@@ -147,7 +147,11 @@ test("CC-HEALTHIE-CLINICAL-001: source patient and policy holds stop linked and 
         COVERAGE_PROVIDER: "stedi-sandbox",
         STEDI_SANDBOX_CONFIRMED: "true",
       };
-      const sync = (visits, observedPatient = patient, observedPolicy = policy) =>
+      const sync = (
+        visits,
+        observedPatient = patient,
+        observedPolicy = policy,
+      ) =>
         syncHealthieSandbox(
           tenant,
           actor.userId,
@@ -235,8 +239,8 @@ test("CC-HEALTHIE-CLINICAL-001: source patient and policy holds stop linked and 
           };
           assert.equal((await sync([], person, stale)).kind, "COMPLETE");
           const before = await (
-          await client.request(patientPath + "/policies")
-        ).json();
+            await client.request(patientPath + "/policies")
+          ).json();
           assert.equal(before.policies[0].sourceReviewRequired, undefined);
           const changed = {
             ...insurance,
