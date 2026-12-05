@@ -25,9 +25,9 @@ export type SandboxProbeResult =
   | "NOT_ACCEPTED"
   | "UNCERTAIN";
 
-// Explicit transport dependency; no default fetch, CLI, environment loader,
-// or activation from the application. A future sandbox-only launcher must
-// establish key provenance independently before granting outbound access.
+// Explicit transport dependency; no activation from the application.
+// The standalone launcher requires operator confirmation of sandbox key
+// provenance. Key type cannot be independently inferred from its format.
 export async function probeStediSandbox(
   testKey: string,
   transport: typeof fetch,
