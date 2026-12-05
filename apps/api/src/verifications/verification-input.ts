@@ -16,6 +16,8 @@ export function canonicalSubmission(
     locationId: input.locationId?.toLowerCase() ?? null,
     serviceDate: input.serviceDate ?? null,
     serviceType: input.serviceType ?? null,
+    // Preserve the original canonical hash for existing primary requests.
+    ...(input.parentId ? { parentId: input.parentId.toLowerCase() } : {}),
   };
   if (request.appointmentId !== null) {
     if (
