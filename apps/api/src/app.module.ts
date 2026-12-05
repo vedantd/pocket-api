@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import type { DynamicModule } from "@nestjs/common";
+import { AppointmentsModule } from "./appointments/appointments.module";
 import { AuthModule } from "./auth/auth.module";
 import { RequestSecurityModule } from "./auth/request-security.module";
 import { DatabaseModule } from "./database/database.module";
@@ -26,6 +27,7 @@ export class AppModule {
         OrganizationsModule,
         PatientsModule,
         InsuranceModule,
+        AppointmentsModule,
       ],
     };
   }
