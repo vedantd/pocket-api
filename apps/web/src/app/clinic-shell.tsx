@@ -225,7 +225,9 @@ export function ClinicShell({
       </aside>
       <section className="clinic-content" aria-label="Clinic workspace">
         <header className="workspace-breadcrumb">
-          <span>{requestView ? "Requests" : settingsView ? "Settings" : "Workspace"}</span>
+          <span>
+            {requestView ? "Requests" : settingsView ? "Settings" : "Workspace"}
+          </span>
           <span aria-hidden="true">/</span>
           <strong>{titles[activeView]}</strong>
         </header>
