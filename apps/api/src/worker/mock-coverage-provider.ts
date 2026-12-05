@@ -5,6 +5,8 @@ import type {
 } from "./coverage-provider";
 
 export class MockCoverageProvider implements CoverageProvider {
+  readonly name = "MOCK" as const;
+
   async verify(
     request: CoverageProviderRequest,
   ): Promise<CoverageProviderResult> {

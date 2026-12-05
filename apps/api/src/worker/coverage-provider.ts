@@ -15,5 +15,6 @@ export interface CoverageProviderRequest {
 // Only validated coverage requests may use this contract. A benefits check
 // requires a separate result contract and must not be silently downgraded.
 export interface CoverageProvider {
+  readonly name: "MOCK" | "STEDI";
   verify(request: CoverageProviderRequest): Promise<CoverageProviderResult>;
 }

@@ -5,6 +5,7 @@ import type {
   CoverageProviderRequest,
   CoverageProviderResult,
 } from "./coverage-provider";
+import { validateCoverageResult } from "./validate-coverage-result";
 import { validateVerificationSnapshot } from "./validate-verification-snapshot";
 import {
   beginDispatch,
@@ -35,10 +36,11 @@ async function boundedVerify(
         resolve({ kind: "UNCERTAIN" });
       }, timeoutMs);
     });
-    return await Promise.race([
+    const result = await Promise.race([
       timeout,
       provider.verify({ ...request, signal: controller.signal }),
     ]);
+    return validateCoverageResult(result, provider.name);
   } catch {
     // After committed intent, even an apparent transport failure is ambiguous.
     // Do not log errors which might contain identifiers or raw responses.
