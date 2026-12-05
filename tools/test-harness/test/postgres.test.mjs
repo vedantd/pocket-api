@@ -53,15 +53,12 @@ test("port parser rejects non-loopback bindings", () => {
 
 test("provisions separate roles, migrates and removes only owned resources", async () => {
   const fake = fakeDocker();
-  const result = await withPostgres(
-    async ({ ownerUrl, apiUrl, workerUrl }) => {
-      assert.notEqual(ownerUrl, apiUrl);
-      assert.notEqual(apiUrl, workerUrl);
-      assert.match(apiUrl, /@127\.0\.0\.1:49152\/clearcheck_harness$/);
-      return "completed";
-    },
-    fake,
-  );
+  const result = await withPostgres(async ({ ownerUrl, apiUrl, workerUrl }) => {
+    assert.notEqual(ownerUrl, apiUrl);
+    assert.notEqual(apiUrl, workerUrl);
+    assert.match(apiUrl, /@127\.0\.0\.1:49152\/clearcheck_harness$/);
+    return "completed";
+  }, fake);
   assert.equal(result, "completed");
   const create = fake.calls.find((call) => call.args[0] === "create");
   assert.ok(create.args.includes("127.0.0.1::5432"));
@@ -84,14 +81,20 @@ test("failed scenarios still clean up their owned database", async () => {
 
 test("refuses remote Docker and refuses deletion on ownership mismatch", async () => {
   const remote = fakeDocker({ remote: true });
-  await assert.rejects(withPostgres(async () => {}, remote), /local Unix/);
+  await assert.rejects(
+    withPostgres(async () => {}, remote),
+    /local Unix/,
+  );
   assert.equal(remote.calls.length, 1);
   const foreign = fakeDocker({ wrongLabel: true });
   await assert.rejects(
     withPostgres(async () => {}, foreign),
     /cleanup failed/,
   );
-  assert.equal(foreign.calls.some((call) => call.args[0] === "rm"), false);
+  assert.equal(
+    foreign.calls.some((call) => call.args[0] === "rm"),
+    false,
+  );
 });
 
 test("preserves scenario failure when cleanup also fails", async () => {
