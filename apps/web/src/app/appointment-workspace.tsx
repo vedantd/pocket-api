@@ -268,12 +268,14 @@ function AppointmentDetail({
 function AppointmentResults({
   clinic,
   cursor,
+  serviceDate,
   previous,
   next,
   onChanged,
 }: {
   clinic: Clinic;
   cursor: string | null;
+  serviceDate: string;
   previous: (() => void) | undefined;
   next: (id: string) => void;
   onChanged: () => void;
@@ -283,7 +285,7 @@ function AppointmentResults({
   const [selected, setSelected] = useState<Appointment | null>(null);
   useEffect(() => {
     const controller = new AbortController();
-    void listAppointments(clinic.id, cursor, controller.signal)
+    void listAppointments(clinic.id, cursor, controller.signal, serviceDate)
       .then((result) => {
         if (!controller.signal.aborted) setPage(result);
       })
@@ -291,7 +293,7 @@ function AppointmentResults({
         if (!controller.signal.aborted) setFailed(true);
       });
     return () => controller.abort();
-  }, [clinic.id, cursor]);
+  }, [clinic.id, cursor, serviceDate]);
 
   if (failed) {
     return <p role="alert">Appointments unavailable. Refresh to retry.</p>;
@@ -322,6 +324,7 @@ function AppointmentResults({
             <table>
               <thead>
                 <tr>
+                  <th scope="col">Patient</th>
                   <th scope="col">Appointment</th>
                   <th scope="col">Time zone</th>
                   <th scope="col">Service</th>
@@ -334,6 +337,7 @@ function AppointmentResults({
                     key={appointment.id}
                     data-selected={selected?.id === appointment.id}
                   >
+                    <td>{appointment.patientName}</td>
                     <td>
                       <button
                         type="button"
@@ -379,6 +383,7 @@ export function AppointmentWorkspace({ clinic }: { clinic: Clinic }) {
   const [revision, setRevision] = useState(0);
   const [creating, setCreating] = useState(false);
   const [notice, setNotice] = useState("");
+  const [serviceDate, setServiceDate] = useState("");
   const cursor = cursors.at(-1) ?? null;
 
   function refresh() {
@@ -409,6 +414,28 @@ export function AppointmentWorkspace({ clinic }: { clinic: Clinic }) {
           </button>
         </div>
       </header>
+      <div className="directory-search">
+        <label>
+          Visit date
+          <input
+            type="date"
+            value={serviceDate}
+            onChange={(event) => {
+              setServiceDate(event.target.value);
+              refresh();
+            }}
+          />
+        </label>
+        <button
+          type="button"
+          onClick={() => {
+            setServiceDate("");
+            refresh();
+          }}
+        >
+          All dates
+        </button>
+      </div>
       {notice && <output className="profile-notice">{notice}</output>}
       {creating && clinic.role !== "viewer" && (
         <NewAppointment
@@ -427,6 +454,7 @@ export function AppointmentWorkspace({ clinic }: { clinic: Clinic }) {
         key={clinic.id + ":" + revision + ":" + cursor}
         clinic={clinic}
         cursor={cursor}
+        serviceDate={serviceDate}
         previous={
           cursors.length > 1
             ? () => setCursors((items) => items.slice(0, -1))
