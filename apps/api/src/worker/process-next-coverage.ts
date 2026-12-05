@@ -68,7 +68,13 @@ export async function processNextCoverage(
   if (!claim) return "IDLE";
 
   const snapshot = validateVerificationSnapshot(claim);
-  if (!snapshot || snapshot.kind !== "COVERAGE") {
+  const contextMatches =
+    snapshot?.kind === "COVERAGE" &&
+    (await db.query<{ accepted: boolean }>(
+      "SELECT app.coverage_snapshot_matches_context($1,$2,$3) AS accepted",
+      [claim.organizationId, claim.verificationId, claim.leaseToken],
+    )).rows[0]?.accepted === true;
+  if (!snapshot || !contextMatches) {
     const accepted = await finishVerification(db, claim, {
       execution: "FAILED",
       coverage: "UNKNOWN",
