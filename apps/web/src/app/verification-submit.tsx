@@ -24,11 +24,15 @@ export function VerificationSubmit({
   patient,
   policies,
   onAccepted,
+  initialKind,
+  onLockChange,
 }: {
   clinic: Clinic;
   patient: Patient;
   policies: Policy[];
   onAccepted: (result: Submission) => void;
+  initialKind?: VerificationKind | undefined;
+  onLockChange?: (locked: boolean) => void;
 }) {
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const [busy, setBusy] = useState(false);
@@ -37,6 +41,7 @@ export function VerificationSubmit({
   const enabled = policies.filter(
     (policy) =>
       policy.enabled &&
+      (initialKind !== "BENEFITS" || policy.payerId === "MOCK") &&
       policy.relationship === "self" &&
       (policy.payerId === "MOCK" ||
         (policy.payerId === "87726" &&
@@ -58,6 +63,7 @@ export function VerificationSubmit({
     setBusy(true);
     setError("");
     setAttempt(request);
+    onLockChange?.(true);
     try {
       const result = await submitVerification(
         clinic.id,
@@ -65,6 +71,7 @@ export function VerificationSubmit({
         request.key,
       );
       setAttempt(null);
+      onLockChange?.(false);
       onAccepted(result);
     } catch (failure) {
       if (
@@ -72,6 +79,7 @@ export function VerificationSubmit({
         [400, 401, 403, 404, 409, 429].includes(failure.status)
       ) {
         setAttempt(null);
+        onLockChange?.(false);
         setError(
           failure.status === 409
             ? "Conflicting check. Review the worklist before submitting again."
@@ -101,6 +109,7 @@ export function VerificationSubmit({
       !selected ||
       selected.id !== chosenPolicy ||
       (coverageOnly && kind !== "COVERAGE") ||
+      (initialKind !== undefined && kind !== initialKind) ||
       !["COVERAGE", "BENEFITS"].includes(kind) ||
       !["NORMAL", "SAME_DAY"].includes(priority) ||
       !["PT", "OT", "ST"].includes(serviceType) ||
@@ -159,9 +168,11 @@ export function VerificationSubmit({
           </label>
           <label>
             Check type
-            <select name="kind" key={selected?.id}>
-              <option value="COVERAGE">Coverage</option>
-              {!coverageOnly && <option value="BENEFITS">Benefits</option>}
+            <select name="kind" key={selected?.id} defaultValue={initialKind ?? "COVERAGE"}>
+              {initialKind !== "BENEFITS" && <option value="COVERAGE">Coverage</option>}
+              {!coverageOnly && initialKind !== "COVERAGE" && (
+                <option value="BENEFITS">Benefits</option>
+              )}
             </select>
           </label>
           {coverageOnly && (
@@ -195,7 +206,7 @@ export function VerificationSubmit({
               <option value="SAME_DAY">Same day</option>
             </select>
           </label>
-          <button type="submit">Submit check</button>
+          <button type="submit">{busy ? "Submitting…" : "Submit check"}</button>
         </fieldset>
       </form>
       {attempt && (
