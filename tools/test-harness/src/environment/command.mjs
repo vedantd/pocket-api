@@ -7,7 +7,15 @@ const execute = promisify(execFile);
 // credentials) to child processes. Docker's local configuration stays in HOME.
 export function childEnvironment(overrides = {}) {
   const env = {};
-  for (const name of ["PATH", "HOME", "USER", "TMPDIR", "TMP", "TEMP", "LANG"]) {
+  for (const name of [
+    "PATH",
+    "HOME",
+    "USER",
+    "TMPDIR",
+    "TMP",
+    "TEMP",
+    "LANG",
+  ]) {
     if (process.env[name]) env[name] = process.env[name];
   }
   return { ...env, ...overrides };
