@@ -216,7 +216,10 @@ test("restricted HTTP patient endpoints enforce role, tenancy, dates and paginat
   });
   assert.equal(matching.status, 200);
   const matched = await matching.json();
-  assert.deepEqual(matched.patients.map((p) => p.id), [patient.id]);
+  assert.deepEqual(
+    matched.patients.map((p) => p.id),
+    [patient.id],
+  );
   assert.equal(matched.nextCursor, null);
   const reversed = await request("POST", search, viewer.cookie, {
     query: "Patient corrected",
