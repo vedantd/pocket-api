@@ -1,0 +1,63 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: identity-retention
+spec:
+  schedule: "15 3 * * *"
+  timeZone: Etc/UTC
+  suspend: true
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 1800
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 120
+      ttlSecondsAfterFinished: 86400
+      template:
+        metadata:
+          labels:
+            app: maintenance
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: maintenance
+              image: clearcheck-api:local
+              command: ["node", "apps/api/dist/database/prune-identity.js"]
+              env:
+                - name: NODE_ENV
+                  value: production
+                - name: MAINTENANCE_DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: maintenance-db
+                      key: url
+                - name: NODE_EXTRA_CA_CERTS
+                  value: /etc/rds-ca/global-bundle.pem
+              volumeMounts:
+                - name: rds-ca
+                  mountPath: /etc/rds-ca
+                  readOnly: true
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 25m
+                  memory: 64Mi
+                limits:
+                  cpu: 250m
+                  memory: 128Mi
+          volumes:
+            - name: rds-ca
+              configMap:
+                name: rds-ca

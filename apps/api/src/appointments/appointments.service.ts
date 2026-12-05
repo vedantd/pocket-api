@@ -191,6 +191,50 @@ export class AppointmentsService {
     );
   }
 
+  // Deliberate local retirement only: never writes to Healthie or
+  // reactivates a previously held appointment.
+  async retireSourceReview(
+    actorId: string,
+    organizationId: string,
+    appointmentId: string,
+    revision: number,
+  ) {
+    return this.tenant.run(
+      actorId,
+      organizationId,
+      "organization:manage",
+      async (client) => {
+        const locked = await client.query<AppointmentRow>(
+          `SELECT ${fields} FROM app.appointments
+           WHERE organization_id = $1 AND id = $2 FOR NO KEY UPDATE`,
+          [organizationId, appointmentId],
+        );
+        const current = locked.rows[0];
+        if (!current) throw new NotFoundException();
+        if (
+          current.status !== "needs_review" ||
+          current.revision !== revision
+        ) {
+          throw new ConflictException("Appointment review context changed");
+        }
+        const result = await client.query<AppointmentRow>(
+          `UPDATE app.appointments SET status = 'cancelled', revision = revision + 1
+           WHERE organization_id = $1 AND id = $2 RETURNING ${fields}`,
+          [organizationId, appointmentId],
+        );
+        const row = result.rows[0];
+        if (!row) throw new Error("Appointment update returned no row");
+        await recordAudit(client, {
+          organizationId,
+          actorId,
+          action: "APPOINTMENT_CANCELLED",
+          resourceId: row.id,
+        });
+        return summary(row);
+      },
+    );
+  }
+
   async reschedule(
     actorId: string,
     organizationId: string,

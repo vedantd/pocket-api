@@ -11,6 +11,7 @@ import {
 } from "./healthie-read-check";
 import type { HealthieSandboxCredentialResolver } from "./healthie-register";
 import type { HealthieWriteFence } from "./healthie-operation-store";
+import { reviewHealthieClinicalContext } from "./healthie-clinical-review";
 
 interface SyncInput {
   connectionId: string;
@@ -76,6 +77,18 @@ export async function syncHealthieSandbox(
   // write. The importer reauthorizes and rechecks the binding and mapping.
   const batch = await collectHealthieSandboxBatch(credential, fixture, readers);
   if (batch.kind !== "BATCH") return batch;
+  if (
+    await reviewHealthieClinicalContext(
+      tenant,
+      actorId,
+      organizationId,
+      scope,
+      batch,
+      fence,
+    )
+  ) {
+    return { kind: "REVIEW", reason: "SOURCE_CLINICAL_REVIEW" } as const;
+  }
   if (!batch.patient.active || batch.policies.length === 0) {
     return { kind: "REVIEW", reason: "FIXTURE_INCOMPLETE" } as const;
   }

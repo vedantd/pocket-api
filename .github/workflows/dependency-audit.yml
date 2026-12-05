@@ -42,3 +42,33 @@ jobs:
           path: release-audit.json
           if-no-files-found: error
           retention-days: 7
+  candidate-lockfile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .nvmrc
+      # Temporary remediation evidence. No secrets, write token, or forced
+      # upgrades. Remove this job once its reviewed lockfile is committed.
+      - name: Generate proposed compatible dependency update
+        run: |
+          set -euo pipefail
+          npm install --package-lock-only --ignore-scripts --save-exact --workspace @clearcheck/api @nestjs/common@11.2.12 @nestjs/core@11.2.12 @nestjs/platform-express@11.2.12 @nestjs/swagger@11.4.8
+          git diff --no-ext-diff -- apps/api/package.json package-lock.json > "$RUNNER_TEMP/clearcheck-dependency.patch"
+          test -s "$RUNNER_TEMP/clearcheck-dependency.patch"
+          test "$(wc -c < "$RUNNER_TEMP/clearcheck-dependency.patch")" -le 150000
+          echo CLEARCHECK_DEPENDENCY_PATCH_BEGIN
+          cat "$RUNNER_TEMP/clearcheck-dependency.patch"
+          echo CLEARCHECK_DEPENDENCY_PATCH_END
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: candidate-dependency-patch
+          path: ${{ runner.temp }}/clearcheck-dependency.patch
+          if-no-files-found: error
+          retention-days: 7
+      - run: npm ci --ignore-scripts
+      - run: npm audit --omit=dev --audit-level=high
