@@ -6,6 +6,9 @@ const { Database } = require("../dist/database/database");
 const { migrate } = require("../dist/database/migrate");
 const { claimVerification } = require("../dist/worker/claim-verification");
 const {
+  recoverVerificationLeases,
+} = require("../dist/worker/recover-verification-leases");
+const {
   beginDispatch,
   finishVerification,
 } = require("../dist/worker/verification-transitions");
@@ -205,4 +208,78 @@ test("restricted workers claim distinct jobs and atomically audit ownership", as
   assert.equal(await beginDispatch(worker, claims[1]), false);
   assert.equal(await finishVerification(worker, claims[1], invalid), false);
   await assert.rejects(beginDispatch(api, claims[1]), { code: "42501" });
+  // The undispatched expired claim can be recovered, but its old token cannot.
+  const recovery = await recoverVerificationLeases(worker);
+  assert.equal(recovery.requeued, 1);
+  assert.equal(recovery.exhausted, 0);
+  assert.equal(recovery.needsReview, 0);
+  const retry = claims[1];
+  const pending = await admin.query(
+    `SELECT execution_state,attempt_count,lease_token,
+       available_at > clock_timestamp() AS delayed
+     FROM app.verifications WHERE organization_id = $1 AND id = $2`,
+    [retry.organizationId, retry.verificationId],
+  );
+  assert.deepEqual(pending.rows[0], {
+    execution_state: "QUEUED",
+    attempt_count: 1,
+    lease_token: null,
+    delayed: true,
+  });
+  assert.equal(await beginDispatch(worker, retry), false);
+  await admin.query(
+    "UPDATE app.verifications SET available_at = clock_timestamp() - interval '1 second' WHERE organization_id = $1 AND id = $2",
+    [retry.organizationId, retry.verificationId],
+  );
+  const second = await claimVerification(other);
+  assert.equal(second.verificationId, retry.verificationId);
+  assert.equal(second.attemptCount, 2);
+  assert.notEqual(second.leaseToken, retry.leaseToken);
+  assert.equal(await finishVerification(worker, retry, invalid), false);
+  assert.equal(await beginDispatch(other, second), true);
+
+  const limit = await seed("NORMAL", "1999-01-01T00:00:00Z");
+  await admin.query(
+    "UPDATE app.verifications SET attempt_count = 2 WHERE organization_id = $1 AND id = $2",
+    [limit.org, limit.id],
+  );
+  const third = await claimVerification(worker);
+  assert.equal(third.verificationId, limit.id);
+  assert.equal(third.attemptCount, 3);
+  for (const lease of [second, third]) {
+    await admin.query(
+      "UPDATE app.verifications SET lease_expires_at = clock_timestamp() - interval '1 second' WHERE organization_id = $1 AND id = $2",
+      [lease.organizationId, lease.verificationId],
+    );
+  }
+  const sweeps = await Promise.all([
+    recoverVerificationLeases(worker),
+    recoverVerificationLeases(other),
+  ]);
+  assert.equal(sweeps.reduce((n, r) => n + r.needsReview, 0), 1);
+  assert.equal(sweeps.reduce((n, r) => n + r.exhausted, 0), 1);
+  assert.equal(sweeps.reduce((n, r) => n + r.requeued, 0), 0);
+  for (const [lease, state, failure] of [
+    [second, "NEEDS_REVIEW", "LEASE_EXPIRED"],
+    [third, "FAILED", "ATTEMPTS_EXHAUSTED"],
+  ]) {
+    const result = await admin.query(
+      `SELECT execution_state,coverage_state,failure_code,lease_token,finished_at
+       FROM app.verifications WHERE organization_id = $1 AND id = $2`,
+      [lease.organizationId, lease.verificationId],
+    );
+    const row = result.rows[0];
+    assert.equal(row.execution_state, state);
+    assert.equal(row.coverage_state, "UNKNOWN");
+    assert.equal(row.failure_code, failure);
+    assert.equal(row.lease_token, null);
+    assert.ok(row.finished_at);
+    assert.equal(await finishVerification(worker, lease, active), false);
+    const events = await admin.query(
+      "SELECT count(*)::int AS count FROM app.audit_events WHERE organization_id = $1 AND resource_id = $2 AND action = $3",
+      [lease.organizationId, lease.verificationId, "VERIFICATION_" + state],
+    );
+    assert.equal(events.rows[0].count, 1);
+  }
+  await assert.rejects(recoverVerificationLeases(api), { code: "42501" });
 });
