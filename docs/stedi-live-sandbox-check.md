@@ -81,3 +81,20 @@ The sandbox entrypoints require a test_ key in addition to explicit
 sandbox attestation. The date-specific coverage normalizer is unchanged;
 acceptance of an undated request does not prove coverage on a service date.
 No automatic live call is triggered by this code change.
+
+## Corrected dated checkpoint
+
+The next authenticated check uses the now-corrected published UHC identity
+and the approved synthetic demo appointment service date, 2026-12-10.
+The trusted-main workflow passes that date through a fixed environment
+value; local CLI use defaults to the current UTC day when it is unset.
+The existing CLI validation rejects impossible dates before transport.
+The request still uses STC 30 and the documented encounter.dates.service
+field. Neither the identity nor the response date/status guards are relaxed.
+
+This checkpoint permits one bounded request when its workflow definition
+lands on main. It is not a scheduled check. Do not dispatch again merely
+because an uncertain outcome is returned. Acceptance of the earlier undated
+fixture is not proof of dated coverage, nor of benefit extraction.
+
+Reference: https://www.stedi.com/docs/healthcare/api-reference/post-eligibility-check
