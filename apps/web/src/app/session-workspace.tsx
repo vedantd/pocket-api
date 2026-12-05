@@ -26,7 +26,8 @@ type Session =
 
 function message(error: unknown): string {
   if (error instanceof ApiError) {
-    if (error.status === 401) return "Sign in with a verified account.";
+    if (error.status === 401)
+      return "Authentication unsuccessful. Check your credentials or sign in again.";
     if (error.status === 403) return "This action is not permitted.";
     if (error.status === 429) return "Too many attempts. Try again later.";
     if (error.status === 409)
@@ -114,11 +115,14 @@ export function SessionWorkspace() {
       if (screen === "register") {
         await startRegistration(address);
         changeScreen("verify");
-        setNotice("Check your mailbox for the registration code.");
+        setNotice("If a registration code was sent, check your mailbox.");
       } else if (screen === "verify") {
         await completeRegistration(token, password);
         changeScreen("login");
-        setNotice("Registration complete. Sign in to continue.");
+        // A generic 204 does not establish that a new account or password was saved.
+        setNotice(
+          "Try signing in. If you already have an account, use your existing password.",
+        );
       } else {
         await login(address, password);
         await refresh();
