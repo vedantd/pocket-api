@@ -125,7 +125,11 @@ function AppointmentActions({
           </label>
           <label>
             Enabled policy
-            <select name="policyId" defaultValue={appointment.policyId} required>
+            <select
+              name="policyId"
+              defaultValue={appointment.policyId}
+              required
+            >
               <option value="">Select a policy</option>
               {policies
                 .filter((policy) => policy.enabled)
@@ -257,7 +261,7 @@ function AppointmentResults({
 
   if (failed) {
     return <p role="alert">Appointments unavailable. Refresh to retry.</p>;
-  };
+  }
   if (!page) return <output>Loading appointments…</output>;
   return (
     <>
