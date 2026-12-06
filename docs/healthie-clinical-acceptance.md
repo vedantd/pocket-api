@@ -22,3 +22,27 @@ checkpoints. The manual trusted-main workflow defaults to combined preflight and
 fixture identifiers from Actions secrets rather than public dispatch inputs.
 Combined acceptance can also be run locally using the existing CLI and
 explicitly set environment.
+
+## Reproducible local checkpoint
+
+From the repository root, build the API and use the existing ignored
+`apps/api/.env` file. In addition to the approved synthetic IDs and sandbox
+attestations, set the existing `HEALTHIE_LOCAL_SYNC_START` and
+`HEALTHIE_LOCAL_SYNC_END` UTC window and explicitly set
+`HEALTHIE_STEDI_SERVICE_DATE` and `HEALTHIE_STEDI_TIME_ZONE`.
+
+```sh
+npm run build -w @clearcheck/api
+node tools/dev/sandbox-acceptance.mjs
+```
+
+This checks the combined Healthie import fixture without calling Stedi.
+Only after confirming the remaining live request budget, append
+`--live-stedi` to perform one dated Stedi coverage check after a successful
+Healthie preflight. Do not retry automatically. Both subprocesses receive
+only their own provider configuration, shell overrides take precedence,
+and an unsuccessful first check prevents the second from running.
+
+A successful checkpoint does not turn on synchronization, write records,
+or queue a verification. The tenant-bound local browser and worker
+lifecycle still needs validation after both providers pass.
