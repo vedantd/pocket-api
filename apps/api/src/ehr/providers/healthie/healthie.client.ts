@@ -740,3 +740,43 @@ export async function readHealthieDemoRoster(
   }
   return { kind: "REVIEW", reason: "ROSTER_LIMIT" };
 }
+
+const emptySeedGroupQuery = `query ClearCheckSeedGroup($id: ID!) {
+  currentUser { id organization_id }
+  userGroup(id: $id) {
+    id name user_ids users_count onboarding_flow_id recurring_forms_count
+    user { id organization_id }
+  }
+}`;
+
+// The operator must create a dedicated group with no onboarding, courses,
+// reminders or automations. This check never reads other clinical records.
+export async function verifyEmptyHealthieDemoGroup(
+  config: HealthieSandboxConfig,
+  scope: { organizationId: string; groupId: string; providerId: string },
+  transport: typeof fetch = fetch,
+): Promise<boolean> {
+  if (!Object.values(scope).every(identifier)) return false;
+  const result = await executeRead(
+    config,
+    emptySeedGroupQuery,
+    { id: scope.groupId },
+    transport,
+  );
+  if (result.kind !== "DATA") return false;
+  const current = object(result.data.currentUser);
+  const group = object(result.data.userGroup);
+  const owner = object(group?.user);
+  return (
+    current?.id === scope.providerId &&
+    current.organization_id === scope.organizationId &&
+    group?.id === scope.groupId &&
+    group.name === "ClearCheck Synthetic Demo" &&
+    owner?.organization_id === scope.organizationId &&
+    Array.isArray(group.user_ids) &&
+    group.user_ids.length === 0 &&
+    group.users_count === 0 &&
+    group.onboarding_flow_id === null &&
+    group.recurring_forms_count === 0
+  );
+}
