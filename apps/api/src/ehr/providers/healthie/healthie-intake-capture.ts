@@ -126,7 +126,7 @@ export async function captureHealthieIntake(
       `INSERT INTO app.patients
          (organization_id,first_name,last_name,date_of_birth)
        VALUES ($1,$2,$4,$3::date) RETURNING id`,
-      [org, input.firstName, input.dateOfBirth],
+      [org, input.firstName, input.dateOfBirth, lastName],
     );
     const patientId = patient.rows[0]?.id;
     if (!patientId) throw new Error("Patient not created");
