@@ -2,6 +2,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const {
   readHealthieAppointmentPage,
+  readHealthiePatientAppointmentPage,
 } = require("../dist/ehr/providers/healthie/healthie.client");
 
 const config = { apiKey: "synthetic-key" };
@@ -188,4 +189,133 @@ test("appointment reader rejects deleted records and impossible calendar dates",
     ),
     { kind: "REVIEW", reason: "INVALID_INPUT" },
   );
+});
+
+function patientTransport(nodes, options = {}) {
+  let calls = 0;
+  return async (_url, init) => {
+    calls++;
+    if (calls === 1) return json({ currentUser: user });
+    assert.equal(calls, 2);
+    const body = JSON.parse(init.body);
+    assert.deepEqual(body.variables, { patient: "200" });
+    assert.match(body.query, /user\(id: \$patient/);
+    assert.match(body.query, /\bdeleted_at\b/);
+    return json({
+      currentUser: user,
+      user: {
+        id: "200",
+        organization_id: "100",
+        is_patient: true,
+        appointments: nodes,
+        ...options,
+      },
+    });
+  };
+}
+
+test("patient-scoped appointment reader filters the approved window locally", async () => {
+  const result = await readHealthiePatientAppointmentPage(
+    config,
+    input,
+    patientTransport([
+      { ...appointment, id: "299", date: "2026-11-30T10:00:00Z" },
+      appointment,
+      { ...appointment, id: "301", date: "2026-12-16T10:00:00Z" },
+    ]),
+  );
+  assert.deepEqual(result, {
+    kind: "PAGE",
+    appointments: [
+      {
+        externalId: "300",
+        externalPatientId: "200",
+        externalTypeId: "12",
+        scheduledAt: appointment.date,
+        sourceUpdatedAt: appointment.updated_at,
+        sourceStatus: "Cancelled",
+        providerConfirmed: true,
+        clientConfirmed: true,
+      },
+    ],
+    nextCursor: null,
+  });
+});
+
+test("patient-scoped appointment reader rejects wrong patient or appointment scope", async () => {
+  for (const options of [
+    { id: "other" },
+    { organization_id: "other" },
+    { is_patient: false },
+  ]) {
+    assert.deepEqual(
+      await readHealthiePatientAppointmentPage(
+        config,
+        input,
+        patientTransport([appointment], options),
+      ),
+      { kind: "REVIEW", reason: "SCOPE_MISMATCH" },
+    );
+  }
+  assert.deepEqual(
+    await readHealthiePatientAppointmentPage(
+      config,
+      input,
+      patientTransport([
+        { ...appointment, user_id: 999, date: "2026-11-30T10:00:00Z" },
+      ]),
+    ),
+    { kind: "REVIEW", reason: "SCOPE_MISMATCH" },
+  );
+});
+
+test("patient-scoped reader refuses oversized, malformed or incomplete arrays", async () => {
+  for (const nodes of [
+    null,
+    Array.from({ length: 101 }, (_, i) => ({
+      ...appointment,
+      id: String(i + 1),
+    })),
+    [appointment, appointment],
+    [{ ...appointment, deleted_at: undefined }],
+    [{ ...appointment, updated_at: null }],
+    [{ ...appointment, appointment_category: "Group" }],
+  ]) {
+    assert.deepEqual(
+      await readHealthiePatientAppointmentPage(
+        config,
+        input,
+        patientTransport(nodes),
+      ),
+      { kind: "REVIEW", reason: "INVALID_RESPONSE" },
+    );
+  }
+  assert.deepEqual(
+    await readHealthiePatientAppointmentPage(
+      config,
+      { ...input, after: "unexpected" },
+      async () => assert.fail("No provider request expected"),
+    ),
+    { kind: "REVIEW", reason: "INVALID_INPUT" },
+  );
+});
+
+test("nested reader never converts a GraphQL error into an empty success", async () => {
+  let calls = 0;
+  const result = await readHealthiePatientAppointmentPage(
+    config,
+    input,
+    async () => {
+      calls++;
+      if (calls === 1) return json({ currentUser: user });
+      return new Response(
+        JSON.stringify({
+          data: { currentUser: user, user: null },
+          errors: [{ message: "synthetic resolver error" }],
+        }),
+        { headers: { "content-type": "application/json" } },
+      );
+    },
+  );
+  assert.deepEqual(result, { kind: "REVIEW", reason: "GRAPHQL_REJECTED" });
 });
