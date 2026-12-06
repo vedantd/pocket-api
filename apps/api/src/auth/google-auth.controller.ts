@@ -89,7 +89,10 @@ export class GoogleAuthController {
 
   @Get("status")
   status() {
-    return { enabled: this.config.google !== null };
+    return {
+      enabled: this.config.google !== null,
+      ...(this.config.reviewerEmails ? { reviewerMode: true } : {}),
+    };
   }
 
   @Post("start")

@@ -346,3 +346,10 @@
     min-height: 36px;
   }
 }
+
+.clinic-picker .practice-name {
+  display: block;
+  color: var(--ink);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}

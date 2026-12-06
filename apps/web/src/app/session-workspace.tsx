@@ -9,7 +9,7 @@ import {
   completeRegistration,
   createClinic,
   getActor,
-  googleSignInEnabled,
+  googleSignInConfiguration,
   listClinics,
   login,
   logout,
@@ -68,6 +68,7 @@ export function SessionWorkspace() {
   const [creating, setCreating] = useState(false);
   const [route, setRoute] = useState<WorkspaceRoute>("auto");
   const [googleEnabled, setGoogleEnabled] = useState(false);
+  const [reviewerMode, setReviewerMode] = useState<boolean | null>(null);
   const [securityOpen, setSecurityOpen] = useState(false);
   const [linkReady, setLinkReady] = useState(false);
 
@@ -80,12 +81,16 @@ export function SessionWorkspace() {
     void loadSession(controller.signal).then((result) => {
       if (!controller.signal.aborted) setSession(result);
     });
-    void googleSignInEnabled(controller.signal)
-      .then((enabled) => {
-        if (!controller.signal.aborted) setGoogleEnabled(enabled);
+    void googleSignInConfiguration(controller.signal)
+      .then((config) => {
+        if (controller.signal.aborted) return;
+        setGoogleEnabled(config.enabled);
+        setReviewerMode(config.reviewerMode);
       })
       .catch(() => {
-        if (!controller.signal.aborted) setGoogleEnabled(false);
+        if (controller.signal.aborted) return;
+        setGoogleEnabled(false);
+        setReviewerMode(false);
       });
     const url = new URL(window.location.href);
     const authResult = url.searchParams.get("auth");
@@ -125,14 +130,21 @@ export function SessionWorkspace() {
     if (
       session.state === "authenticated" &&
       route === "auto" &&
+      reviewerMode !== null &&
       session.clinics.length === 1
     ) {
       const clinic = session.clinics[0];
       if (clinic) {
-        navigate({ clinicId: clinic.id, view: "verifications" }, true);
+        navigate(
+          {
+            clinicId: clinic.id,
+            view: reviewerMode ? "today" : "verifications",
+          },
+          true,
+        );
       }
     }
-  }, [session, route, navigate]);
+  }, [session, route, navigate, reviewerMode]);
 
   async function refresh() {
     setSession({ state: "loading" });
@@ -256,7 +268,12 @@ export function SessionWorkspace() {
     });
   }
 
-  if (session.state === "loading") {
+  if (
+    session.state === "loading" ||
+    (session.state === "authenticated" &&
+      route === "auto" &&
+      session.clinics.length === 1)
+  ) {
     return (
       <EntryFrame>
         <output>Checking your session…</output>
@@ -268,7 +285,7 @@ export function SessionWorkspace() {
       <EntryFrame>
         <div className="stack">
           <h2>Service unavailable</h2>
-          <p>The API could not be reached. Check your local setup.</p>
+          <p>ClearCheck is temporarily unavailable. Please try again.</p>
           <button type="button" onClick={() => void refresh()}>
             Retry
           </button>
@@ -336,83 +353,96 @@ export function SessionWorkspace() {
                 </svg>
                 Continue with Google
               </button>
-              <div className="auth-divider">or use email</div>
+              {reviewerMode !== true && (
+                <div className="auth-divider">or use email</div>
+              )}
             </>
           )}
-          <form key={screen} className="stack" onSubmit={authenticate}>
-            {screen !== "verify" && (
-              <label>
-                Email
-                <input
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  defaultValue={email}
-                  maxLength={254}
-                  required
-                />
-              </label>
-            )}
-            {screen === "verify" && (
-              <label>
-                Registration code
-                <input
-                  name="token"
-                  autoComplete="one-time-code"
-                  pattern="[A-Za-z0-9_-]{43}"
-                  required
-                />
-              </label>
-            )}
-            {screen !== "register" && (
-              <label>
-                Password
-                <input
-                  name="password"
-                  type="password"
-                  autoComplete={
-                    screen === "login" ? "current-password" : "new-password"
-                  }
-                  minLength={12}
-                  maxLength={128}
-                  required
-                />
-              </label>
-            )}
-            <button type="submit" disabled={busy}>
-              {busy
-                ? "Working…"
-                : screen === "login"
-                  ? "Sign in"
-                  : screen === "register"
-                    ? "Send verification code"
-                    : "Complete registration"}
-            </button>
-          </form>
-          <button
-            className="secondary"
-            type="button"
-            disabled={busy}
-            onClick={() =>
-              changeScreen(screen === "login" ? "register" : "login")
-            }
-          >
-            {screen === "login" ? "Create an account" : "Back to sign in"}
-          </button>
-          {screen === "login" && (
-            <button
-              className="secondary"
-              type="button"
-              disabled={busy}
-              onClick={() => changeScreen("verify")}
-            >
-              I have a registration code
-            </button>
+          {reviewerMode === true ? (
+            <p className="small">
+              Use the Google account approved for this demo. Your own synthetic
+              practice will be ready when you sign in.
+            </p>
+          ) : reviewerMode === null ? (
+            <output>Loading sign-in options…</output>
+          ) : (
+            <>
+              <form key={screen} className="stack" onSubmit={authenticate}>
+                {screen !== "verify" && (
+                  <label>
+                    Email
+                    <input
+                      name="email"
+                      type="email"
+                      autoComplete="email"
+                      defaultValue={email}
+                      maxLength={254}
+                      required
+                    />
+                  </label>
+                )}
+                {screen === "verify" && (
+                  <label>
+                    Registration code
+                    <input
+                      name="token"
+                      autoComplete="one-time-code"
+                      pattern="[A-Za-z0-9_-]{43}"
+                      required
+                    />
+                  </label>
+                )}
+                {screen !== "register" && (
+                  <label>
+                    Password
+                    <input
+                      name="password"
+                      type="password"
+                      autoComplete={
+                        screen === "login" ? "current-password" : "new-password"
+                      }
+                      minLength={12}
+                      maxLength={128}
+                      required
+                    />
+                  </label>
+                )}
+                <button type="submit" disabled={busy}>
+                  {busy
+                    ? "Working…"
+                    : screen === "login"
+                      ? "Sign in"
+                      : screen === "register"
+                        ? "Send verification code"
+                        : "Complete registration"}
+                </button>
+              </form>
+              <button
+                className="secondary"
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  changeScreen(screen === "login" ? "register" : "login")
+                }
+              >
+                {screen === "login" ? "Create an account" : "Back to sign in"}
+              </button>
+              {screen === "login" && (
+                <button
+                  className="secondary"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => changeScreen("verify")}
+                >
+                  I have a registration code
+                </button>
+              )}
+              <p className="small">
+                Local demo: use a synthetic email ending in .invalid and
+                retrieve the code from Mailpit at localhost:8025.
+              </p>
+            </>
           )}
-          <p className="small">
-            Local demo: use a synthetic email ending in .invalid and retrieve
-            the code from Mailpit at localhost:8025.
-          </p>
         </div>
       </EntryFrame>
     );
@@ -454,6 +484,7 @@ export function SessionWorkspace() {
             })
           }
           clinics={session.clinics}
+          reviewerMode={reviewerMode === true}
           busy={busy}
           onSwitch={(clinicId) => {
             if (session.clinics.some((item) => item.id === clinicId)) {

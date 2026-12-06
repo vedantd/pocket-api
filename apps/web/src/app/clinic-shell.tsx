@@ -19,6 +19,7 @@ interface Props {
   actor: Actor;
   clinic: Clinic;
   clinics: Clinic[];
+  reviewerMode?: boolean;
   busy: boolean;
   view: WorkspaceView;
   recordId: string | null;
@@ -46,6 +47,7 @@ export function ClinicShell({
   actor,
   clinic,
   clinics,
+  reviewerMode = false,
   busy,
   view,
   recordId,
@@ -98,16 +100,20 @@ export function ClinicShell({
         </div>
         <div className="clinic-picker">
           <span>Clinic</span>
-          <SelectField
-            label="Clinic"
-            value={clinic.id}
-            disabled={busy}
-            onValueChange={onSwitch}
-            options={clinics.map((item) => ({
-              value: item.id,
-              label: item.name,
-            }))}
-          />
+          {reviewerMode && clinics.length === 1 ? (
+            <strong className="practice-name">{clinic.name}</strong>
+          ) : (
+            <SelectField
+              label="Clinic"
+              value={clinic.id}
+              disabled={busy}
+              onValueChange={onSwitch}
+              options={clinics.map((item) => ({
+                value: item.id,
+                label: item.name,
+              }))}
+            />
+          )}
         </div>
         <span className="clinic-role">{clinic.role}</span>
         <nav aria-label="Workspace">
@@ -223,9 +229,11 @@ export function ClinicShell({
                   Integrations
                 </button>
               )}
-              <button type="button" onClick={onManage} disabled={busy}>
-                Manage clinics
-              </button>
+              {(!reviewerMode || clinics.length > 1) && (
+                <button type="button" onClick={onManage} disabled={busy}>
+                  Manage clinics
+                </button>
+              )}
               <button type="button" onClick={onSecurity} disabled={busy}>
                 Account security
               </button>

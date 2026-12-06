@@ -121,12 +121,19 @@ export function completeRegistration(token: string, password: string) {
   });
 }
 
-export async function googleSignInEnabled(signal?: AbortSignal) {
-  const result = await apiRequest<{ enabled: boolean }>(
+export async function googleSignInConfiguration(signal?: AbortSignal) {
+  const result = await apiRequest<{ enabled: boolean; reviewerMode?: boolean }>(
     "/v1/auth/google/status",
     signal ? { signal } : {},
   );
-  return result.enabled === true;
+  return {
+    enabled: result.enabled === true,
+    reviewerMode: result.enabled === true && result.reviewerMode === true,
+  };
+}
+
+export async function googleSignInEnabled(signal?: AbortSignal) {
+  return (await googleSignInConfiguration(signal)).enabled;
 }
 
 export async function startGoogleSignIn(transport: typeof fetch = fetch) {
