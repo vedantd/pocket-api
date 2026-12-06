@@ -51,7 +51,9 @@ function fixture({ coverage = "ACTIVE", slots = true, safe = true } = {}) {
         calls.push("slots");
         return {
           kind: "SLOTS",
-          slots: slots ? [{ startsAt: "2026-12-10T02:00:00Z", durationMinutes: 45 }] : [],
+          slots: slots
+            ? [{ startsAt: "2026-12-10T02:00:00Z", durationMinutes: 45 }]
+            : [],
         };
       },
       async checkStediSandboxCoverage(key, date) {
@@ -81,7 +83,10 @@ test("missing attestation or unsafe key blocks all provider access", async () =>
 test("availability and notification safety precede Stedi dispatch", async () => {
   for (const options of [{ slots: false }, { safe: false }]) {
     const h = fixture(options);
-    assert.equal((await runIntakePreflight(env, h.adapters, now)).kind, "REVIEW");
+    assert.equal(
+      (await runIntakePreflight(env, h.adapters, now)).kind,
+      "REVIEW",
+    );
     assert.equal(h.calls.includes("stedi"), false);
   }
 });
@@ -90,7 +95,10 @@ test("actual clinic-local slot date is checked once; uncertain is not success", 
   for (const coverage of ["ACTIVE", "UNCERTAIN"]) {
     const h = fixture({ coverage });
     const result = await runIntakePreflight(env, h.adapters, now);
-    assert.equal(result.kind, coverage === "ACTIVE" ? "PREFLIGHT_PASSED" : "REVIEW");
+    assert.equal(
+      result.kind,
+      coverage === "ACTIVE" ? "PREFLIGHT_PASSED" : "REVIEW",
+    );
     assert.equal(result.serviceDate, "2026-12-09");
     assert.deepEqual(h.calls, ["group", "settings", "slots", "stedi"]);
   }
