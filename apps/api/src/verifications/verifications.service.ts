@@ -565,7 +565,9 @@ export class VerificationsService {
       "eligibility:submit",
     );
     const hex = createHash("sha256")
-      .update("healthie-intake-coverage-v1:" + connectionId + ":" + appointmentId)
+      .update(
+        "healthie-intake-coverage-v1:" + connectionId + ":" + appointmentId,
+      )
       .digest("hex");
     const key =
       hex.slice(0, 8) +
