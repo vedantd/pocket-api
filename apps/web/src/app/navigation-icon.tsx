@@ -1,5 +1,6 @@
 type IconName =
   | "checks"
+  | "intake"
   | "patients"
   | "appointments"
   | "audit"
@@ -13,6 +14,7 @@ type IconName =
 
 // Decorative icons complement existing accessible button names.
 const paths: Record<IconName, string> = {
+  intake: "M9 3h6v4H9z M9 5H5v16h14V5h-4 M12 10v7 M8.5 13.5h7",
   checks: "M9 5H5v16h14V5h-4 M9 3h6v4H9z M8 14l3 3 5-6",
   patients:
     "M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M20 21v-2a4 4 0 0 0-3-4",

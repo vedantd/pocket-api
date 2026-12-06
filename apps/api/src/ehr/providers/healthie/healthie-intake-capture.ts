@@ -49,10 +49,9 @@ export async function captureHealthieIntake(
     )
     .digest();
   return tenant.run(actor, org, "clinic:write", async (c) => {
-    await c.query(
-      "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
-      ["healthie-capture:" + org + ":" + input.requestId],
-    );
+    await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
+      "healthie-capture:" + org + ":" + input.requestId,
+    ]);
     const existing = await c.query<CaptureRow>(
       `SELECT patient_id,policy_id,appointment_id,duration_minutes,request_hash,connection_id
        FROM app.ehr_intake_captures WHERE organization_id = $1 AND request_id = $2`,
@@ -70,7 +69,9 @@ export async function captureHealthieIntake(
     }
     const now = Date.now();
     if (start.getTime() <= now || start.getTime() > now + 31 * 86400000) {
-      throw new BadRequestException("Select a future appointment within 31 days");
+      throw new BadRequestException(
+        "Select a future appointment within 31 days",
+      );
     }
     const connection = await c.query(
       `SELECT connection_id FROM app.ehr_connection_configurations
@@ -89,10 +90,9 @@ export async function captureHealthieIntake(
     }
     // Serialize demographic duplicate detection across distinct request IDs.
     // A matching local identity must be reviewed, not silently recreated.
-    await c.query(
-      "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
-      ["healthie-intake-identity:" + org],
-    );
+    await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
+      "healthie-intake-identity:" + org,
+    ]);
     const duplicate = await c.query(
       `SELECT id FROM app.patients
        WHERE organization_id = $1 AND lower(first_name) = lower($2)
@@ -154,7 +154,12 @@ export async function captureHealthieIntake(
       ["INSURANCE_POLICY_CREATED", policyId],
       ["APPOINTMENT_CREATED", appointmentId],
     ] as const) {
-      await recordAudit(c, { organizationId: org, actorId: actor, action, resourceId });
+      await recordAudit(c, {
+        organizationId: org,
+        actorId: actor,
+        action,
+        resourceId,
+      });
     }
     return captureResult(row);
   });
