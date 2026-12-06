@@ -161,9 +161,10 @@ export class HealthieLocalSyncService {
     }
     const { token, candidates } = operation;
     try {
-      const target = selection.eligibilityProvider === "mock"
-        ? { payerId: "MOCK", payerName: "Synthetic payer" }
-        : stediMappingTarget(candidates.payer);
+      const target =
+        selection.eligibilityProvider === "mock"
+          ? { payerId: "MOCK", payerName: "Synthetic payer" }
+          : stediMappingTarget(candidates.payer);
       if (!target) return { kind: "REVIEW" } as const;
       return await confirmObservedHealthieMapping(
         this.tenant,
