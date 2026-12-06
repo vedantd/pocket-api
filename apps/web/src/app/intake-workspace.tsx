@@ -323,7 +323,9 @@ export function IntakeWorkspace({
                   )}
                   <div className="intake-result">
                     <span className="small">
-                      {stedi ? "Stedi sandbox coverage result" : "Simulated coverage result"}
+                      {stedi
+                        ? "Stedi sandbox coverage result"
+                        : "Simulated coverage result"}
                     </span>
                     <strong>
                       {status.verification?.executionState === "COMPLETED"
@@ -435,36 +437,44 @@ export function IntakeWorkspace({
                         min="1900-01-01"
                         max={new Date().toISOString().slice(0, 10)}
                         required
-                        {...(stedi ? { value: "1971-01-01", readOnly: true } : {})}
+                        {...(stedi
+                          ? { value: "1971-01-01", readOnly: true }
+                          : {})}
                       />
                     </label>
                     {stedi ? (
                       <div className="intake-result">
                         <strong>UnitedHealthcare</strong>
-                        <span className="small">Published test member · UHC123456</span>
+                        <span className="small">
+                          Published test member · UHC123456
+                        </span>
                       </div>
                     ) : (
-                    <div className="ds-field">
-                      <span>Insurance scenario</span>
-                      <SelectField
-                        label="Insurance scenario"
-                        value={member}
-                        onValueChange={setMember}
-                        disabled={!!busy || !!capturePending}
-                        options={[
-                          { value: "TEST-ACTIVE", label: "Active coverage" },
-                          {
-                            value: "TEST-INACTIVE",
-                            label: "Inactive coverage",
-                          },
-                          { value: "TEST-UNKNOWN", label: "Unknown coverage" },
-                          { value: "TEST-UNCERTAIN", label: "Needs review" },
-                        ]}
-                      />
-                    </div>
+                      <div className="ds-field">
+                        <span>Insurance scenario</span>
+                        <SelectField
+                          label="Insurance scenario"
+                          value={member}
+                          onValueChange={setMember}
+                          disabled={!!busy || !!capturePending}
+                          options={[
+                            { value: "TEST-ACTIVE", label: "Active coverage" },
+                            {
+                              value: "TEST-INACTIVE",
+                              label: "Inactive coverage",
+                            },
+                            {
+                              value: "TEST-UNKNOWN",
+                              label: "Unknown coverage",
+                            },
+                            { value: "TEST-UNCERTAIN", label: "Needs review" },
+                          ]}
+                        />
+                      </div>
                     )}
                     <p className="small">
-                      {stedi ? "Stedi test fixture" : "Synthetic payer"} · Primary policy · Self subscriber
+                      {stedi ? "Stedi test fixture" : "Synthetic payer"} ·
+                      Primary policy · Self subscriber
                     </p>
                   </fieldset>
                   {slot && (
