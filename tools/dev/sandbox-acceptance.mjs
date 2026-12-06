@@ -32,6 +32,14 @@ export function planSandboxAcceptance(processEnv, fileEnv, liveStedi = false) {
   const timeZone = required("HEALTHIE_STEDI_TIME_ZONE");
   const organization = required("HEALTHIE_SYNTHETIC_ORGANIZATION_ID");
   const patient = required("HEALTHIE_SYNTHETIC_PATIENT_ID");
+  if (
+    fixture === "cigna" &&
+    (organization !== "451652" ||
+      patient !== "6919459" ||
+      timeZone !== "America/New_York")
+  ) {
+    throw new ConfigurationError("Cigna requires its approved Healthie fixture and time zone");
+  }
   const shard = value("HEALTHIE_AUTHORIZATION_SHARD");
   const healthie = {
     name: "Healthie combined fixture preflight",
