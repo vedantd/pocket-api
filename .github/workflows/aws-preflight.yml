@@ -1,5 +1,6 @@
 name: AWS target preflight tests
 on:
+  workflow_call:
   pull_request:
     paths:
       - 'infra/terraform/verify-aws-target.sh'

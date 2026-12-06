@@ -1,5 +1,6 @@
 name: AWS database bootstrap tests
 on:
+  workflow_call:
   pull_request:
     paths:
       - 'infra/terraform/bootstrap-database.mjs'
