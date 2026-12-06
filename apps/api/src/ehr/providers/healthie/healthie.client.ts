@@ -881,15 +881,16 @@ export async function executeHealthieDemoSeed(
     const response = await executeDocument(config, query, { input }, transport);
     const payload =
       response.kind === "DATA" ? object(response.data[operation]) : undefined;
+    const value = object(payload?.[entity]);
     if (
       !payload ||
       !Array.isArray(payload.messages) ||
       payload.messages.length !== 0 ||
-      !object(payload[entity])
+      !value
     ) {
       throw new Error("Unconfirmed seed mutation; reconcile before retry");
     }
-    return object(payload[entity])!;
+    return value;
   }
 
   const counts = { patients: 0, policies: 0, appointments: 0 };
@@ -927,7 +928,11 @@ export async function executeHealthieDemoSeed(
       value.first_name === item.patient.first_name &&
       value.last_name === item.patient.last_name &&
       value.dob === item.patient.dob;
-    if (!identifier(patientId) || ids.has(patientId) || !matchesPatient(patient)) {
+    if (
+      !identifier(patientId) ||
+      ids.has(patientId) ||
+      !matchesPatient(patient)
+    ) {
       throw new Error("Created patient scope not confirmed");
     }
     ids.add(patientId);
@@ -937,7 +942,11 @@ export async function executeHealthieDemoSeed(
       expectedGroupId: scope.groupId,
       syntheticPatientId: patientId,
     };
-    const before = await readHealthiePatientPolicies(config, clinical, transport);
+    const before = await readHealthiePatientPolicies(
+      config,
+      clinical,
+      transport,
+    );
     if (before.kind !== "READ" || before.policies.length !== 0) {
       throw new Error("New patient policy state not empty");
     }
@@ -947,7 +956,8 @@ export async function executeHealthieDemoSeed(
       "updateClient",
       "user",
     );
-    if (!matchesPatient(updated)) throw new Error("Updated patient not confirmed");
+    if (!matchesPatient(updated))
+      throw new Error("Updated patient not confirmed");
     const after = await readHealthiePatientPolicies(config, clinical, transport);
     if (
       after.kind !== "READ" ||
@@ -983,8 +993,12 @@ export async function executeHealthieDemoSeed(
         value.user_id === patientId &&
         value.appointment_type_id === visit.appointment_type_id &&
         value.is_group === false;
-      if (!matchesVisit(appointment)) throw new Error("Visit scope not confirmed");
-      if (appointment.confirmed !== true || appointment.client_confirmed !== true) {
+      if (!matchesVisit(appointment))
+        throw new Error("Visit scope not confirmed");
+      if (
+        appointment.confirmed !== true ||
+        appointment.client_confirmed !== true
+      ) {
         const confirmed = await mutate(
           confirmSeedVisit,
           {
