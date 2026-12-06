@@ -180,7 +180,10 @@ test("Cigna checkpoint uses only the fixed synthetic historical date", async () 
   let calls = 0;
   const transport = async (url, options) => {
     calls++;
-    assert.equal(url, "https://healthcare.us.stedi.com/2026-06-01/eligibility-check");
+    assert.equal(
+      url,
+      "https://healthcare.us.stedi.com/2026-06-01/eligibility-check",
+    );
     const request = JSON.parse(options.body);
     assert.equal(request.payerId, "62308");
     assert.equal(request.provider.npi, "1999999984");
@@ -204,25 +207,37 @@ test("Cigna checkpoint uses only the fixed synthetic historical date", async () 
           eligibility: { start: "2023-01-01" },
         },
       },
-      plans: [{
-        benefits: {
-          statuses: [{
-            status: "ACTIVE_COVERAGE",
-            service: { system: "STC", value: "30" },
-          }],
+      plans: [
+        {
+          benefits: {
+            statuses: [
+              {
+                status: "ACTIVE_COVERAGE",
+                service: { system: "STC", value: "30" },
+              },
+            ],
+          },
         },
-      }],
+      ],
     });
   };
   assert.equal(
     await checkStediSandboxCoverage(
-      "test_synthetic.key", "2024-06-17", transport, undefined, "cigna",
+      "test_synthetic.key",
+      "2024-06-17",
+      transport,
+      undefined,
+      "cigna",
     ),
     "ACTIVE",
   );
   assert.equal(
     await checkStediSandboxCoverage(
-      "test_synthetic.key", "2026-12-10", transport, undefined, "cigna",
+      "test_synthetic.key",
+      "2026-12-10",
+      transport,
+      undefined,
+      "cigna",
     ),
     "REJECTED",
   );
