@@ -136,7 +136,10 @@ export function SessionWorkspace() {
       const clinic = session.clinics[0];
       if (clinic) {
         navigate(
-          { clinicId: clinic.id, view: reviewerMode ? "today" : "verifications" },
+          {
+            clinicId: clinic.id,
+            view: reviewerMode ? "today" : "verifications",
+          },
           true,
         );
       }
@@ -363,7 +366,8 @@ export function SessionWorkspace() {
           ) : reviewerMode === null ? (
             <output>Loading sign-in options…</output>
           ) : (
-            <>\n              <form key={screen} className="stack" onSubmit={authenticate}>
+            <>
+              <form key={screen} className="stack" onSubmit={authenticate}>
                 {screen !== "verify" && (
                   <label>
                     Email
