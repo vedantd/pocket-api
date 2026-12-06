@@ -34,7 +34,10 @@ export class MockCoverageProvider implements CoverageProvider {
         return { kind: "UNCERTAIN" };
       default:
         if (
-          !matchesHealthieMockSyntheticIdentity(snapshot.patient, snapshot.policy)
+          !matchesHealthieMockSyntheticIdentity(
+            snapshot.patient,
+            snapshot.policy,
+          )
         ) {
           return { kind: "REJECTED" };
         }
