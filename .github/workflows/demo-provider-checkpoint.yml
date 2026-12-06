@@ -1,0 +1,42 @@
+name: Demo provider checkpoint
+on:
+  workflow_dispatch:
+  push:
+    branches: ['main']
+    paths:
+      - '.github/workflows/demo-provider-checkpoint.yml'
+permissions:
+  contents: read
+concurrency:
+  group: demo-provider-checkpoint
+  cancel-in-progress: false
+jobs:
+  sandbox:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npm run build -w @clearcheck/api
+      - name: Verify approved historical synthetic fixture and one dated sandbox coverage request
+        env:
+          HEALTHIE_SANDBOX_CONFIRMED: 'true'
+          HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED: 'true'
+          HEALTHIE_SYNTHETIC_ORGANIZATION_ID: '451652'
+          HEALTHIE_SYNTHETIC_PATIENT_ID: '6919459'
+          HEALTHIE_LOCAL_SYNC_START: '2024-06-10T00:00:00Z'
+          HEALTHIE_LOCAL_SYNC_END: '2024-06-24T00:00:00Z'
+          HEALTHIE_STEDI_SERVICE_DATE: '2024-06-17'
+          HEALTHIE_STEDI_TIME_ZONE: America/New_York
+          STEDI_SANDBOX_FIXTURE: cigna
+          STEDI_SANDBOX_CONFIRMED: 'true'
+          HEALTHIE_API_KEY: ${{ secrets.HEALTHIE_API_KEY }}
+          HEALTHIE_AUTHORIZATION_SHARD: ${{ secrets.HEALTHIE_AUTHORIZATION_SHARD }}
+          STEDI_API_KEY: ${{ secrets.STEDI_API_KEY }}
+        run: node tools/dev/sandbox-acceptance.mjs --live-stedi
