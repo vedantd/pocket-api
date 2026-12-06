@@ -17,6 +17,7 @@ import type { Appointment, AppointmentPage } from "../lib/appointments";
 import { getPatient, listPolicies } from "../lib/patients";
 import type { Patient, Policy } from "../lib/patients";
 import { LinkedCheck } from "./linked-check";
+import { AppointmentBulkCheck } from "./appointment-bulk-check";
 import { ScheduleFields } from "./appointment-form";
 import { NewAppointment } from "./new-appointment";
 import { SelectField } from "./select-field";
@@ -491,6 +492,10 @@ function AppointmentResults({
             </table>
           </div>
         )}
+        <AppointmentBulkCheck
+          clinic={clinic}
+          appointments={page.appointments}
+        />
         <div className="workspace-pagination">
           <button type="button" disabled={!previous} onClick={previous}>
             Previous
