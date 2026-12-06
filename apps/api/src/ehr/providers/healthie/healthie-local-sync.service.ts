@@ -221,7 +221,10 @@ export class HealthieLocalSyncService {
       if (!reasons.size) return result;
       return {
         ...result,
-        reviewReasons: [...reasons].map(([reason, count]) => ({ reason, count })),
+        reviewReasons: [...reasons].map(([reason, count]) => ({
+          reason,
+          count,
+        })),
       };
     } finally {
       await this.operations.release(
