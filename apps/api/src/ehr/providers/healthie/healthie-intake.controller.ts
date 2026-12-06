@@ -89,7 +89,11 @@ export class HealthieIntakeController {
   @RequirePermission("clinic:write")
   book(@Req() req: TenantRequest, @Body() input: IntakeBookDto) {
     if (!req.actor || !req.tenant) throw new UnauthorizedException();
-    return this.service.book(req.actor.userId, req.tenant.organizationId, input);
+    return this.service.book(
+      req.actor.userId,
+      req.tenant.organizationId,
+      input,
+    );
   }
 
   @Post("summary")
