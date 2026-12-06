@@ -38,33 +38,37 @@ function fixture(index, memberId) {
   return {
     kind: "BATCH",
     patient,
-    policies: [{
-      externalId: "policy-" + index,
-      externalPatientId: patient.externalId,
-      externalPlanId: index % 2 ? "plan-a" : "plan-b",
-      sourcePayerId: index % 2 ? "payer-a" : "payer-b",
-      sourcePayerName: "Demo payer",
-      memberId,
-      groupNumber: null,
-      sourceRelationship: "Self",
-      subscriberFirstName: patient.firstName,
-      subscriberLastName: patient.lastName,
-      subscriberDateOfBirth: patient.dateOfBirth,
-      sourcePriority: "primary",
-      effectiveStart: null,
-      effectiveEnd: null,
-      sourceUpdatedAt: revision,
-    }],
-    appointments: [{
-      externalId: "visit-" + index,
-      externalPatientId: patient.externalId,
-      externalTypeId: "type-1",
-      scheduledAt: "2026-12-10T15:00:00Z",
-      sourceUpdatedAt: revision,
-      sourceStatus: null,
-      providerConfirmed: true,
-      clientConfirmed: true,
-    }],
+    policies: [
+      {
+        externalId: "policy-" + index,
+        externalPatientId: patient.externalId,
+        externalPlanId: index % 2 ? "plan-a" : "plan-b",
+        sourcePayerId: index % 2 ? "payer-a" : "payer-b",
+        sourcePayerName: "Demo payer",
+        memberId,
+        groupNumber: null,
+        sourceRelationship: "Self",
+        subscriberFirstName: patient.firstName,
+        subscriberLastName: patient.lastName,
+        subscriberDateOfBirth: patient.dateOfBirth,
+        sourcePriority: "primary",
+        effectiveStart: null,
+        effectiveEnd: null,
+        sourceUpdatedAt: revision,
+      },
+    ],
+    appointments: [
+      {
+        externalId: "visit-" + index,
+        externalPatientId: patient.externalId,
+        externalTypeId: "type-1",
+        scheduledAt: "2026-12-10T15:00:00Z",
+        sourceUpdatedAt: revision,
+        sourceStatus: null,
+        providerConfirmed: true,
+        clientConfirmed: true,
+      },
+    ],
   };
 }
 
@@ -103,7 +107,12 @@ test("demo cohort queues multiple patients, independently verifies and replays",
             `INSERT INTO app.ehr_connection_configurations
                (organization_id,connection_id,provider,environment,external_organization_id,credential_reference)
              VALUES ($1,$2,'healthie','sandbox',$3,$4)`,
-            [clinic.id, connectionId, externalOrganizationId, credentialReference],
+            [
+              clinic.id,
+              connectionId,
+              externalOrganizationId,
+              credentialReference,
+            ],
           );
           return { connectionId, externalOrganizationId, credentialReference };
         },
@@ -117,7 +126,11 @@ test("demo cohort queues multiple patients, independently verifies and replays",
         fixture(4, "unapproved-member"),
       ];
       const sync = async () => {
-        const token = await operations.acquireRead(actor.userId, clinic.id, scope);
+        const token = await operations.acquireRead(
+          actor.userId,
+          clinic.id,
+          scope,
+        );
         assert.ok(token);
         try {
           return await syncHealthieDemoCohort(
@@ -159,7 +172,11 @@ test("demo cohort queues multiple patients, independently verifies and replays",
       for (let i = 0; i < 3; i++) {
         outcomes.push(await processNextCoverage(worker, provider));
       }
-      assert.deepEqual(outcomes.sort(), ["COMPLETED", "COMPLETED", "NEEDS_REVIEW"]);
+      assert.deepEqual(outcomes.sort(), [
+        "COMPLETED",
+        "COMPLETED",
+        "NEEDS_REVIEW",
+      ]);
       assert.equal(await processNextCoverage(worker, provider), "IDLE");
       const records = await owner.query(
         "SELECT id FROM app.verifications WHERE organization_id=$1",
@@ -168,7 +185,8 @@ test("demo cohort queues multiple patients, independently verifies and replays",
       assert.equal(records.rowCount, 3);
       const states = [];
       for (const row of records.rows) {
-        const path = "/v1/organizations/" + clinic.id + "/verifications/" + row.id;
+        const path =
+          "/v1/organizations/" + clinic.id + "/verifications/" + row.id;
         const detail = await (await client.request(path)).json();
         states.push(detail.coverageState);
         if (detail.evidence) assert.equal(detail.evidence.provider, "MOCK");
