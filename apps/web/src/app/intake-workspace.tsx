@@ -186,14 +186,15 @@ export function IntakeWorkspace({
     const data = new FormData(event.currentTarget);
     startCapture({
       requestId: crypto.randomUUID(),
-      firstName: String(data.get("firstName") ?? "").trim(),
-      dateOfBirth: String(data.get("dateOfBirth") ?? ""),
-      memberId: member,
+      firstName: stedi ? "Jane" : String(data.get("firstName") ?? "").trim(),
+      dateOfBirth: stedi ? "1971-01-01" : String(data.get("dateOfBirth") ?? ""),
+      memberId: stedi ? "UHC123456" : member,
       startsAt: slot.startsAt,
       durationMinutes: slot.durationMinutes,
     });
   }
 
+  const stedi = ready?.kind === "READY" && ready.mode === "STEDI_SANDBOX";
   const verified =
     status?.contextCurrent &&
     status.verification?.executionState === "COMPLETED";
@@ -234,7 +235,11 @@ export function IntakeWorkspace({
       </header>
       <div className="intake-demo-note">
         <strong>Synthetic sandbox</strong>
-        <span>Use fictional patients only. Eligibility is simulated.</span>
+        <span>
+          {stedi
+            ? "Published synthetic patient · Stedi test API, not live payer coverage."
+            : "Use fictional patients only. Eligibility is simulated locally."}
+        </span>
       </div>
       {ready === null ? (
         <output>Checking intake availability…</output>
@@ -317,7 +322,9 @@ export function IntakeWorkspace({
                     <p role="alert">Status unavailable. Actions are paused.</p>
                   )}
                   <div className="intake-result">
-                    <span className="small">Simulated coverage result</span>
+                    <span className="small">
+                      {stedi ? "Stedi sandbox coverage result" : "Simulated coverage result"}
+                    </span>
                     <strong>
                       {status.verification?.executionState === "COMPLETED"
                         ? status.verification.coverageState
@@ -413,11 +420,12 @@ export function IntakeWorkspace({
                         pattern="[A-Za-z]{1,40}"
                         maxLength={40}
                         placeholder="Avery"
+                        {...(stedi ? { value: "Jane", readOnly: true } : {})}
                       />
                     </label>
                     <label>
                       Last name
-                      <input value="Demo" readOnly />
+                      <input value={stedi ? "Doe" : "Demo"} readOnly />
                     </label>
                     <label>
                       Date of birth
@@ -427,8 +435,15 @@ export function IntakeWorkspace({
                         min="1900-01-01"
                         max={new Date().toISOString().slice(0, 10)}
                         required
+                        {...(stedi ? { value: "1971-01-01", readOnly: true } : {})}
                       />
                     </label>
+                    {stedi ? (
+                      <div className="intake-result">
+                        <strong>UnitedHealthcare</strong>
+                        <span className="small">Published test member · UHC123456</span>
+                      </div>
+                    ) : (
                     <div className="ds-field">
                       <span>Insurance scenario</span>
                       <SelectField
@@ -447,8 +462,9 @@ export function IntakeWorkspace({
                         ]}
                       />
                     </div>
+                    )}
                     <p className="small">
-                      Synthetic payer · Primary policy · Self subscriber
+                      {stedi ? "Stedi test fixture" : "Synthetic payer"} · Primary policy · Self subscriber
                     </p>
                   </fieldset>
                   {slot && (
