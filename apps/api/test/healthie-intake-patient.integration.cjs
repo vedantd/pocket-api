@@ -9,6 +9,10 @@ const {
   HealthieIntakePatientStore,
 } = require("../dist/ehr/providers/healthie/healthie-intake-patient-store");
 
+const {
+  HealthieIntakePolicyStore,
+} = require("../dist/ehr/providers/healthie/healthie-intake-policy-store");
+
 const url = process.env.TEST_DATABASE_URL;
 if (!url) throw new Error("TEST_DATABASE_URL is required");
 
@@ -181,4 +185,75 @@ test("patient write is reserved once and reconciled across restarts", async (t) 
     (await store.reserve(actor, org, scope, competing)).kind,
     "RECONCILE",
   );
+
+  // The next stage can only use a confirmed outbound patient link and an
+  // approved tenant-specific payer mapping.
+  const policyStore = new HealthieIntakePolicyStore(tenant);
+  const policyId = randomUUID();
+  await admin.query(
+    `INSERT INTO app.insurance_policies
+       (organization_id,id,patient_id,payer_id,payer_name,member_id,
+        relationship,priority)
+     VALUES ($1,$2,$3,'MOCK','Synthetic','TEST-ACTIVE','self',1)`,
+    [org, policyId, patientId],
+  );
+  const reservePolicy = () =>
+    policyStore.reserve(actor, org, scope, patientId, policyId, "plan-1");
+  await assert.rejects(reservePolicy(), (error) => error.getStatus() === 409);
+  await admin.query(
+    `INSERT INTO app.ehr_payer_mappings
+       (organization_id,connection_id,external_plan_id,external_payer_id,
+        eligibility_provider,eligibility_payer_id,payer_name)
+     VALUES ($1,$2,'plan-1','payer-1','mock','MOCK','Synthetic')`,
+    [org, scope.connectionId],
+  );
+  const policyReservations = await Promise.all([
+    reservePolicy(),
+    reservePolicy(),
+  ]);
+  const policyDispatch = policyReservations.find((r) => r.kind === "DISPATCH");
+  const policyReplay = policyReservations.find((r) => r.kind === "RECONCILE");
+  assert.ok(policyDispatch);
+  assert.ok(policyReplay);
+  assert.equal(policyDispatch.operationId, policyReplay.operationId);
+  assert.deepEqual(policyDispatch.input, {
+    patient: dispatch.input,
+    externalPatientId: "patient-1",
+    externalPlanId: "plan-1",
+    memberId: "TEST-ACTIVE",
+  });
+  const resumed = new HealthieIntakePolicyStore(new TenantDatabase(db));
+  await resumed.markReview(actor, org, scope, policyDispatch.operationId);
+  assert.deepEqual(await reservePolicy(), policyReplay);
+  assert.equal(
+    await resumed.confirm(
+      actor,
+      org,
+      scope,
+      policyDispatch.operationId,
+      "policy-1",
+    ),
+    true,
+  );
+  assert.deepEqual(await reservePolicy(), {
+    kind: "LINKED",
+    externalPolicyId: "policy-1",
+  });
+  await assert.rejects(
+    policyStore.reserve(outsider, org, scope, patientId, policyId, "plan-1"),
+    (error) => error.getStatus() === 403,
+  );
+  assert.equal(
+    (
+      await db.query(
+        "SELECT operation_id FROM app.ehr_intake_policy_dispatches",
+      )
+    ).rowCount,
+    0,
+  );
+  await admin.query(
+    "UPDATE app.insurance_policies SET enabled = false WHERE organization_id = $1 AND id = $2",
+    [org, policyId],
+  );
+  await assert.rejects(reservePolicy(), (error) => error.getStatus() === 409);
 });
