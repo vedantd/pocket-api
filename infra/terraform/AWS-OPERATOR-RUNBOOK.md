@@ -56,14 +56,18 @@ uses stubs and no credentials; real cloud behavior remains unverified.
    name must be inspected and deliberately replaced for a new release,
    never silently reused as fresh evidence.
 5. Provision distinct restricted API, worker, scaler and maintenance
-   logins using the migration owner. Validate memberships and privileges,
+   logins using the migration owner and the [restricted bootstrap](DB-BOOTSTRAP.md).
+   The bootstrap needs a trusted execution environment with private VPC
+   connectivity; the Terraform root does not create such a host. Establish
+   that path explicitly before provisioning. Validate memberships and privileges,
    verified TLS to the actual RDS endpoint and connection capacity.
    Create distinct namespaced secrets and remove migration-db when done.
    Keep identity retention suspended and KEDA disabled until separately
    validated in the cloud; do not copy sandbox provider credentials.
 6. Apply rendered workloads, wait for all five deployments (api, web,
    worker, mailpit, queue-exporter), then inspect readiness and rollout
-   status. Worker rollout alone is not processing evidence.
+   status. Run the read-only rollout verifier below. Worker rollout alone is
+   not processing evidence.
 7. Use loopback-only port-forward and a trusted local HTTPS reverse
    proxy at the configured origin. Run the synthetic mock UI flow:
    onboarding, patient/policy, appointment, queued coverage, terminal
@@ -84,3 +88,23 @@ Stop the workload and remove any Kubernetes-created cloud resources.
 Review the dedicated ECR repository contents and destroy plan before
 explicit deletion. Confirm residual NAT, addresses, disks, RDS backups,
 secrets and log groups. Do not destroy unrelated infrastructure.
+
+## Read-only rollout evidence
+
+After the approved rollout, set the two reviewed immutable ECR image
+references in DEMO_API_IMAGE and DEMO_WEB_IMAGE, alongside the target
+variables above. Run:
+
+```sh
+bash infra/terraform/verify-aws-rollout.sh
+```
+
+This repeats the AWS target preflight and verifies the five expected
+Deployments have observed their current generation and every desired
+replica is updated, ready and available, with no surge replicas remaining.
+It checks the declared images, not the runtime image IDs (multi-platform
+manifest digests can differ from platform digests). The suspended retention
+CronJob must still use the same API digest. Services must be ClusterIP and
+no Ingress may be present. This is a point-in-time observation, not a
+continuous monitor, proof of workload identity, or functional UI evidence.
+Use a fresh run after any change. No mutations are performed.
