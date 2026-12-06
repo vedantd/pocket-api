@@ -276,7 +276,9 @@ export function HealthieSyncControls({
         <HealthieMappingControls
           clinicId={clinicId}
           stediEnabled={stediEnabled && ready === "READY"}
-          disabled={busy || loading || connectionRefreshing || ready !== "READY"}
+          disabled={
+            busy || loading || connectionRefreshing || ready !== "READY"
+          }
           onLockChange={(locked) => {
             setMappingLocked(locked);
             onBusyChange(locked);
