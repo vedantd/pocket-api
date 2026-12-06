@@ -14,6 +14,10 @@ interface SummaryRow {
   duration_minutes: number;
   patient_operation_id: string;
   first_name: string;
+  last_name: string;
+  provider: "MOCK" | "STEDI";
+  effective_date: string | null;
+  termination_date: string | null;
   date_of_birth: string;
   external_patient_id: string;
   external_plan_id: string;
@@ -53,7 +57,10 @@ function intakeKey(connectionId: string, appointmentId: string): string {
 }
 
 export class HealthieIntakeSummaryStore {
-  constructor(private readonly tenant: TenantDatabase) {}
+  constructor(
+    private readonly tenant: TenantDatabase,
+    private readonly stedi = false,
+  ) {}
 
   private async lockScope(
     c: PoolClient,
@@ -88,10 +95,12 @@ export class HealthieIntakeSummaryStore {
     const result = await c.query<SummaryRow>(
       `SELECT v.patient_id,v.appointment_id,v.idempotency_key,
               to_char(v.service_date,'YYYY-MM-DD') AS service_date,
-              v.coverage_state,e.recorded_at,
+              v.coverage_state,e.recorded_at,e.provider,
+              to_char(e.effective_date,'YYYY-MM-DD') AS effective_date,
+              to_char(e.termination_date,'YYYY-MM-DD') AS termination_date,
               b.external_appointment_id,b.operation_id AS booking_operation_id,
               b.scheduled_at,b.duration_minutes,
-              d.operation_id AS patient_operation_id,d.first_name,
+              d.operation_id AS patient_operation_id,d.first_name,d.last_name,
               to_char(d.date_of_birth,'YYYY-MM-DD') AS date_of_birth,
               d.external_patient_id,k.external_plan_id,k.member_id,
               k.external_policy_id
@@ -132,7 +141,8 @@ export class HealthieIntakeSummaryStore {
          AND al.external_id = b.external_appointment_id
        WHERE v.organization_id = $1 AND v.id = $3
          AND v.kind = 'COVERAGE' AND v.parent_id IS NULL
-         AND v.execution_state = 'COMPLETED' AND e.provider = 'MOCK'
+         AND v.execution_state = 'COMPLETED'
+         AND e.provider = CASE WHEN $5::boolean THEN 'STEDI' ELSE 'MOCK' END
          AND v.coverage_state IN ('ACTIVE','INACTIVE','UNKNOWN')
          AND a.status = 'scheduled' AND a.revision = v.appointment_revision
          AND a.revision = b.appointment_revision AND a.scheduled_at = b.scheduled_at
@@ -140,10 +150,14 @@ export class HealthieIntakeSummaryStore {
          AND b.external_type_id = $4
          AND p.revision = v.patient_revision AND p.revision = d.patient_revision
          AND NOT p.source_review_required AND i.enabled
-         AND NOT i.source_review_required AND i.payer_id = 'MOCK'
+         AND NOT i.source_review_required AND i.group_number IS NULL
+         AND ((NOT $5::boolean AND i.payer_id = 'MOCK' AND d.last_name = 'Demo')
+           OR ($5::boolean AND i.payer_id = '87726' AND i.member_id = 'UHC123456'
+             AND d.first_name = 'Jane' AND d.last_name = 'Doe' AND d.date_of_birth = DATE '1971-01-01'
+             AND e.provider_reference IS NOT NULL))
          AND i.member_id = k.member_id
        FOR SHARE OF a,i,p,d,k,b`,
-      [org, connectionId, verificationId, typeId],
+      [org, connectionId, verificationId, typeId, this.stedi],
     );
     const row = result.rows[0];
     if (
@@ -208,6 +222,7 @@ export class HealthieIntakeSummaryStore {
               patient: {
                 operationId: ctx.patient_operation_id,
                 firstName: ctx.first_name,
+                ...(ctx.last_name === "Demo" ? {} : { lastName: ctx.last_name }),
                 dateOfBirth: ctx.date_of_birth,
               },
               externalPatientId: ctx.external_patient_id,
@@ -223,6 +238,7 @@ export class HealthieIntakeSummaryStore {
           serviceDate: ctx.service_date,
           coverageState: ctx.coverage_state,
           recordedAt: ctx.recorded_at.toISOString(),
+          ...(this.stedi ? { provider: "STEDI" as const, effectiveDate: ctx.effective_date, terminationDate: ctx.termination_date } : {}),
         },
       };
     });
