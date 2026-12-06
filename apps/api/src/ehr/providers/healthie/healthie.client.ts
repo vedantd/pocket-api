@@ -810,8 +810,7 @@ export async function discoverHealthieSeedGroup(
 
 const createDemoGroupMutation = `mutation ClearCheckCreateDemoGroup($name: String) {
   createGroup(input: {name: $name}) {
-    user_group { id name users_count onboarding_flow_id recurring_forms_count
-      user { id organization_id } }
+    user_group { id name }
     messages { field }
   }
 }`;
@@ -837,6 +836,9 @@ export async function ensureHealthieDemoGroup(
     transport,
   );
   if (existing.kind === "GROUP_FOUND") {
+    if (!existing.onboardingDisabled || !existing.recurringFormsDisabled) {
+      throw new Error("Existing group has automation configuration");
+    }
     return { kind: "EXISTS", empty: existing.empty } as const;
   }
   if (existing.kind !== "GROUP_MISSING") {
@@ -858,33 +860,43 @@ export async function ensureHealthieDemoGroup(
   const payload =
     response.kind === "DATA" ? object(response.data.createGroup) : undefined;
   const group = object(payload?.user_group);
-  const owner = object(group?.user);
-  if (
-    !Array.isArray(payload?.messages) ||
-    payload.messages.length !== 0 ||
-    !identifier(group?.id) ||
-    group.name !== "ClearCheck Synthetic Demo" ||
-    group.users_count !== 0 ||
-    group.onboarding_flow_id !== null ||
-    group.recurring_forms_count !== 0 ||
-    owner?.id !== identity.userId ||
-    owner.organization_id !== organizationId
-  ) {
-    throw new Error("Group creation unconfirmed; reconcile before retrying");
-  }
+  const accepted =
+    !!payload &&
+    (payload.messages === null ||
+      (Array.isArray(payload.messages) && payload.messages.length === 0)) &&
+    identifier(group?.id) &&
+    group.name === "ClearCheck Synthetic Demo";
+
+  // A mutation can commit even when its response is incomplete. Always
+  // reconcile using the independent bounded read; do not retry the write.
   const verified = await discoverHealthieSeedGroup(
     config,
     organizationId,
     transport,
   );
   if (
-    verified.kind !== "GROUP_FOUND" ||
-    verified.groupId !== group.id ||
-    !verified.empty ||
-    !verified.onboardingDisabled ||
-    !verified.recurringFormsDisabled
+    verified.kind === "GROUP_FOUND" &&
+    verified.providerId === identity.userId &&
+    verified.empty &&
+    verified.onboardingDisabled &&
+    verified.recurringFormsDisabled &&
+    (!identifier(group?.id) || verified.groupId === group.id)
   ) {
-    throw new Error("Group read-back failed; reconcile before retrying");
+    return {
+      kind: accepted ? "CREATED" : "RECONCILED",
+      empty: true,
+    } as const;
   }
-  return { kind: "CREATED", empty: true } as const;
+  const mutationStatus =
+    response.kind === "REVIEW"
+      ? response.reason
+      : accepted
+        ? "ACKNOWLEDGED"
+        : "PAYLOAD_UNCONFIRMED";
+  // Enumerated statuses only: no provider error text, IDs or raw payloads.
+  return {
+    kind: "REVIEW",
+    mutationStatus,
+    readBack: verified.kind,
+  } as const;
 }
