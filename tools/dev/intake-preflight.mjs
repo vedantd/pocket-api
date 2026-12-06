@@ -59,7 +59,9 @@ export async function runIntakePreflight(env, adapters, now = new Date()) {
   });
   if (
     readiness.kind !== "READINESS" ||
-    Object.entries(readiness).some(([key, value]) => key !== "kind" && value !== true)
+    Object.entries(readiness).some(
+      ([key, value]) => key !== "kind" && value !== true,
+    )
   ) {
     return { kind: "REVIEW", checkpoint: "HEALTHIE_NOTIFICATION_SETTINGS" };
   }
@@ -74,7 +76,10 @@ export async function runIntakePreflight(env, adapters, now = new Date()) {
     month: "2-digit",
     day: "2-digit",
   }).format(new Date(slot.startsAt));
-  const coverage = await adapters.checkStediSandboxCoverage(stediKey, serviceDate);
+  const coverage = await adapters.checkStediSandboxCoverage(
+    stediKey,
+    serviceDate,
+  );
   return {
     kind: coverage === "ACTIVE" ? "PREFLIGHT_PASSED" : "REVIEW",
     checkpoint: "STEDI_DATED_COVERAGE",
@@ -84,7 +89,9 @@ export async function runIntakePreflight(env, adapters, now = new Date()) {
 }
 
 async function main() {
-  const healthie = require("../../apps/api/dist/ehr/providers/healthie/healthie.client.js");
+  const healthie = require(
+    "../../apps/api/dist/ehr/providers/healthie/healthie.client.js",
+  );
   const stedi = require("../../apps/api/dist/worker/stedi-sandbox-check.js");
   const readOnly = async (url, options) => {
     const body = JSON.parse(options.body);
