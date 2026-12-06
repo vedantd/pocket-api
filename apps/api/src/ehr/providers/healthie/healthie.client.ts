@@ -1391,12 +1391,19 @@ export async function ensureHealthieDemoType(
   ) {
     throw new Error("Empty isolated synthetic group required");
   }
+  const { providerId, groupId } = group;
   async function lookup(): Promise<string | null> {
-    const response = await executeDocument(config, demoTypeQuery, {}, transport);
+    const response = await executeDocument(
+      config,
+      demoTypeQuery,
+      {},
+      transport,
+    );
     const current =
       response.kind === "DATA" ? object(response.data.currentUser) : undefined;
     if (
-      current?.id !== group.providerId ||
+      !current ||
+      current.id !== providerId ||
       current.organization_id !== organizationId ||
       !Array.isArray(current.appointment_types) ||
       current.appointment_types.length > 200
@@ -1429,9 +1436,9 @@ export async function ensureHealthieDemoType(
           contact_type_overrides: ["in_person"],
           specific_groups: true,
           bookable_by_groups: true,
-          bookable_group_ids: [group.groupId],
+          bookable_group_ids: [groupId],
           bookable_without_group: false,
-          provider_ids_for_appt_type_connections: [group.providerId],
+          provider_ids_for_appt_type_connections: [providerId],
           appointment_setting: demoTypeSettings,
         },
       },
@@ -1461,7 +1468,7 @@ export async function ensureHealthieDemoType(
   const settings = object(type?.appointment_setting);
   const groups = type?.bookable_groups;
   if (
-    current?.id !== group.providerId ||
+    current?.id !== providerId ||
     current.organization_id !== organizationId ||
     type?.id !== typeId ||
     type.name !== demoTypeName ||
@@ -1477,7 +1484,7 @@ export async function ensureHealthieDemoType(
     type.bookable_without_group !== false ||
     !Array.isArray(groups) ||
     groups.length !== 1 ||
-    object(groups[0])?.id !== group.groupId ||
+    object(groups[0])?.id !== groupId ||
     ![
       type.form_requests_before_appointment,
       type.form_requests_after_appointment,
@@ -1488,7 +1495,10 @@ export async function ensureHealthieDemoType(
       ([key, value]) => settings[key] === value,
     )
   ) {
-    return { kind: "REVIEW", reason: "TYPE_CONFIGURATION_UNCONFIRMED" } as const;
+    return {
+      kind: "REVIEW",
+      reason: "TYPE_CONFIGURATION_UNCONFIRMED",
+    } as const;
   }
   return { kind: "TYPE_READY", existed, typeId } as const;
 }
