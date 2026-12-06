@@ -557,6 +557,7 @@ export class VerificationsService {
     organizationId: string,
     connectionId: string,
     appointmentId: string,
+    allowStediSandbox = false,
   ) {
     await establishTenant(
       client,
@@ -585,7 +586,7 @@ export class VerificationsService {
       key,
       { appointmentId, kind: "COVERAGE", priority: "NORMAL" },
       false,
-      { client, connectionId, allowStediSandbox: false, intake: true },
+      { client, connectionId, allowStediSandbox, intake: true },
     );
   }
 
@@ -776,7 +777,7 @@ export class VerificationsService {
           !appointment ||
           appointment.revision !== 1 ||
           patient.revision !== 1 ||
-          !(mock || stedi) ||
+          !(healthie.intake && healthie.allowStediSandbox ? stedi : mock || stedi) ||
           policy.relationship !== "self" ||
           policy.group_number !== null ||
           (policy.subscriber_first_name !== null &&
@@ -813,6 +814,16 @@ export class VerificationsService {
                  AND d.state = 'CONFIRMED' AND k.state = 'CONFIRMED'
                  AND d.patient_revision = $5 AND k.member_id = $6
                  AND k.external_patient_id = d.external_patient_id
+                 AND d.first_name = $7 AND d.last_name = $8
+                 AND d.date_of_birth = $9::date
+                 AND EXISTS (
+                   SELECT 1 FROM app.ehr_payer_mappings m
+                   WHERE m.organization_id = k.organization_id
+                     AND m.connection_id = k.connection_id
+                     AND m.external_plan_id = k.external_plan_id
+                     AND m.eligibility_payer_id = $10
+                     AND m.eligibility_provider = $11
+                 )
                  AND c.provider = 'healthie' AND c.environment = 'sandbox'`,
               [
                 organizationId,
@@ -821,6 +832,11 @@ export class VerificationsService {
                 policy.id,
                 patient.revision,
                 policy.member_id,
+                patient.first_name,
+                patient.last_name,
+                patient.date_of_birth,
+                policy.payer_id,
+                stedi ? "stedi" : "mock",
               ],
             )
           : await client.query(

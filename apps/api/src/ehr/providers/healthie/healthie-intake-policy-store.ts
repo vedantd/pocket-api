@@ -7,6 +7,7 @@ import type { HealthieConnectionScope } from "./healthie-context";
 interface ContextRow {
   patient_operation_id: string;
   first_name: string;
+  last_name: string;
   date_of_birth: string;
   external_patient_id: string;
   member_id: string;
@@ -31,7 +32,10 @@ type Reservation =
     };
 
 export class HealthieIntakePolicyStore {
-  constructor(private readonly tenant: TenantDatabase) {}
+  constructor(
+    private readonly tenant: TenantDatabase,
+    private readonly stedi = false,
+  ) {}
 
   private async lockScope(
     c: PoolClient,
@@ -67,7 +71,7 @@ export class HealthieIntakePolicyStore {
     // Local policy must be enabled and mapped to the selected Healthie plan.
     // Imported patients cannot enter this new-patient-only workflow.
     const result = await c.query<ContextRow>(
-      `SELECT d.operation_id AS patient_operation_id,d.first_name,
+      `SELECT d.operation_id AS patient_operation_id,d.first_name,d.last_name,
               to_char(d.date_of_birth,'YYYY-MM-DD') AS date_of_birth,
               d.external_patient_id,i.member_id
        FROM app.insurance_policies i
@@ -83,17 +87,23 @@ export class HealthieIntakePolicyStore {
        WHERE i.organization_id = $1 AND i.patient_id = $3 AND i.id = $4
          AND i.enabled AND NOT i.source_review_required
          AND i.priority = 1 AND i.relationship = 'self'
-         AND i.group_number IS NULL AND i.payer_id = 'MOCK'
-         AND i.member_id IN ('TEST-ACTIVE','TEST-INACTIVE','TEST-UNKNOWN','TEST-UNCERTAIN')
+         AND i.group_number IS NULL
+         AND (
+           (NOT $6::boolean AND i.payer_id = 'MOCK' AND d.last_name = 'Demo'
+             AND i.member_id IN ('TEST-ACTIVE','TEST-INACTIVE','TEST-UNKNOWN','TEST-UNCERTAIN'))
+           OR ($6::boolean AND i.payer_id = '87726' AND i.member_id = 'UHC123456'
+             AND d.first_name = 'Jane' AND d.last_name = 'Doe'
+             AND d.date_of_birth = DATE '1971-01-01')
+         )
          AND p.revision = d.patient_revision AND NOT p.source_review_required
          AND EXISTS (
            SELECT 1 FROM app.ehr_payer_mappings m
            WHERE m.organization_id = $1 AND m.connection_id = $2
-             AND m.external_plan_id = $5 AND m.eligibility_provider = 'mock'
+             AND m.external_plan_id = $5 AND m.eligibility_provider = CASE WHEN $6::boolean THEN 'stedi' ELSE 'mock' END
              AND m.eligibility_payer_id = i.payer_id
          )
        FOR SHARE OF i,p,d`,
-      [org, connection, patientId, policyId, plan],
+      [org, connection, patientId, policyId, plan, this.stedi],
     );
     const row = result.rows[0];
     if (!row) throw new ConflictException("Intake policy requires review");
@@ -159,6 +169,7 @@ export class HealthieIntakePolicyStore {
         patient: {
           operationId: ctx.patient_operation_id,
           firstName: ctx.first_name,
+          ...(ctx.last_name === "Demo" ? {} : { lastName: ctx.last_name }),
           dateOfBirth: ctx.date_of_birth,
         },
         externalPatientId: ctx.external_patient_id,
