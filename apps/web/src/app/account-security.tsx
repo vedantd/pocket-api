@@ -75,8 +75,8 @@ export function AccountSecurity({
   }
 
   return (
-    <EntryFrame>
-      <section className="stack" aria-label="Account security">
+    <EntryFrame mode="account">
+      <section className="stack security-workspace" aria-label="Account security">
         <p className="eyebrow">ACCOUNT</p>
         <h2>Security &amp; sign-in</h2>
         <p className="small">{email}</p>
@@ -87,22 +87,28 @@ export function AccountSecurity({
         )}
         {notice && <output>{notice}</output>}
         {methods && (
-          <div className="stack">
-            <div className="selection">
+          <section className="security-section" aria-label="Sign-in methods">
+            <h3>Sign-in methods</h3>
+            <div className="security-method">
               <strong>Password</strong>
-              <span>{methods.password ? "Configured" : "Not configured"}</span>
+              <span className="security-state" data-enabled={methods.password}>
+                {methods.password ? "Configured" : "Not configured"}
+              </span>
             </div>
-            <div className="selection">
+            <div className="security-method">
               <strong>Google</strong>
-              <span>{methods.google ? "Connected" : "Not connected"}</span>
+              <span className="security-state" data-enabled={methods.google}>
+                {methods.google ? "Connected" : "Not connected"}
+              </span>
             </div>
-          </div>
+          </section>
         )}
         {linkReady ? (
           <div className="stack">
             <p>Confirm adding Google as a sign-in method for this account.</p>
             <button
               type="button"
+              className="directory-primary"
               disabled={busy}
               onClick={() =>
                 void run(async () => {

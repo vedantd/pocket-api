@@ -39,15 +39,26 @@ function AuditResults({
   }, [clinicId, cursor]);
 
   if (error) return <p role="alert">{error}</p>;
-  if (!page) return <output>Loading audit history…</output>;
+  if (!page) {
+    return (
+      <div className="worklist-card workspace-loading" aria-busy="true">
+        <output>Loading audit history…</output>
+        <div className="loading-placeholder" aria-hidden="true" />
+        <div className="loading-placeholder" aria-hidden="true" />
+      </div>
+    );
+  }
   return (
-    <section className="worklist-card" aria-label="Audit history">
+    <section className="worklist-card admin-worklist" aria-label="Audit history">
       <div className="worklist-title">
         <h3>Activity log</h3>
         <span>{page.events.length} on this page</span>
       </div>
       {page.events.length === 0 ? (
-        <p className="workspace-message">No audit events on this page.</p>
+        <div className="verification-empty">
+          <h3>No audit events on this page.</h3>
+          <p>Recorded clinic activity will appear here.</p>
+        </div>
       ) : (
         <div className="table-scroll">
           <table>
@@ -134,6 +145,15 @@ export function AuditWorkspace({ clinic }: { clinic: Clinic }) {
           Refresh
         </button>
       </header>
+      <section className="worklist-card admin-context" aria-label="Log scope">
+        <div>
+          <h3>Clinic activity</h3>
+          <p className="small">
+            User and system events for this clinic. Times are shown in UTC.
+          </p>
+        </div>
+        <span className="operations-pill">Read only</span>
+      </section>
       <AuditResults
         key={clinic.id + ":" + revision + ":" + cursor}
         clinicId={clinic.id}

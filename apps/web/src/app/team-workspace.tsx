@@ -177,7 +177,7 @@ function MemberActions({
   }
 
   return (
-    <div className="directory-actions">
+    <div className="directory-actions member-row-actions">
       <button type="button" disabled={blocked} onClick={() => open("role")}>
         Change role
       </button>
@@ -229,6 +229,7 @@ function MemberActions({
               {mode === "role" ? (
                 <button
                   type="button"
+                  className="directory-primary"
                   disabled={busy || blocked || role === member.role}
                   onClick={() =>
                     void mutate(
@@ -292,9 +293,17 @@ function Members({
   }, [clinic.id, cursor]);
 
   if (error) return <p role="alert">Team unavailable. Refresh access.</p>;
-  if (!page) return <output>Loading members…</output>;
+  if (!page) {
+    return (
+      <div className="worklist-card workspace-loading" aria-busy="true">
+        <output>Loading members…</output>
+        <div className="loading-placeholder" aria-hidden="true" />
+        <div className="loading-placeholder" aria-hidden="true" />
+      </div>
+    );
+  }
   return (
-    <section className="worklist-card" aria-label="Clinic members">
+    <section className="worklist-card admin-worklist" aria-label="Clinic members">
       <div className="worklist-title">
         <h3>Clinic members</h3>
         <span>{page.members.length} on this page</span>
@@ -344,6 +353,7 @@ function Members({
         <button type="button" disabled={!previous} onClick={previous}>
           Previous
         </button>
+        <span>{page.members.length} on this page</span>
         <button
           type="button"
           disabled={!page.nextCursor}
@@ -401,6 +411,17 @@ export function TeamWorkspace({
           </button>
         </div>
       </header>
+      <section className="worklist-card admin-context" aria-label="Access">
+        <div>
+          <h3>Your clinic access</h3>
+          <p className="small">
+            Membership changes apply to this clinic only.
+          </p>
+        </div>
+        <span className="operations-pill" data-state={clinic.role}>
+          {clinic.role}
+        </span>
+      </section>
       {notice && <output className="profile-notice">{notice}</output>}
       {inviting && (
         <InviteForm
