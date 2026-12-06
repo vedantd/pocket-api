@@ -31,26 +31,33 @@ export async function withApi(
       assertRestrictedApiRole,
     } = require("../../../../apps/api/dist/database/runtime-role.js");
     const config = readEnvironment({
-        NODE_ENV: "test",
-        DATABASE_URL: database.apiUrl,
-        APP_ORIGIN: appOrigin,
-        SWAGGER_ENABLED: "false",
-        ...(googleIdentity
-          ? {
-              GOOGLE_CLIENT_ID: "synthetic.apps.googleusercontent.com",
-              GOOGLE_CLIENT_SECRET: "synthetic-secret",
-            }
-          : {}),
+      NODE_ENV: "test",
+      DATABASE_URL: database.apiUrl,
+      APP_ORIGIN: appOrigin,
+      SWAGGER_ENABLED: "false",
+      ...(googleIdentity
+        ? {
+            GOOGLE_CLIENT_ID: "synthetic.apps.googleusercontent.com",
+            GOOGLE_CLIENT_SECRET: "synthetic-secret",
+          }
+        : {}),
     });
     let rootModule;
     let intakeEnvToken;
     if (intakeFixture) {
-      if (process.env.CI !== "true" || process.env.CLEARCHECK_BROWSER !== "disposable-ci-only") {
+      if (
+        process.env.CI !== "true" ||
+        process.env.CLEARCHECK_BROWSER !== "disposable-ci-only"
+      ) {
         throw new Error("Intake fixture requires disposable CI");
       }
       const { AppModule } = require("../../../../apps/api/dist/app.module.js");
-      const { HealthieLocalModule } = require("../../../../apps/api/dist/ehr/providers/healthie/healthie-local.module.js");
-      const { HEALTHIE_LOCAL_ENV } = require("../../../../apps/api/dist/ehr/providers/healthie/healthie-local.service.js");
+      const {
+        HealthieLocalModule,
+      } = require("../../../../apps/api/dist/ehr/providers/healthie/healthie-local.module.js");
+      const {
+        HEALTHIE_LOCAL_ENV,
+      } = require("../../../../apps/api/dist/ehr/providers/healthie/healthie-local.service.js");
       rootModule = AppModule.register(config);
       rootModule.imports.push(HealthieLocalModule);
       intakeEnvToken = HEALTHIE_LOCAL_ENV;
