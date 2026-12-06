@@ -74,11 +74,7 @@ export class HealthieIntakeService {
            WHERE organization_id = $1 AND provider = 'healthie'
              AND environment = 'sandbox' AND credential_reference = $2
              AND external_organization_id = $3`,
-          [
-            org,
-            reference,
-            this.env.HEALTHIE_SYNTHETIC_ORGANIZATION_ID ?? "",
-          ],
+          [org, reference, this.env.HEALTHIE_SYNTHETIC_ORGANIZATION_ID ?? ""],
         );
         return result.rows[0]?.connection_id;
       },
