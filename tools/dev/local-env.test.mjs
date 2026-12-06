@@ -259,3 +259,34 @@ test("failed preflight never spends a Stedi request", () => {
     true,
   );
 });
+
+test("cohort settings reach only the opted-in local API", () => {
+  const file = {
+    HEALTHIE_LOCAL_HTTP_ENABLED: "true",
+    HEALTHIE_LOCAL_SYNC_ENABLED: "true",
+    HEALTHIE_DEMO_COHORT_CONFIRMED: "true",
+    HEALTHIE_DEMO_GROUP_ID: "synthetic-group",
+    HEALTHIE_DEMO_APPOINTMENT_TYPE_ID: "therapy-type",
+    HEALTHIE_DEMO_SERVICE_TYPE: "OT",
+    HEALTHIE_DEMO_TIME_ZONE: "America/Chicago",
+  };
+  const config = resolveLocalConfig({}, file);
+  const api = apiProcessEnv(config);
+  for (const key of Object.keys(file)) assert.equal(api[key], file[key]);
+  for (const env of [
+    workerProcessEnv(config),
+    webProcessEnv(),
+    apiProcessEnv(
+      resolveLocalConfig({ HEALTHIE_LOCAL_HTTP_ENABLED: "false" }, file),
+    ),
+    apiProcessEnv(
+      resolveLocalConfig({ HEALTHIE_LOCAL_SYNC_ENABLED: "false" }, file),
+    ),
+    apiProcessEnv(
+      resolveLocalConfig({ HEALTHIE_DEMO_COHORT_CONFIRMED: "false" }, file),
+    ),
+  ]) {
+    assert.equal(Object.hasOwn(env, "HEALTHIE_DEMO_GROUP_ID"), false);
+    assert.equal(Object.hasOwn(env, "HEALTHIE_DEMO_APPOINTMENT_TYPE_ID"), false);
+  }
+});
