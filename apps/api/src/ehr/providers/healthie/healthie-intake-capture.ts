@@ -28,8 +28,19 @@ export async function captureHealthieIntake(
   org: string,
   scope: HealthieConnectionScope,
   input: IntakeCaptureDto,
+  stedi = false,
 ) {
   const start = new Date(input.startsAt);
+  const lastName = stedi ? "Doe" : "Demo";
+  const payerId = stedi ? "87726" : "MOCK";
+  const payerName = stedi ? "UnitedHealthcare" : "Synthetic payer";
+  if (
+    stedi
+      ? input.firstName !== "Jane" || input.dateOfBirth !== "1971-01-01" || input.memberId !== "UHC123456"
+      : !["TEST-ACTIVE", "TEST-INACTIVE", "TEST-UNKNOWN", "TEST-UNCERTAIN"].includes(input.memberId)
+  ) {
+    throw new BadRequestException("Use the approved synthetic identity");
+  }
   if (
     !Number.isFinite(start.getTime()) ||
     input.dateOfBirth < "1900-01-01" ||
@@ -45,6 +56,7 @@ export async function captureHealthieIntake(
         input.memberId,
         start.toISOString(),
         input.durationMinutes,
+        ...(stedi ? ["STEDI"] : []),
       ]),
     )
     .digest();
@@ -96,9 +108,9 @@ export async function captureHealthieIntake(
     const duplicate = await c.query(
       `SELECT id FROM app.patients
        WHERE organization_id = $1 AND lower(first_name) = lower($2)
-         AND lower(last_name) = 'demo' AND date_of_birth = $3::date
+         AND lower(last_name) = lower($4) AND date_of_birth = $3::date
        LIMIT 1`,
-      [org, input.firstName, input.dateOfBirth],
+      [org, input.firstName, input.dateOfBirth, lastName],
     );
     if (duplicate.rows.length) {
       throw new ConflictException("Matching patient requires review");
@@ -106,7 +118,7 @@ export async function captureHealthieIntake(
     const patient = await c.query<{ id: string }>(
       `INSERT INTO app.patients
          (organization_id,first_name,last_name,date_of_birth)
-       VALUES ($1,$2,'Demo',$3::date) RETURNING id`,
+       VALUES ($1,$2,$4,$3::date) RETURNING id`,
       [org, input.firstName, input.dateOfBirth],
     );
     const patientId = patient.rows[0]?.id;
@@ -114,8 +126,8 @@ export async function captureHealthieIntake(
     const policy = await c.query<{ id: string }>(
       `INSERT INTO app.insurance_policies
          (organization_id,patient_id,payer_id,payer_name,member_id,relationship,priority)
-       VALUES ($1,$2,'MOCK','Synthetic payer',$3,'self',1) RETURNING id`,
-      [org, patientId, input.memberId],
+       VALUES ($1,$2,$4,$5,$3,'self',1) RETURNING id`,
+      [org, patientId, input.memberId, payerId, payerName],
     );
     const policyId = policy.rows[0]?.id;
     if (!policyId) throw new Error("Policy not created");
