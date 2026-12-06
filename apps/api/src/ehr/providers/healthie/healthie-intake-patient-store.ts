@@ -8,6 +8,7 @@ interface DispatchRow {
   operation_id: string;
   patient_revision: number;
   first_name: string;
+  last_name: string;
   date_of_birth: string;
   state: "RESERVED" | "NEEDS_RECONCILIATION" | "CONFIRMED";
   external_patient_id: string | null;
@@ -21,18 +22,22 @@ type Reservation =
     };
 
 const fields =
-  "operation_id,patient_revision,first_name,to_char(date_of_birth,'YYYY-MM-DD') AS date_of_birth,state,external_patient_id";
+  "operation_id,patient_revision,first_name,last_name,to_char(date_of_birth,'YYYY-MM-DD') AS date_of_birth,state,external_patient_id";
 
 function toInput(row: DispatchRow): HealthieIntakePatientInput {
   return {
     operationId: row.operation_id,
     firstName: row.first_name,
+    ...(row.last_name === "Demo" ? {} : { lastName: row.last_name }),
     dateOfBirth: row.date_of_birth,
   };
 }
 
 export class HealthieIntakePatientStore {
-  constructor(private readonly tenant: TenantDatabase) {}
+  constructor(
+    private readonly tenant: TenantDatabase,
+    private readonly stedi = false,
+  ) {}
 
   private async lockScope(
     c: PoolClient,
@@ -96,6 +101,11 @@ export class HealthieIntakePatientStore {
         [org, scope.connectionId, patientId],
       );
       const prior = existing.rows[0];
+      const allowed = this.stedi
+        ? local.first_name === "Jane" && local.last_name === "Doe" &&
+          local.date_of_birth === "1971-01-01"
+        : local.last_name === "Demo";
+      if (!allowed) throw new ConflictException("Intake identity requires review");
       if (prior) {
         if (prior.state === "CONFIRMED") {
           if (prior.external_patient_id !== link.rows[0]?.external_id) {
@@ -114,7 +124,6 @@ export class HealthieIntakePatientStore {
         return { kind: "LINKED", externalPatientId: link.rows[0].external_id };
       }
       if (
-        local.last_name !== "Demo" ||
         !/^[A-Za-z]{1,40}$/.test(local.first_name) ||
         local.source_review_required
       ) {
@@ -125,8 +134,8 @@ export class HealthieIntakePatientStore {
       const inserted = await c.query<DispatchRow>(
         `INSERT INTO app.ehr_intake_patient_dispatches
            (organization_id,connection_id,patient_id,actor_id,patient_revision,
-            first_name,date_of_birth)
-         VALUES ($1,$2,$3,$4,$5,$6,$7::date)
+            first_name,last_name,date_of_birth)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8::date)
          RETURNING ${fields}`,
         [
           org,
@@ -135,6 +144,7 @@ export class HealthieIntakePatientStore {
           actor,
           local.revision,
           local.first_name,
+          local.last_name,
           local.date_of_birth,
         ],
       );
