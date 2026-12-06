@@ -170,7 +170,13 @@ export async function probeHealthieSandbox(
   transport: typeof fetch = fetch,
   signal?: AbortSignal,
 ): Promise<HealthieProbeResult> {
-  const result = await executeDocument(config, probeQuery, {}, transport, signal);
+  const result = await executeDocument(
+    config,
+    probeQuery,
+    {},
+    transport,
+    signal,
+  );
   if (result.kind !== "DATA") return result;
   const user = object(result.data.currentUser);
   if (!identifier(user?.id) || !identifier(user?.organization_id)) {
@@ -958,7 +964,11 @@ export async function executeHealthieDemoSeed(
     );
     if (!matchesPatient(updated))
       throw new Error("Updated patient not confirmed");
-    const after = await readHealthiePatientPolicies(config, clinical, transport);
+    const after = await readHealthiePatientPolicies(
+      config,
+      clinical,
+      transport,
+    );
     if (
       after.kind !== "READ" ||
       after.policies.length !== 1 ||
