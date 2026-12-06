@@ -18,6 +18,7 @@ export async function exportHealthieIntakeBooking(
   connectionId: string,
   selection: {
     appointmentId: string;
+    verificationId: string;
     revision: number;
     startsAt: string;
     durationMinutes: number;
@@ -63,6 +64,7 @@ export async function exportHealthieIntakeBooking(
     selection.startsAt,
     selection.durationMinutes,
     selection.revision,
+    selection.verificationId,
   );
   if (reservation.kind === "LINKED") return reservation;
   try {

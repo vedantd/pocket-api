@@ -351,7 +351,13 @@ test("patient write is reserved once and reconciled across restarts", async (t) 
     ).rowCount,
     1,
   );
-  const reserveBooking = (revision = 1, duration = 45, who = actor) =>
+  const verificationId = checks[0].id;
+  const reserveBooking = (
+    revision = 1,
+    duration = 45,
+    who = actor,
+    approvedVerification = verificationId,
+  ) =>
     bookingStore.reserve(
       who,
       org,
@@ -361,6 +367,7 @@ test("patient write is reserved once and reconciled across restarts", async (t) 
       startsAt,
       duration,
       revision,
+      approvedVerification,
     );
   await assert.rejects(reserveBooking(), (error) => error.getStatus() === 409);
   await admin.query(
@@ -370,6 +377,33 @@ test("patient write is reserved once and reconciled across restarts", async (t) 
     [org, scope.connectionId],
   );
   await assert.rejects(reserveBooking(2), (error) => error.getStatus() === 409);
+  await assert.rejects(reserveBooking(), (error) => error.getStatus() === 409);
+  const summaryStore = new HealthieIntakeSummaryStore(tenant);
+  const reserveSummary = (who = actor) =>
+    summaryStore.reserve(who, org, scope, verificationId, "type-1");
+  await assert.rejects(reserveSummary(), (error) => error.getStatus() === 409);
+  // Complete the synthetic verification fixture directly as the test
+  // administrator. The worker lifecycle is covered by its own tests.
+  await admin.transaction(async (client) => {
+    await client.query(
+      `UPDATE app.verifications SET execution_state = 'COMPLETED',
+         coverage_state = 'ACTIVE', finished_at = clock_timestamp(),
+         dispatch_started_at = clock_timestamp(), attempt_count = 1
+       WHERE organization_id = $1 AND id = $2`,
+      [org, verificationId],
+    );
+    await client.query(
+      `INSERT INTO app.verification_coverage_evidence
+         (organization_id,verification_id,provider)
+       VALUES ($1,$2,'MOCK')`,
+      [org, verificationId],
+    );
+  });
+  await assert.rejects(
+    reserveBooking(1, 45, actor, randomUUID()),
+    (error) => error.getStatus() === 409,
+  );
+  await assert.rejects(reserveSummary(), (error) => error.getStatus() === 409);
   const bookings = await Promise.all([reserveBooking(), reserveBooking()]);
   const booking = bookings.find((r) => r.kind === "DISPATCH");
   const bookingReplay = bookings.find((r) => r.kind === "RECONCILE");
@@ -428,28 +462,6 @@ test("patient write is reserved once and reconciled across restarts", async (t) 
     ).rowCount,
     0,
   );
-  const summaryStore = new HealthieIntakeSummaryStore(tenant);
-  const verificationId = checks[0].id;
-  const reserveSummary = (who = actor) =>
-    summaryStore.reserve(who, org, scope, verificationId, "type-1");
-  await assert.rejects(reserveSummary(), (error) => error.getStatus() === 409);
-  // Complete the synthetic verification fixture directly as the test
-  // administrator. The worker lifecycle is covered by its own tests.
-  await admin.transaction(async (client) => {
-    await client.query(
-      `UPDATE app.verifications SET execution_state = 'COMPLETED',
-         coverage_state = 'ACTIVE', finished_at = clock_timestamp(),
-         dispatch_started_at = clock_timestamp(), attempt_count = 1
-       WHERE organization_id = $1 AND id = $2`,
-      [org, verificationId],
-    );
-    await client.query(
-      `INSERT INTO app.verification_coverage_evidence
-         (organization_id,verification_id,provider)
-       VALUES ($1,$2,'MOCK')`,
-      [org, verificationId],
-    );
-  });
   await assert.rejects(
     reserveSummary(outsider),
     (error) => error.getStatus() === 403,
@@ -617,29 +629,21 @@ test("patient write is reserved once and reconciled across restarts", async (t) 
   assert.equal(snapshot.rows[0].snapshot.policy.payerId, "87726");
 
   const stediBookingStore = new HealthieIntakeBookingStore(tenant, true);
-  const stediBooking = await stediBookingStore.reserve(
-    actor,
-    org,
-    scope,
-    stediAppointmentId,
-    "type-1",
-    startsAt,
-    45,
-    1,
-  );
-  assert.equal(stediBooking.kind, "DISPATCH");
-  assert.equal(stediBooking.input.policy.patient.lastName, "Doe");
-  assert.equal(
-    await stediBookingStore.confirm(
+  const stediVerificationId = stediChecks[0].id;
+  await assert.rejects(
+    stediBookingStore.reserve(
       actor,
       org,
       scope,
-      stediBooking.input.operationId,
-      "stedi-appointment",
+      stediAppointmentId,
+      "type-1",
+      startsAt,
+      45,
+      1,
+      stediVerificationId,
     ),
-    true,
+    (error) => error.getStatus() === 409,
   );
-  const stediVerificationId = stediChecks[0].id;
   const stediSummaryStore = new HealthieIntakeSummaryStore(tenant, true);
   await assert.rejects(
     stediSummaryStore.reserve(actor, org, scope, stediVerificationId, "type-1"),
@@ -661,6 +665,29 @@ test("patient write is reserved once and reconciled across restarts", async (t) 
       [org, stediVerificationId],
     );
   });
+  const stediBooking = await stediBookingStore.reserve(
+    actor,
+    org,
+    scope,
+    stediAppointmentId,
+    "type-1",
+    startsAt,
+    45,
+    1,
+    stediVerificationId,
+  );
+  assert.equal(stediBooking.kind, "DISPATCH");
+  assert.equal(stediBooking.input.policy.patient.lastName, "Doe");
+  assert.equal(
+    await stediBookingStore.confirm(
+      actor,
+      org,
+      scope,
+      stediBooking.input.operationId,
+      "stedi-appointment",
+    ),
+    true,
+  );
   const stediSummary = await stediSummaryStore.reserve(
     actor,
     org,

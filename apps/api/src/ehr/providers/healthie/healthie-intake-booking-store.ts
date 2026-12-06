@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { ConflictException, NotFoundException } from "@nestjs/common";
 import type { PoolClient } from "pg";
 import type { TenantDatabase } from "../../../database/tenant-database";
@@ -134,6 +135,7 @@ export class HealthieIntakeBookingStore {
     startsAt: string,
     duration: number,
     approvedRevision: number,
+    verificationId: string,
   ): Promise<Reservation> {
     if (
       !Number.isInteger(duration) ||
@@ -157,6 +159,44 @@ export class HealthieIntakeBookingStore {
         ctx.scheduled_at.getTime() !== Date.parse(startsAt)
       ) {
         throw new ConflictException("Selected appointment changed");
+      }
+      // Revalidate the exact approved evidence under the same clinical locks
+      // as reservation. A completed unrelated or stale check cannot book.
+      const hex = createHash("sha256")
+        .update(
+          "healthie-intake-coverage-v1:" + scope.connectionId + ":" + appointmentId,
+        )
+        .digest("hex");
+      const key =
+        hex.slice(0, 8) +
+        "-" +
+        hex.slice(8, 12) +
+        "-8" +
+        hex.slice(13, 16) +
+        "-a" +
+        hex.slice(17, 20) +
+        "-" +
+        hex.slice(20, 32);
+      const evidence = await c.query(
+        `SELECT v.id FROM app.verifications v
+         JOIN app.verification_coverage_evidence e
+           ON e.organization_id = v.organization_id AND e.verification_id = v.id
+         JOIN app.appointments a
+           ON a.organization_id = v.organization_id AND a.id = v.appointment_id
+           AND a.patient_id = v.patient_id AND a.policy_id = v.policy_id
+         JOIN app.patients p
+           ON p.organization_id = v.organization_id AND p.id = v.patient_id
+         WHERE v.organization_id = $1 AND v.id = $2
+           AND v.appointment_id = $3 AND v.idempotency_key = $4
+           AND v.kind = 'COVERAGE' AND v.parent_id IS NULL
+           AND v.execution_state = 'COMPLETED'
+           AND v.appointment_revision = a.revision AND v.patient_revision = p.revision
+           AND v.service_date = a.service_date AND v.service_type = a.service_type
+           AND e.provider = CASE WHEN $5::boolean THEN 'STEDI' ELSE 'MOCK' END`,
+        [org, verificationId, appointmentId, key, this.stedi],
+      );
+      if (evidence.rowCount !== 1) {
+        throw new ConflictException("Current eligibility evidence required");
       }
       const existing = await c.query<BookingRow>(
         `SELECT ${fields} FROM app.ehr_intake_booking_dispatches
