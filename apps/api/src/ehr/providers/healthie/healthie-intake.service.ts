@@ -41,6 +41,7 @@ interface IntakeStatusRow {
   execution_state: string | null;
   coverage_state: string | null;
   context_current: boolean;
+  appointment_revision: number;
 }
 
 @Injectable()
@@ -52,6 +53,17 @@ export class HealthieIntakeService {
 
   // No provider identifiers, credentials or arbitrary payloads from clients.
   private async scope(actor: string, org: string) {
+    const reference = this.env.HEALTHIE_LOCAL_CREDENTIAL_REFERENCE ?? "";
+    const resolve = createHealthieSandboxCredentialResolver(this.env);
+    if (
+      !(await resolve(org, reference)) ||
+      this.env.HEALTHIE_INTAKE_WRITE_ENABLED !== "true" ||
+      this.env.HEALTHIE_DEMO_NOTIFICATIONS_ISOLATED !== "true" ||
+      this.env.HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED !== "true" ||
+      this.env.COVERAGE_PROVIDER !== "mock"
+    ) {
+      throw new ConflictException("Synthetic intake is unavailable");
+    }
     const connection = await this.tenant.run(
       actor,
       org,
@@ -64,7 +76,7 @@ export class HealthieIntakeService {
              AND external_organization_id = $3`,
           [
             org,
-            this.env.HEALTHIE_LOCAL_CREDENTIAL_REFERENCE ?? "",
+            reference,
             this.env.HEALTHIE_SYNTHETIC_ORGANIZATION_ID ?? "",
           ],
         );
@@ -181,6 +193,7 @@ export class HealthieIntakeService {
         `SELECT d.state AS patient_state,k.state AS policy_state,
                 b.state AS booking_state,s.state AS summary_state,
                 v.id AS verification_id,v.execution_state,v.coverage_state,
+                a.revision AS appointment_revision,
                 (a.status = 'scheduled' AND a.revision = v.appointment_revision
                  AND a.policy_id = v.policy_id AND a.patient_id = v.patient_id
                  AND p.revision = v.patient_revision AND i.enabled
@@ -223,6 +236,7 @@ export class HealthieIntakeService {
         booking: row.booking_state ?? "NOT_STARTED",
         summary: row.summary_state ?? "NOT_STARTED",
         contextCurrent: row.context_current,
+        appointmentRevision: row.appointment_revision,
         verification: row.verification_id
           ? {
               id: row.verification_id,
@@ -240,6 +254,7 @@ export class HealthieIntakeService {
     if (
       input.confirmedByStaff !== true ||
       !status.contextCurrent ||
+      status.appointmentRevision !== input.revision ||
       status.verification?.id !== input.verificationId ||
       status.verification.executionState !== "COMPLETED"
     ) {
