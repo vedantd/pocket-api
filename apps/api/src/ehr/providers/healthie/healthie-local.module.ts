@@ -1,6 +1,8 @@
 import { Module } from "@nestjs/common";
 import { OrganizationsModule } from "../../../organizations/organizations.module";
 import { VerificationsModule } from "../../../verifications/verifications.module";
+import { HealthieIntakeController } from "./healthie-intake.controller";
+import { HealthieIntakeService } from "./healthie-intake.service";
 import { HealthieLocalSyncService } from "./healthie-local-sync.service";
 import { HealthieLocalController } from "./healthie-local.controller";
 import {
@@ -10,10 +12,11 @@ import {
 
 @Module({
   imports: [OrganizationsModule, VerificationsModule],
-  controllers: [HealthieLocalController],
+  controllers: [HealthieLocalController, HealthieIntakeController],
   providers: [
     HealthieLocalService,
     HealthieLocalSyncService,
+    HealthieIntakeService,
     {
       provide: HEALTHIE_LOCAL_ENV,
       useFactory: () => ({
@@ -39,6 +42,18 @@ import {
           process.env.HEALTHIE_SYNTHETIC_PATIENT_ID,
         HEALTHIE_LOCAL_SYNC_START: process.env.HEALTHIE_LOCAL_SYNC_START,
         HEALTHIE_LOCAL_SYNC_END: process.env.HEALTHIE_LOCAL_SYNC_END,
+        HEALTHIE_INTAKE_WRITE_ENABLED: process.env.HEALTHIE_INTAKE_WRITE_ENABLED,
+        HEALTHIE_INTAKE_SUMMARY_ENABLED:
+          process.env.HEALTHIE_INTAKE_SUMMARY_ENABLED,
+        HEALTHIE_DEMO_NOTIFICATIONS_ISOLATED:
+          process.env.HEALTHIE_DEMO_NOTIFICATIONS_ISOLATED,
+        HEALTHIE_DEMO_GROUP_ID: process.env.HEALTHIE_DEMO_GROUP_ID,
+        HEALTHIE_DEMO_SEED_PROVIDER_ID:
+          process.env.HEALTHIE_DEMO_SEED_PROVIDER_ID,
+        HEALTHIE_DEMO_SEED_PLAN_A: process.env.HEALTHIE_DEMO_SEED_PLAN_A,
+        HEALTHIE_DEMO_SEED_PLAN_B: process.env.HEALTHIE_DEMO_SEED_PLAN_B,
+        HEALTHIE_DEMO_APPOINTMENT_TYPE_ID:
+          process.env.HEALTHIE_DEMO_APPOINTMENT_TYPE_ID,
       }),
     },
   ],
