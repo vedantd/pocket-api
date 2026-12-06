@@ -602,7 +602,10 @@ test("CC-HEALTHIE-STEDI-001: mapped clinical sync reaches real worker and tenant
       });
       assert.equal(await processNextCoverage(worker, cignaSelection), "IDLE");
       assert.equal(cignaCalls, 1);
-      assert.deepEqual(await (await client.request(cignaPath)).json(), cignaDetail);
+      assert.deepEqual(
+        await (await client.request(cignaPath)).json(),
+        cignaDetail,
+      );
       await outsider.request(cignaPath, { expected: 403 });
 
     } finally {
