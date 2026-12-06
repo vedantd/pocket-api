@@ -60,7 +60,10 @@ export async function exportHealthieIntakePatient(
         result.externalPatientId,
       ))
     ) {
-      return { kind: "LINKED", externalPatientId: result.externalPatientId } as const;
+      return {
+        kind: "LINKED",
+        externalPatientId: result.externalPatientId,
+      } as const;
     }
   } catch {
     // Never retry remote writes after a potentially committed dispatch.
