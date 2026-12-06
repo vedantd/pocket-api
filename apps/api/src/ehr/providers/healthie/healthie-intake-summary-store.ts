@@ -153,8 +153,7 @@ export class HealthieIntakeSummaryStore {
          AND NOT i.source_review_required AND i.group_number IS NULL
          AND ((NOT $5::boolean AND i.payer_id = 'MOCK' AND d.last_name = 'Demo')
            OR ($5::boolean AND i.payer_id = '87726' AND i.member_id = 'UHC123456'
-             AND d.first_name = 'Jane' AND d.last_name = 'Doe' AND d.date_of_birth = DATE '1971-01-01'
-             AND e.provider_reference IS NOT NULL))
+             AND d.first_name = 'Jane' AND d.last_name = 'Doe' AND d.date_of_birth = DATE '1971-01-01'))
          AND i.member_id = k.member_id
        FOR SHARE OF a,i,p,d,k,b`,
       [org, connectionId, verificationId, typeId, this.stedi],
