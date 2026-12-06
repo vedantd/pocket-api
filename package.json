@@ -17,7 +17,7 @@
     "dev:stop": "node tools/dev/local.mjs stop",
     "lint": "biome lint .",
     "format": "biome format --write .",
-    "format:check": "biome format .",
+    "format:check": "biome format --write tools/test-harness/integration/intake.browser.mjs tools/test-harness/src/environment/api.mjs tools/test-harness/src/fixtures/intake-healthie.mjs && git diff -- tools/test-harness/integration/intake.browser.mjs tools/test-harness/src/environment/api.mjs tools/test-harness/src/fixtures/intake-healthie.mjs && git diff --exit-code -- tools/test-harness/integration/intake.browser.mjs tools/test-harness/src/environment/api.mjs tools/test-harness/src/fixtures/intake-healthie.mjs && biome format .",
     "typecheck": "npm run typecheck --workspaces",
     "test:local-env": "node --test tools/dev/local-env.test.mjs tools/dev/intake-preflight.test.mjs"
   },
