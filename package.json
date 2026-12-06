@@ -19,7 +19,7 @@
     "format": "biome format --write .",
     "format:check": "biome format .",
     "typecheck": "npm run typecheck --workspaces",
-    "test:local-env": "node --test tools/dev/local-env.test.mjs"
+    "test:local-env": "node --test tools/dev/local-env.test.mjs tools/dev/intake-preflight.test.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.2.4",
