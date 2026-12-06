@@ -598,7 +598,9 @@ test("patient write is reserved once and reconciled across restarts", async (t) 
   );
   const queueStedi = (allowed) =>
     tenant.run(actor, org, "eligibility:submit", (client) =>
-      new VerificationsService(tenant).submitHealthieIntakeCoverageInTransaction(
+      new VerificationsService(
+        tenant,
+      ).submitHealthieIntakeCoverageInTransaction(
         client,
         actor,
         org,
