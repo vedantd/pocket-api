@@ -102,10 +102,12 @@ export class HealthieIntakePatientStore {
       );
       const prior = existing.rows[0];
       const allowed = this.stedi
-        ? local.first_name === "Jane" && local.last_name === "Doe" &&
+        ? local.first_name === "Jane" &&
+          local.last_name === "Doe" &&
           local.date_of_birth === "1971-01-01"
         : local.last_name === "Demo";
-      if (!allowed) throw new ConflictException("Intake identity requires review");
+      if (!allowed)
+        throw new ConflictException("Intake identity requires review");
       if (prior) {
         if (prior.state === "CONFIRMED") {
           if (prior.external_patient_id !== link.rows[0]?.external_id) {
