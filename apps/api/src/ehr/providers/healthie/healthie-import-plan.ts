@@ -103,10 +103,11 @@ export async function prepareHealthieImportWithMapping(
     appointment,
     resolved.mapping,
     now,
+    allowStediSandbox && resolved.eligibilityProvider === "stedi",
   );
   if (visit.kind !== "READY") return visit;
   // Default remains mock-only. The trusted sandbox caller must opt in,
-  // and the source identity must already match the published UHC fixture.
+  // and the source identity must already match the published synthetic fixture.
   if (
     !(
       (resolved.eligibilityProvider === "mock" &&
