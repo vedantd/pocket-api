@@ -79,13 +79,7 @@ function HistoryPage({
 
   useEffect(() => {
     const controller = new AbortController();
-    void fetchWorklist(
-      clinicId,
-      { patientId },
-      null,
-      cursor,
-      controller.signal,
-    )
+    void fetchWorklist(clinicId, { patientId }, null, cursor, controller.signal)
       .then((result) => {
         if (controller.signal.aborted) return;
         if (result.verifications.some((item) => item.patientId !== patientId)) {
@@ -105,7 +99,9 @@ function HistoryPage({
       <header className="worklist-title">
         <div>
           <h3>Verification history</h3>
-          <p className="small">Coverage and benefits checks for this patient.</p>
+          <p className="small">
+            Coverage and benefits checks for this patient.
+          </p>
         </div>
         <button type="button" onClick={onRefresh}>
           Refresh history

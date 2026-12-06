@@ -138,7 +138,7 @@ export function ClinicShell({
             <span className="nav-label">Requests</span>
           </button>
           {requestsVisible && (
-            <div className="nav-children">
+            <div className="nav-children request-children">
               {(["verifications", "eligibility", "benefits"] as const).map(
                 (item) => (
                   <button
@@ -193,7 +193,7 @@ export function ClinicShell({
             <span className="nav-label">Settings</span>
           </button>
           {settingsVisible && (
-            <div className="nav-children">
+            <div className="nav-children settings-children">
               {canAudit && (
                 <>
                   <button

@@ -275,3 +275,43 @@
 .patient-history .worklist-title p {
   margin-top: 4px;
 }
+
+.patient-overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  align-items: start;
+  gap: 16px;
+}
+.overview-facts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.overview-actions {
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.coverage-summary-list {
+  display: grid;
+  gap: 12px;
+}
+.coverage-summary-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.coverage-summary-row > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.coverage-summary .directory-actions {
+  margin-top: 4px;
+}
+@media (max-width: 1050px) {
+  .patient-overview-grid,
+  .overview-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

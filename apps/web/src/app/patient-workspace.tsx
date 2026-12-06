@@ -13,6 +13,7 @@ import {
 import type { Patient, PatientInput, PatientPage } from "../lib/patients";
 import { FocusedDialog } from "./focused-dialog";
 import { PatientChecks } from "./patient-checks";
+import { PatientCoverageSummary } from "./patient-coverage-summary";
 import { PatientVerificationHistory } from "./patient-verification-history";
 import { PolicyWorkspace } from "./policy-workspace";
 import "./workspace.css";
@@ -284,37 +285,53 @@ function PatientDetails({
             ))}
           </nav>
           {tab === "overview" && (
-            <section className="worklist-card patient-panel">
-              <h3>Patient information</h3>
-              <dl className="profile-facts">
+            <div className="patient-overview-grid">
+              <section className="worklist-card patient-panel">
+                <h3>Patient information</h3>
+                <dl className="profile-facts overview-facts">
+                  <div>
+                    <dt>First name</dt>
+                    <dd>{patient.firstName}</dd>
+                  </div>
+                  <div>
+                    <dt>Last name</dt>
+                    <dd>{patient.lastName}</dd>
+                  </div>
+                  <div>
+                    <dt>Date of birth</dt>
+                    <dd>{formatDob(patient.dateOfBirth)}</dd>
+                  </div>
+                </dl>
+              </section>
+              <PatientCoverageSummary
+                key={patient.id + ":" + policyRevision}
+                clinic={clinic}
+                patientId={patient.id}
+                onInsurance={() => setTab("insurance")}
+              />
+              <section className="worklist-card patient-panel overview-actions">
                 <div>
-                  <dt>First name</dt>
-                  <dd>{patient.firstName}</dd>
+                  <h3>Clinical activity</h3>
+                  <p className="small">
+                    Review previous checks or start work for an upcoming visit.
+                  </p>
                 </div>
-                <div>
-                  <dt>Last name</dt>
-                  <dd>{patient.lastName}</dd>
-                </div>
-                <div>
-                  <dt>Date of birth</dt>
-                  <dd>{formatDob(patient.dateOfBirth)}</dd>
-                </div>
-              </dl>
-              <div className="directory-actions">
-                <button type="button" onClick={() => setTab("insurance")}>
-                  View insurance
-                </button>
-                {clinic.role !== "viewer" && (
-                  <button
-                    type="button"
-                    className="directory-primary"
-                    onClick={() => setTab("actions")}
-                  >
-                    Verify or schedule
+                <div className="directory-actions">
+                  <button type="button" onClick={() => setTab("history")}>
+                    View verification history
                   </button>
-                )}
-              </div>
-            </section>
+                  {clinic.role !== "viewer" && (
+                    <button
+                      type="button"
+                      className="directory-primary"
+                      onClick={() => setTab("actions")}
+                    >
+                      Verify or schedule
+                    </button>
+                  )}
+                </div>
+              </section>
+            </div>
           )}
           {tab === "insurance" && (
             <PolicyWorkspace
@@ -336,7 +353,10 @@ function PatientDetails({
             />
           )}
           {tab === "history" && (
-            <PatientVerificationHistory clinic={clinic} patientId={patient.id} />
+            <PatientVerificationHistory
+              clinic={clinic}
+              patientId={patient.id}
+            />
           )}
           {tab === "actions" && (
             <PatientChecks
