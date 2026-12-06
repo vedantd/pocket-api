@@ -10,6 +10,7 @@ interface BookingContext {
   scheduled_at: Date;
   patient_operation_id: string;
   first_name: string;
+  last_name: string;
   date_of_birth: string;
   external_patient_id: string;
   external_plan_id: string;
@@ -37,7 +38,10 @@ const fields =
   "patient_id,appointment_id,operation_id,appointment_revision,external_type_id,scheduled_at,duration_minutes,state,external_appointment_id";
 
 export class HealthieIntakeBookingStore {
-  constructor(private readonly tenant: TenantDatabase) {}
+  constructor(
+    private readonly tenant: TenantDatabase,
+    private readonly stedi = false,
+  ) {}
 
   private async lockScope(
     c: PoolClient,
@@ -71,7 +75,7 @@ export class HealthieIntakeBookingStore {
   ): Promise<BookingContext> {
     const result = await c.query<BookingContext>(
       `SELECT a.patient_id,a.revision,a.scheduled_at,
-              d.operation_id AS patient_operation_id,d.first_name,
+              d.operation_id AS patient_operation_id,d.first_name,d.last_name,
               to_char(d.date_of_birth,'YYYY-MM-DD') AS date_of_birth,
               d.external_patient_id,k.external_plan_id,k.member_id,
               k.external_policy_id
@@ -101,7 +105,10 @@ export class HealthieIntakeBookingStore {
          AND a.status = 'scheduled' AND a.service_type = 'PT'
          AND a.time_zone = 'America/New_York'
          AND i.enabled AND NOT i.source_review_required
-         AND i.member_id = k.member_id AND i.payer_id = 'MOCK'
+         AND i.member_id = k.member_id AND i.group_number IS NULL
+         AND ((NOT $5::boolean AND i.payer_id = 'MOCK' AND d.last_name = 'Demo')
+           OR ($5::boolean AND i.payer_id = '87726' AND i.member_id = 'UHC123456'
+             AND d.first_name = 'Jane' AND d.last_name = 'Doe' AND d.date_of_birth = DATE '1971-01-01'))
          AND i.priority = 1 AND i.relationship = 'self'
          AND p.revision = d.patient_revision AND NOT p.source_review_required
          AND EXISTS (
@@ -111,7 +118,7 @@ export class HealthieIntakeBookingStore {
              AND m.time_zone = a.time_zone
          )
        FOR SHARE OF a,i,p,d,k`,
-      [org, connection, appointmentId, type],
+      [org, connection, appointmentId, type, this.stedi],
     );
     const row = result.rows[0];
     if (!row) throw new ConflictException("Booking context requires review");
@@ -221,6 +228,7 @@ export class HealthieIntakeBookingStore {
             patient: {
               operationId: ctx.patient_operation_id,
               firstName: ctx.first_name,
+              ...(ctx.last_name === "Demo" ? {} : { lastName: ctx.last_name }),
               dateOfBirth: ctx.date_of_birth,
             },
             externalPatientId: ctx.external_patient_id,
