@@ -672,10 +672,7 @@ export async function readHealthieDemoRoster(
   transport: typeof fetch = fetch,
   signal = AbortSignal.timeout(45000),
 ): Promise<HealthieDemoRoster> {
-  if (
-    !identifier(input.expectedOrganizationId) ||
-    !identifier(input.groupId)
-  ) {
+  if (!identifier(input.expectedOrganizationId) || !identifier(input.groupId)) {
     return { kind: "REVIEW", reason: "SCOPE_MISMATCH" };
   }
   let after: string | null = null;
