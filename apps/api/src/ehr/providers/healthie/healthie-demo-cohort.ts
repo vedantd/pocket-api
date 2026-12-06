@@ -58,7 +58,12 @@ export function approvedHealthieDemoScope(
   ) {
     throw new Error("Explicit approved synthetic cohort required");
   }
-  return { expectedOrganizationId: externalOrganizationId, groupId, start, end };
+  return {
+    expectedOrganizationId: externalOrganizationId,
+    groupId,
+    start,
+    end,
+  };
 }
 
 interface DemoReaders {
@@ -140,7 +145,8 @@ export async function collectHealthieDemoCohort(
       ) {
         return { kind: "REVIEW", reason: "SCOPE_MISMATCH" };
       }
-      for (const item of result.appointments) appointmentIds.add(item.externalId);
+      for (const item of result.appointments)
+        appointmentIds.add(item.externalId);
       for (const item of result.policies) policyIds.add(item.externalId);
       if (appointmentIds.size > 100 || policyIds.size > 200) {
         return { kind: "REVIEW", reason: "COHORT_LIMIT" };
