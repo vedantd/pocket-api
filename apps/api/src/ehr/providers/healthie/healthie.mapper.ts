@@ -1,4 +1,7 @@
-import { STEDI_CIGNA_SANDBOX_FIXTURE, matchesStediSyntheticCoverage } from "../../../verifications/stedi-synthetic-fixture";
+import {
+  STEDI_CIGNA_SANDBOX_FIXTURE,
+  matchesStediSyntheticCoverage,
+} from "../../../verifications/stedi-synthetic-fixture";
 import type {
   NormalizedVisit,
   TherapyService,
@@ -77,7 +80,8 @@ export function normalizeHealthieVisit(
     !Number.isFinite(instant) ||
     !Number.isFinite(now.getTime()) ||
     (instant <= now.getTime() && !historicalFixture) ||
-    appointment.sourceStatus !== null ||
+    (appointment.sourceStatus !== null &&
+      !(historicalFixture && appointment.sourceStatus === "Scheduled")) ||
     appointment.providerConfirmed !== true ||
     appointment.clientConfirmed === false
   ) {
