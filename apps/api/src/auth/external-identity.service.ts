@@ -1,5 +1,6 @@
 import { Inject, Injectable, UnauthorizedException } from "@nestjs/common";
 import { Database } from "../database/database";
+import { createReviewerWorkspace } from "./reviewer-workspace";
 
 // Only the server-side OIDC verifier may construct this input. It is never
 // accepted from a request body or an unverified JWT.
@@ -13,7 +14,10 @@ export interface VerifiedGoogleIdentity {
 export class ExternalIdentityService {
   constructor(@Inject(Database) private readonly db: Database) {}
 
-  async resolveGoogle(identity: VerifiedGoogleIdentity): Promise<string> {
+  async resolveGoogle(
+    identity: VerifiedGoogleIdentity,
+    reviewerMode = false,
+  ): Promise<string> {
     const email = identity.email.trim().toLowerCase();
     if (
       !identity.authoritativeEmail ||
@@ -61,6 +65,7 @@ export class ExternalIdentityService {
          VALUES ('google', $1, $2)`,
         [identity.subject, userId],
       );
+      if (reviewerMode) await createReviewerWorkspace(client, userId);
       return userId;
     });
   }
