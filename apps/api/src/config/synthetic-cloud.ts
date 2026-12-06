@@ -17,7 +17,8 @@ export function readSyntheticCloud(
     (!apiReviewerMode &&
       (env.GOOGLE_CLIENT_ID ||
         env.GOOGLE_CLIENT_SECRET ||
-        env.CLEARCHECK_REVIEWER_GOOGLE ||
+        (env.CLEARCHECK_REVIEWER_GOOGLE !== undefined &&
+          env.CLEARCHECK_REVIEWER_GOOGLE !== "false") ||
         env.CLEARCHECK_REVIEWER_EMAILS))
   ) {
     throw new Error("External credentials are forbidden in synthetic cloud");
@@ -54,7 +55,8 @@ export function readReviewerEmails(
     new Set(emails).size !== emails.length ||
     emails.some(
       (email) =>
-        email.length > 254 || !/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(email),
+        email.length > 254 ||
+        !/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(email),
     )
   ) {
     throw new Error("Explicit bounded reviewer email allowlist required");
