@@ -25,10 +25,7 @@ async function main() {
     scope.providerId,
     env.HEALTHIE_DEMO_APPOINTMENT_TYPE_ID ?? "",
     env.HEALTHIE_DEMO_SEED_START_DAY ?? "",
-    [
-      env.HEALTHIE_DEMO_SEED_PLAN_A ?? "",
-      env.HEALTHIE_DEMO_SEED_PLAN_B ?? "",
-    ],
+    [env.HEALTHIE_DEMO_SEED_PLAN_A ?? "", env.HEALTHIE_DEMO_SEED_PLAN_B ?? ""],
   );
   if (!(await verifyEmptyHealthieDemoGroup(config, scope))) {
     throw new Error("Demo group preflight refused");
