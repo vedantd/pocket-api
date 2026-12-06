@@ -4,10 +4,7 @@ import { useRef, useState } from "react";
 import type { Clinic } from "../lib/api";
 import { appointmentLabel } from "../lib/appointments";
 import type { AppointmentListItem } from "../lib/appointments";
-import {
-  MAX_BULK_CHECKS,
-  submitBulkVerifications,
-} from "../lib/verifications";
+import { MAX_BULK_CHECKS, submitBulkVerifications } from "../lib/verifications";
 import type {
   BulkVerificationItem,
   BulkVerificationResult,
@@ -74,7 +71,9 @@ export function AppointmentBulkCheck({
   }
 
   if (clinic.role === "viewer" || (!eligible.length && !attempt)) return null;
-  const accepted = results?.filter((item) => item.outcome === "ACCEPTED").length;
+  const accepted = results?.filter(
+    (item) => item.outcome === "ACCEPTED",
+  ).length;
   return (
     <section className="stack" aria-label="Bulk eligibility checks">
       <div className="worklist-title">
