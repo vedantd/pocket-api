@@ -14,7 +14,7 @@ jobs:
   lifecycle:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -24,9 +24,18 @@ jobs:
           node-version-file: .nvmrc
       - run: npm ci
       - run: npm run build -w @clearcheck/api
+      - run: npm --prefix tools/test-harness ci --ignore-scripts
+      - run: npm --prefix tools/test-harness exec -- playwright install --with-deps chromium
+      - run: npm run build -w @clearcheck/web
+        env:
+          NODE_ENV: production
+          API_INTERNAL_ORIGIN: http://127.0.0.1:3001
+          NEXT_TELEMETRY_DISABLED: '1'
       - name: Run bounded live lifecycle with disposable local database
         env:
           CLEARCHECK_LIVE_DEMO: 'true'
+          CLEARCHECK_LIVE_BROWSER: 'true'
+          CLEARCHECK_BROWSER: disposable-ci-only
           HEALTHIE_SANDBOX_CONFIRMED: 'true'
           HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED: 'true'
           STEDI_SANDBOX_CONFIRMED: 'true'
@@ -34,3 +43,10 @@ jobs:
           HEALTHIE_AUTHORIZATION_SHARD: ${{ secrets.HEALTHIE_AUTHORIZATION_SHARD }}
           STEDI_API_KEY: ${{ secrets.STEDI_API_KEY }}
         run: node tools/test-harness/integration/healthie-stedi.live.mjs
+      - name: Upload verified synthetic result screenshot
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: live-demo-result
+          path: tools/test-harness/test-results/live-demo/verified-result.png
+          if-no-files-found: error
+          retention-days: 7
