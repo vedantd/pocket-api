@@ -2333,10 +2333,16 @@ function intakeSummaryContent(input: HealthieIntakeSummaryInput) {
     return null;
   }
   const provider = input.provider ?? "MOCK";
-  if (provider === "STEDI" && (
-    (input.effectiveDate != null && (!validDate(input.effectiveDate) || input.effectiveDate > input.serviceDate)) ||
-    (input.terminationDate != null && (!validDate(input.terminationDate) || input.terminationDate < input.serviceDate))
-  )) return null;
+  if (
+    provider === "STEDI" &&
+    ((input.effectiveDate != null &&
+      (!validDate(input.effectiveDate) ||
+        input.effectiveDate > input.serviceDate)) ||
+      (input.terminationDate != null &&
+        (!validDate(input.terminationDate) ||
+          input.terminationDate < input.serviceDate)))
+  )
+    return null;
   const marker = "CC-VERIFY-" + input.verificationId;
   const summary = [
     "ClearCheck synthetic eligibility summary",
@@ -2345,10 +2351,12 @@ function intakeSummaryContent(input: HealthieIntakeSummaryInput) {
       : "DEMO ONLY - mock coverage result; not a payer determination.",
     "Service date: " + input.serviceDate,
     "Coverage result: " + input.coverageState,
-    ...(provider === "STEDI" ? [
-      "Evidence start: " + (input.effectiveDate ?? "Not supplied"),
-      "Evidence end: " + (input.terminationDate ?? "Not supplied"),
-    ] : []),
+    ...(provider === "STEDI"
+      ? [
+          "Evidence start: " + (input.effectiveDate ?? "Not supplied"),
+          "Evidence end: " + (input.terminationDate ?? "Not supplied"),
+        ]
+      : []),
     "Recorded at: " + input.recordedAt,
     "Verification: " + input.verificationId,
     "Healthie appointment: " + input.externalAppointmentId,
@@ -2362,7 +2370,12 @@ function intakeSummaryContent(input: HealthieIntakeSummaryInput) {
       source: "ClearCheck",
       schemaVersion: 1,
       provider,
-      ...(provider === "STEDI" ? { effectiveDate: input.effectiveDate ?? null, terminationDate: input.terminationDate ?? null } : {}),
+      ...(provider === "STEDI"
+        ? {
+            effectiveDate: input.effectiveDate ?? null,
+            terminationDate: input.terminationDate ?? null,
+          }
+        : {}),
       verificationId: input.verificationId,
       serviceDate: input.serviceDate,
       coverageState: input.coverageState,
