@@ -1,3 +1,9 @@
+import {
+  approvedIntakeIdentity,
+  approvedIntakePolicy,
+  intakeLastName,
+  isIntakeStediIdentity,
+} from "./healthie-intake-fixture";
 import { canonicalSourceRevision } from "../../domain/source-revision";
 import { healthieDemoSeedPlan } from "./healthie-demo-seed-plan";
 
@@ -1576,6 +1582,7 @@ export async function ensureHealthieDemoType(
 export interface HealthieIntakePatientInput {
   operationId: string;
   firstName: string;
+  lastName?: string;
   dateOfBirth: string;
 }
 
@@ -1687,11 +1694,22 @@ async function readIntakePatient(
         return { kind: "REVIEW", reason: "SCOPE_MISMATCH" };
       }
       seen.add(user.id);
-      if (user.record_identifier !== marker) continue;
+      if (user.record_identifier !== marker) {
+        // Never create a second copy of the exact published Stedi identity.
+        if (
+          isIntakeStediIdentity(input) &&
+          user.first_name === input.firstName &&
+          user.last_name === intakeLastName(input) &&
+          user.dob === input.dateOfBirth
+        ) {
+          return { kind: "REVIEW", reason: "IDENTITY_CONFLICT" };
+        }
+        continue;
+      }
       if (
         match !== null ||
         user.first_name !== input.firstName ||
-        user.last_name !== "Demo" ||
+        user.last_name !== intakeLastName(input) ||
         user.dob !== input.dateOfBirth ||
         user.skipped_email !== true
       ) {
@@ -1724,7 +1742,9 @@ export async function reconcileHealthieIntakePatient(
   transport: typeof fetch = fetch,
 ): Promise<IntakePatientResult> {
   const marker = intakeMarker(input);
-  if (!marker) return { kind: "REVIEW", reason: "INVALID_INPUT" };
+  if (!marker || !approvedIntakeIdentity(env, input)) {
+    return { kind: "REVIEW", reason: "INVALID_INPUT" };
+  }
   const scope = await intakeScope(env, transport);
   if (!scope) return { kind: "REVIEW", reason: "SCOPE_UNCONFIRMED" };
   const result = await readIntakePatient(scope, input, marker, transport);
@@ -1741,7 +1761,9 @@ export async function dispatchHealthieIntakePatientOnce(
   transport: typeof fetch = fetch,
 ): Promise<IntakePatientResult> {
   const marker = intakeMarker(input);
-  if (!marker) return { kind: "REVIEW", reason: "INVALID_INPUT" };
+  if (!marker || !approvedIntakeIdentity(env, input)) {
+    return { kind: "REVIEW", reason: "INVALID_INPUT" };
+  }
   const scope = await intakeScope(env, transport);
   if (!scope) return { kind: "REVIEW", reason: "SCOPE_UNCONFIRMED" };
   const before = await readIntakePatient(scope, input, marker, transport);
@@ -1753,7 +1775,7 @@ export async function dispatchHealthieIntakePatientOnce(
       input: {
         record_identifier: marker,
         first_name: input.firstName,
-        last_name: "Demo",
+        last_name: intakeLastName(input),
         dob: input.dateOfBirth,
         dietitian_id: scope.providerId,
         user_group_id: scope.groupId,
@@ -1787,18 +1809,11 @@ function validIntakePolicy(
   env: NodeJS.ProcessEnv,
   input: HealthieIntakePolicyInput,
 ): boolean {
-  // The first demo supports self-subscriber mock policies only. A dated
-  // Stedi fixture is a separate acceptance milestone, not an inferred result.
   return (
     intakeMarker(input.patient) !== null &&
     identifier(input.externalPatientId) &&
     identifier(input.externalPlanId) &&
-    [env.HEALTHIE_DEMO_SEED_PLAN_A, env.HEALTHIE_DEMO_SEED_PLAN_B].includes(
-      input.externalPlanId,
-    ) &&
-    ["TEST-ACTIVE", "TEST-INACTIVE", "TEST-UNKNOWN", "TEST-UNCERTAIN"].includes(
-      input.memberId,
-    )
+    approvedIntakePolicy(env, input)
   );
 }
 
@@ -1834,7 +1849,7 @@ async function readIntakePolicy(
   if (
     !current.patient.active ||
     current.patient.firstName !== input.patient.firstName ||
-    current.patient.lastName !== "Demo" ||
+    current.patient.lastName !== intakeLastName(input.patient) ||
     current.patient.dateOfBirth !== input.patient.dateOfBirth
   ) {
     return { kind: "REVIEW", reason: "PATIENT_CHANGED" };
@@ -1850,7 +1865,7 @@ async function readIntakePolicy(
     policy.sourcePriority !== "primary" ||
     policy.sourceRelationship?.toLowerCase() !== "self" ||
     policy.subscriberFirstName !== input.patient.firstName ||
-    policy.subscriberLastName !== "Demo" ||
+    policy.subscriberLastName !== intakeLastName(input.patient) ||
     policy.subscriberDateOfBirth !== input.patient.dateOfBirth ||
     (policy.groupNumber !== null && policy.groupNumber !== "") ||
     policy.effectiveEnd !== null
@@ -1902,7 +1917,7 @@ export async function dispatchHealthieIntakePolicyOnce(
             num: input.memberId,
             holder_relationship: "Self",
             holder_first: input.patient.firstName,
-            holder_last: "Demo",
+            holder_last: intakeLastName(input.patient),
             holder_dob: input.patient.dateOfBirth,
             priority_type: "primary",
           },
