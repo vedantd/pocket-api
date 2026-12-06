@@ -1370,6 +1370,130 @@ const createDemoTypeMutation = `mutation ClearCheckCreateDemoType($input: create
   }
 }`;
 
+// Read-only operator checkpoint: discover the dedicated group/type and a future slot.
+// Never provision availability, change notification preferences or create patients.
+const outboundCheckpointAvailabilityQuery = `query ClearCheckIntakeAvailability(
+  $provider: ID!, $type: ID!, $start: ISO8601DateTime!, $end: ISO8601DateTime!
+) {
+  currentUser { id organization_id }
+  availableSlotsForRange(
+    provider_id: $provider, appt_type_id: $type,
+    start_date: $start, end_date: $end, org_level: false,
+    outside_factors: true, timezone: "America/New_York",
+    contact_type: "In Person"
+  ) {
+    user_id date length appointment_id is_fully_booked
+  }
+}`;
+
+
+export async function inspectHealthieOutboundPrerequisites(
+  config: HealthieSandboxConfig,
+  organizationId: string,
+  transport: typeof fetch = fetch,
+  now = new Date(),
+) {
+  if (organizationId !== "451652") {
+    return { kind: "REVIEW", checkpoint: "ORGANIZATION" } as const;
+  }
+  const group = await discoverHealthieSeedGroup(config, organizationId, transport);
+  if (
+    group.kind !== "GROUP_FOUND" ||
+    !group.onboardingDisabled ||
+    !group.recurringFormsDisabled
+  ) {
+    return { kind: "REVIEW", checkpoint: "GROUP" } as const;
+  }
+  const lookup = await executeDocument(config, demoTypeOrganizationQuery, {
+    name: demoTypeName,
+  }, transport);
+  if (lookup.kind !== "DATA") {
+    return { kind: "REVIEW", checkpoint: "TYPE_LOOKUP" } as const;
+  }
+  const owner = object(lookup.data.currentUser);
+  const collection = object(lookup.data.appointmentTypes);
+  const nodes = collection?.nodes;
+  if (
+    owner?.id !== group.providerId ||
+    owner.organization_id !== organizationId ||
+    object(collection?.page_info)?.has_next_page !== false ||
+    !Array.isArray(nodes) ||
+    nodes.length > 10
+  ) {
+    return { kind: "REVIEW", checkpoint: "TYPE_SCOPE" } as const;
+  }
+  const exact = nodes.map(object).filter((type) => type?.name === demoTypeName);
+  const selected = exact[0];
+  if (
+    exact.length !== 1 ||
+    !identifier(selected?.id) ||
+    String(selected.user_id) !== group.providerId
+  ) {
+    return { kind: "REVIEW", checkpoint: "TYPE_MISSING" } as const;
+  }
+  const detail = await executeDocument(config, demoTypeDetailQuery, {
+    type: selected.id,
+  }, transport);
+  const user = detail.kind === "DATA" ? object(detail.data.currentUser) : undefined;
+  const types = user?.appointment_types;
+  const type = Array.isArray(types) && types.length === 1 ? object(types[0]) : undefined;
+  const settings = object(type?.appointment_setting);
+  if (
+    user?.id !== group.providerId ||
+    user.organization_id !== organizationId ||
+    type?.id !== selected.id ||
+    type.is_group !== false ||
+    type.clients_can_book !== false ||
+    type.insurance_billing_enabled !== false ||
+    type.has_specific_appointment_settings !== true ||
+    type.bookable_by_groups !== true ||
+    type.bookable_without_group !== false ||
+    !Array.isArray(type.bookable_groups) ||
+    type.bookable_groups.length !== 1 ||
+    object(type.bookable_groups[0])?.id !== group.groupId ||
+    ![type.form_requests_before_appointment, type.form_requests_after_appointment,
+      type.form_requests_after_appointment_booking].every((forms) => Array.isArray(forms) && forms.length === 0) ||
+    !settings ||
+    !Object.entries(demoTypeSettings).every(([key, value]) => settings[key] === value)
+  ) {
+    return { kind: "REVIEW", checkpoint: "TYPE_SETTINGS" } as const;
+  }
+  // One 24-hour window two days ahead. No patient or clinical records read.
+  const start = new Date(now.getTime() + 2 * 86400000).toISOString();
+  const end = new Date(now.getTime() + 3 * 86400000).toISOString();
+  const slots = await executeDocument(config, outboundCheckpointAvailabilityQuery, {
+    provider: group.providerId,
+    type: selected.id,
+    start,
+    end,
+  }, transport);
+  if (slots.kind !== "DATA") {
+    return { kind: "REVIEW", checkpoint: "AVAILABILITY_QUERY", reason: slots.reason } as const;
+  }
+  const current = object(slots.data.currentUser);
+  const rows = slots.data.availableSlotsForRange;
+  if (current?.id !== group.providerId || current.organization_id !== organizationId ||
+    !Array.isArray(rows) || rows.length > 200) {
+    return { kind: "REVIEW", checkpoint: "AVAILABILITY_SCOPE" } as const;
+  }
+  for (const raw of rows) {
+    const row = object(raw);
+    if (row?.user_id === group.providerId && validInstant(row.date) &&
+      Date.parse(row.date) >= Date.parse(start) && Date.parse(row.date) < Date.parse(end) &&
+      row.is_fully_booked === false && typeof row.length === "number" &&
+      Number.isInteger(row.length) && row.length > 0 && row.length <= 180 &&
+      row.appointment_id === null) {
+      return {
+        kind: "SLOT_FOUND",
+        serviceDate: new Intl.DateTimeFormat("en-CA", {
+          year: "numeric", month: "2-digit", day: "2-digit", timeZone: "America/New_York",
+        }).format(new Date(row.date)),
+      } as const;
+    }
+  }
+  return { kind: "REVIEW", checkpoint: "NO_CONFIRMED_SLOT" } as const;
+}
+
 // Create only a new dedicated, non-self-bookable appointment type; never
 // change provider-wide preferences or existing appointment types.
 export async function ensureHealthieDemoType(
