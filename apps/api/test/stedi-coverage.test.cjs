@@ -246,3 +246,58 @@ test("observed start-only sandbox shape preserves dated uncertainty", () => {
   );
   assert.deepEqual(diagnostics, ["SERVICE_DATE_MISSING"]);
 });
+
+test("accepts a bounded service interval on the matching status without an echo", () => {
+  const raw = fixture();
+  raw.subscriber.dates = { plan: { start: "2024-01-01" } };
+  raw.plans[0].benefits.statuses[0].dates = {
+    service: { start: "2026-12-01", end: "2026-12-31" },
+  };
+  assert.deepEqual(normalizeStediCoverage(raw, snapshot), {
+    kind: "EVIDENCE",
+    evidence: {
+      coverage: "ACTIVE",
+      provider: "STEDI",
+      providerReference: raw.id,
+      effectiveDate: "2026-12-01",
+      terminationDate: "2026-12-31",
+    },
+  });
+});
+
+test("status-specific service dates cannot override contradictory evidence", () => {
+  for (const service of [
+    null,
+    "2026-12-04",
+    { start: "2026-12-05", end: "2026-12-31" },
+    { start: "2026-01-01", end: "2026-12-03" },
+    { start: "2026-02-30", end: "2026-12-31" },
+  ]) {
+    const raw = fixture();
+    raw.plans[0].benefits.statuses[0].dates = { service };
+    const diagnostics = [];
+    assert.deepEqual(
+      normalizeStediCoverage(raw, snapshot, (reason) =>
+        diagnostics.push(reason),
+      ),
+      { kind: "UNCERTAIN" },
+    );
+    assert.deepEqual(diagnostics, ["DATE_RANGE_INVALID"]);
+  }
+});
+
+test("partial status-specific date evidence never fabricates a bounded period", () => {
+  const raw = fixture();
+  raw.subscriber.dates = { plan: { start: "2024-01-01" } };
+  raw.plans[0].benefits.statuses[0].dates = {
+    service: { end: "2026-12-31" },
+  };
+  assert.deepEqual(normalizeStediCoverage(raw, snapshot), {
+    kind: "UNCERTAIN",
+  });
+  raw.plans[0].benefits.statuses[0].dates.service.start = "2026-12-01";
+  raw.plans[0].benefits.statuses[0].status = "INACTIVE";
+  assert.deepEqual(normalizeStediCoverage(raw, snapshot), {
+    kind: "UNCERTAIN",
+  });
+});
