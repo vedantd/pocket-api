@@ -541,20 +541,26 @@ test("Healthie clinical import commits source history atomically and rejects sta
   });
   // The same approved Healthie fixture may be mapped to the mock payer
   // without changing its source member ID or dispatching to Stedi.
+  const mockPatient = { ...stediPatient, externalId: "202" };
   const mockPolicy = {
     ...stediPolicy,
     externalId: "302",
+    externalPatientId: mockPatient.externalId,
     externalPlanId: "plan-1",
     sourcePayerId: "payer-1",
   };
-  const mockVisit = { ...stediVisit, externalId: "506" };
+  const mockVisit = {
+    ...stediVisit,
+    externalId: "506",
+    externalPatientId: mockPatient.externalId,
+  };
   const mockImport = (p = mockPolicy) =>
     importHealthieVisit(
       tenant,
       actor,
       a,
       scope,
-      stediPatient,
+      mockPatient,
       [p],
       mockVisit,
       now,
