@@ -231,3 +231,18 @@ test("missing echo still fails closed for incomplete or conflicting evidence", (
     });
   }
 });
+
+test("observed start-only sandbox shape preserves dated uncertainty", () => {
+  const raw = fixture();
+  raw.subscriber.dates = { plan: { start: "2024-01-01" } };
+  const diagnostics = [];
+  assert.deepEqual(
+    normalizeStediCoverage(
+      raw,
+      { ...snapshot, serviceDate: "2026-12-10" },
+      (reason) => diagnostics.push(reason),
+    ),
+    { kind: "UNCERTAIN" },
+  );
+  assert.deepEqual(diagnostics, ["SERVICE_DATE_MISSING"]);
+});
