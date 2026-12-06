@@ -26,6 +26,7 @@ async function main() {
       new Date(),
       expectedServiceDate,
       timeZone,
+      process.env.STEDI_SANDBOX_FIXTURE,
     );
     if (acceptance.kind !== "READY") {
       console.error("Healthie combined fixture check: " + acceptance.reason);
