@@ -5,6 +5,7 @@ import {
 } from "./healthie.client";
 import { readHealthieConnectionScope } from "./healthie-context";
 import { createHealthieSandboxCredentialResolver } from "./healthie-credential";
+import { allowIntakeStediSandbox } from "./healthie-intake-fixture";
 import { HealthieIntakeSummaryStore } from "./healthie-intake-summary-store";
 
 // Internal command accepts only the persisted verification identifier.
@@ -36,13 +37,13 @@ export async function exportHealthieIntakeSummary(
     env.HEALTHIE_DEMO_NOTIFICATIONS_ISOLATED !== "true" ||
     env.HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED !== "true" ||
     env.HEALTHIE_SYNTHETIC_ORGANIZATION_ID !== scope.externalOrganizationId ||
-    env.COVERAGE_PROVIDER !== "mock" ||
+    (env.COVERAGE_PROVIDER !== "mock" && !allowIntakeStediSandbox(env)) ||
     !type ||
     !/^[A-Za-z0-9.-]{1,64}$/.test(type)
   ) {
     return { kind: "REVIEW", reason: "SCOPE_UNCONFIRMED" } as const;
   }
-  const store = new HealthieIntakeSummaryStore(tenant);
+  const store = new HealthieIntakeSummaryStore(tenant, allowIntakeStediSandbox(env));
   const reservation = await store.reserve(
     actor,
     org,
