@@ -66,6 +66,7 @@ test("group creation uses fixed staging scope and never duplicates an existing g
   };
   let created = false;
   let mutations = 0;
+  let loseResponse = false;
   const transport = async (url, request) => {
     assert.equal(url, "https://staging-api.gethealthie.com/graphql");
     const { query, variables } = JSON.parse(request.body);
@@ -88,8 +89,9 @@ test("group creation uses fixed staging scope and never duplicates an existing g
     assert.equal(created, false);
     mutations++;
     created = true;
+    if (loseResponse) throw new Error("Response lost after commit");
     return Response.json({
-      data: { createGroup: { user_group: group, messages: [] } },
+      data: { createGroup: { user_group: group, messages: null } },
     });
   };
   for (const invalid of [
@@ -112,4 +114,12 @@ test("group creation uses fixed staging scope and never duplicates an existing g
     empty: true,
   });
   assert.equal(mutations, 1);
+  // Independent synthetic test scenario: a committed write loses its reply.
+  created = false;
+  loseResponse = true;
+  assert.deepEqual(await ensureHealthieDemoGroup(env, transport), {
+    kind: "RECONCILED",
+    empty: true,
+  });
+  assert.equal(mutations, 2);
 });
