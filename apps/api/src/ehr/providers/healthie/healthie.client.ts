@@ -1386,7 +1386,6 @@ const outboundCheckpointAvailabilityQuery = `query ClearCheckIntakeAvailability(
   }
 }`;
 
-
 export async function inspectHealthieOutboundPrerequisites(
   config: HealthieSandboxConfig,
   organizationId: string,
@@ -1396,7 +1395,11 @@ export async function inspectHealthieOutboundPrerequisites(
   if (organizationId !== "451652") {
     return { kind: "REVIEW", checkpoint: "ORGANIZATION" } as const;
   }
-  const group = await discoverHealthieSeedGroup(config, organizationId, transport);
+  const group = await discoverHealthieSeedGroup(
+    config,
+    organizationId,
+    transport,
+  );
   if (
     group.kind !== "GROUP_FOUND" ||
     !group.onboardingDisabled ||
@@ -1404,9 +1407,14 @@ export async function inspectHealthieOutboundPrerequisites(
   ) {
     return { kind: "REVIEW", checkpoint: "GROUP" } as const;
   }
-  const lookup = await executeDocument(config, demoTypeOrganizationQuery, {
-    name: demoTypeName,
-  }, transport);
+  const lookup = await executeDocument(
+    config,
+    demoTypeOrganizationQuery,
+    {
+      name: demoTypeName,
+    },
+    transport,
+  );
   if (lookup.kind !== "DATA") {
     return { kind: "REVIEW", checkpoint: "TYPE_LOOKUP" } as const;
   }
@@ -1431,12 +1439,19 @@ export async function inspectHealthieOutboundPrerequisites(
   ) {
     return { kind: "REVIEW", checkpoint: "TYPE_MISSING" } as const;
   }
-  const detail = await executeDocument(config, demoTypeDetailQuery, {
-    type: selected.id,
-  }, transport);
-  const user = detail.kind === "DATA" ? object(detail.data.currentUser) : undefined;
+  const detail = await executeDocument(
+    config,
+    demoTypeDetailQuery,
+    {
+      type: selected.id,
+    },
+    transport,
+  );
+  const user =
+    detail.kind === "DATA" ? object(detail.data.currentUser) : undefined;
   const types = user?.appointment_types;
-  const type = Array.isArray(types) && types.length === 1 ? object(types[0]) : undefined;
+  const type =
+    Array.isArray(types) && types.length === 1 ? object(types[0]) : undefined;
   const settings = object(type?.appointment_setting);
   if (
     user?.id !== group.providerId ||
@@ -1451,42 +1466,70 @@ export async function inspectHealthieOutboundPrerequisites(
     !Array.isArray(type.bookable_groups) ||
     type.bookable_groups.length !== 1 ||
     object(type.bookable_groups[0])?.id !== group.groupId ||
-    ![type.form_requests_before_appointment, type.form_requests_after_appointment,
-      type.form_requests_after_appointment_booking].every((forms) => Array.isArray(forms) && forms.length === 0) ||
+    ![
+      type.form_requests_before_appointment,
+      type.form_requests_after_appointment,
+      type.form_requests_after_appointment_booking,
+    ].every((forms) => Array.isArray(forms) && forms.length === 0) ||
     !settings ||
-    !Object.entries(demoTypeSettings).every(([key, value]) => settings[key] === value)
+    !Object.entries(demoTypeSettings).every(
+      ([key, value]) => settings[key] === value,
+    )
   ) {
     return { kind: "REVIEW", checkpoint: "TYPE_SETTINGS" } as const;
   }
   // One 24-hour window two days ahead. No patient or clinical records read.
   const start = new Date(now.getTime() + 2 * 86400000).toISOString();
   const end = new Date(now.getTime() + 3 * 86400000).toISOString();
-  const slots = await executeDocument(config, outboundCheckpointAvailabilityQuery, {
-    provider: group.providerId,
-    type: selected.id,
-    start,
-    end,
-  }, transport);
+  const slots = await executeDocument(
+    config,
+    outboundCheckpointAvailabilityQuery,
+    {
+      provider: group.providerId,
+      type: selected.id,
+      start,
+      end,
+    },
+    transport,
+  );
   if (slots.kind !== "DATA") {
-    return { kind: "REVIEW", checkpoint: "AVAILABILITY_QUERY", reason: slots.reason } as const;
+    return {
+      kind: "REVIEW",
+      checkpoint: "AVAILABILITY_QUERY",
+      reason: slots.reason,
+    } as const;
   }
   const current = object(slots.data.currentUser);
   const rows = slots.data.availableSlotsForRange;
-  if (current?.id !== group.providerId || current.organization_id !== organizationId ||
-    !Array.isArray(rows) || rows.length > 200) {
+  if (
+    current?.id !== group.providerId ||
+    current.organization_id !== organizationId ||
+    !Array.isArray(rows) ||
+    rows.length > 200
+  ) {
     return { kind: "REVIEW", checkpoint: "AVAILABILITY_SCOPE" } as const;
   }
   for (const raw of rows) {
     const row = object(raw);
-    if (row?.user_id === group.providerId && validInstant(row.date) &&
-      Date.parse(row.date) >= Date.parse(start) && Date.parse(row.date) < Date.parse(end) &&
-      row.is_fully_booked === false && typeof row.length === "number" &&
-      Number.isInteger(row.length) && row.length > 0 && row.length <= 180 &&
-      row.appointment_id === null) {
+    if (
+      row?.user_id === group.providerId &&
+      validInstant(row.date) &&
+      Date.parse(row.date) >= Date.parse(start) &&
+      Date.parse(row.date) < Date.parse(end) &&
+      row.is_fully_booked === false &&
+      typeof row.length === "number" &&
+      Number.isInteger(row.length) &&
+      row.length > 0 &&
+      row.length <= 180 &&
+      row.appointment_id === null
+    ) {
       return {
         kind: "SLOT_FOUND",
         serviceDate: new Intl.DateTimeFormat("en-CA", {
-          year: "numeric", month: "2-digit", day: "2-digit", timeZone: "America/New_York",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          timeZone: "America/New_York",
         }).format(new Date(row.date)),
       } as const;
     }
