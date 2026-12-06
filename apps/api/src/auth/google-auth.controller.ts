@@ -176,7 +176,9 @@ export class GoogleAuthController {
       if (
         this.config.reviewerEmails &&
         (!identity.authoritativeEmail ||
-          !this.config.reviewerEmails.includes(identity.email.trim().toLowerCase()))
+          !this.config.reviewerEmails.includes(
+            identity.email.trim().toLowerCase(),
+          ))
       ) {
         throw new UnauthorizedException();
       }
