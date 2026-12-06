@@ -1770,3 +1770,149 @@ export async function dispatchHealthieIntakePatientOnce(
     ? { kind: "REVIEW", reason: "WRITE_UNCONFIRMED" }
     : after;
 }
+
+export interface HealthieIntakePolicyInput {
+  patient: HealthieIntakePatientInput;
+  externalPatientId: string;
+  externalPlanId: string;
+  memberId: string;
+}
+
+type IntakePolicyResult =
+  | { kind: "CONFIRMED"; externalPolicyId: string }
+  | { kind: "ABSENT" }
+  | { kind: "REVIEW"; reason: string };
+
+function validIntakePolicy(
+  env: NodeJS.ProcessEnv,
+  input: HealthieIntakePolicyInput,
+): boolean {
+  // The first demo supports self-subscriber mock policies only. A dated
+  // Stedi fixture is a separate acceptance milestone, not an inferred result.
+  return (
+    intakeMarker(input.patient) !== null &&
+    identifier(input.externalPatientId) &&
+    identifier(input.externalPlanId) &&
+    [env.HEALTHIE_DEMO_SEED_PLAN_A, env.HEALTHIE_DEMO_SEED_PLAN_B].includes(
+      input.externalPlanId,
+    ) &&
+    ["TEST-ACTIVE", "TEST-INACTIVE", "TEST-UNKNOWN", "TEST-UNCERTAIN"].includes(
+      input.memberId,
+    )
+  );
+}
+
+async function readIntakePolicy(
+  scope: IntakeScope,
+  input: HealthieIntakePolicyInput,
+  transport: typeof fetch,
+): Promise<IntakePolicyResult> {
+  const marker = intakeMarker(input.patient);
+  if (!marker) return { kind: "REVIEW", reason: "INVALID_INPUT" };
+  const identity = await readIntakePatient(
+    scope,
+    input.patient,
+    marker,
+    transport,
+  );
+  if (
+    identity.kind !== "CONFIRMED" ||
+    identity.externalPatientId !== input.externalPatientId
+  ) {
+    return { kind: "REVIEW", reason: "PATIENT_UNCONFIRMED" };
+  }
+  const current = await readHealthiePatientPolicies(
+    scope.config,
+    {
+      expectedOrganizationId: scope.organizationId,
+      expectedGroupId: scope.groupId,
+      syntheticPatientId: input.externalPatientId,
+    },
+    transport,
+  );
+  if (current.kind !== "READ") return current;
+  if (
+    !current.patient.active ||
+    current.patient.firstName !== input.patient.firstName ||
+    current.patient.lastName !== "Demo" ||
+    current.patient.dateOfBirth !== input.patient.dateOfBirth
+  ) {
+    return { kind: "REVIEW", reason: "PATIENT_CHANGED" };
+  }
+  if (current.policies.length === 0) return { kind: "ABSENT" };
+  const policy = current.policies[0];
+  // Do not replace, disable or append to any existing conflicting policy.
+  if (
+    current.policies.length !== 1 ||
+    !policy ||
+    policy.externalPlanId !== input.externalPlanId ||
+    policy.memberId !== input.memberId ||
+    policy.sourcePriority !== "primary" ||
+    policy.sourceRelationship?.toLowerCase() !== "self" ||
+    policy.subscriberFirstName !== input.patient.firstName ||
+    policy.subscriberLastName !== "Demo" ||
+    policy.subscriberDateOfBirth !== input.patient.dateOfBirth ||
+    (policy.groupNumber !== null && policy.groupNumber !== "") ||
+    policy.effectiveEnd !== null
+  ) {
+    return { kind: "REVIEW", reason: "POLICY_CONFLICT" };
+  }
+  return { kind: "CONFIRMED", externalPolicyId: policy.externalId };
+}
+
+export async function reconcileHealthieIntakePolicy(
+  env: NodeJS.ProcessEnv,
+  input: HealthieIntakePolicyInput,
+  transport: typeof fetch = fetch,
+): Promise<IntakePolicyResult> {
+  if (!validIntakePolicy(env, input)) {
+    return { kind: "REVIEW", reason: "INVALID_INPUT" };
+  }
+  const scope = await intakeScope(env, transport);
+  if (!scope) return { kind: "REVIEW", reason: "SCOPE_UNCONFIRMED" };
+  const result = await readIntakePolicy(scope, input, transport);
+  return result.kind === "ABSENT"
+    ? { kind: "REVIEW", reason: "WRITE_UNCONFIRMED" }
+    : result;
+}
+
+// Requires a separate durable policy dispatch reservation, confirmed local
+// patient mapping and operator-approved plan mapping. Never call on replay.
+export async function dispatchHealthieIntakePolicyOnce(
+  env: NodeJS.ProcessEnv,
+  input: HealthieIntakePolicyInput,
+  transport: typeof fetch = fetch,
+): Promise<IntakePolicyResult> {
+  if (!validIntakePolicy(env, input)) {
+    return { kind: "REVIEW", reason: "INVALID_INPUT" };
+  }
+  const scope = await intakeScope(env, transport);
+  if (!scope) return { kind: "REVIEW", reason: "SCOPE_UNCONFIRMED" };
+  const before = await readIntakePolicy(scope, input, transport);
+  if (before.kind !== "ABSENT") return before;
+  await executeDocument(
+    scope.config,
+    addSeedPolicy,
+    {
+      input: {
+        id: input.externalPatientId,
+        policies: [
+          {
+            insurance_plan_id: input.externalPlanId,
+            num: input.memberId,
+            holder_relationship: "Self",
+            holder_first: input.patient.firstName,
+            holder_last: "Demo",
+            holder_dob: input.patient.dateOfBirth,
+            priority_type: "primary",
+          },
+        ],
+      },
+    },
+    transport,
+  );
+  const after = await readIntakePolicy(scope, input, transport);
+  return after.kind === "ABSENT"
+    ? { kind: "REVIEW", reason: "WRITE_UNCONFIRMED" }
+    : after;
+}
