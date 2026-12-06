@@ -9,6 +9,8 @@ import {
   stediMappingTarget,
 } from "./healthie-mapping-confirmation";
 import { collectHealthieSandboxBatch } from "./healthie-read-check";
+import { approvedHealthieDemoScope } from "./healthie-demo-cohort";
+import { readDemoMapping, syncHealthieDemoCohort } from "./healthie-demo-sync";
 import { approvedHealthieFixture } from "./healthie-approved-fixture";
 import { readHealthieConnectionScope } from "./healthie-context";
 import { createHealthieSandboxCredentialResolver } from "./healthie-credential";
@@ -51,6 +53,29 @@ export class HealthieLocalSyncService {
       registered.connectionId,
     );
     try {
+      if (this.env.HEALTHIE_DEMO_COHORT_CONFIRMED === "true") {
+        const start = new Date().toISOString().slice(0, 10) + "T00:00:00Z";
+        const end = new Date(Date.parse(start) + 14 * 86400000)
+          .toISOString()
+          .replace(".000Z", "Z");
+        const cohort = approvedHealthieDemoScope(
+          this.env,
+          scope.externalOrganizationId,
+          start,
+          end,
+        );
+        const mapping = readDemoMapping(this.env);
+        return {
+          kind: "READY",
+          mode: "cohort",
+          scope,
+          cohort,
+          mapping,
+          connectionId: scope.connectionId,
+          start,
+          end,
+        } as const;
+      }
       const fixture = approvedHealthieFixture(this.env, [
         scope.externalOrganizationId,
         this.env.HEALTHIE_SYNTHETIC_PATIENT_ID ?? "",
@@ -59,6 +84,7 @@ export class HealthieLocalSyncService {
       ]);
       return {
         kind: "READY",
+        mode: "fixture",
         connectionId: scope.connectionId,
         scope,
         fixture,
@@ -77,12 +103,31 @@ export class HealthieLocalSyncService {
     return {
       kind: "READY",
       stediSandboxEnabled: allowHealthieStediSandbox(this.env),
+      ...(prepared.mode === "cohort"
+        ? { demoCohort: true, start: prepared.start, end: prepared.end }
+        : {}),
     } as const;
   }
 
   async previewMapping(actorId: string, organizationId: string) {
     const prepared = await this.prepare(actorId, organizationId);
     if (prepared.kind !== "READY") return { kind: prepared.kind };
+    if (window && prepared.mode !== "cohort") {
+      return { kind: "REVIEW", reason: "INVALID_INPUT" } as const;
+    }
+    let cohort = prepared.mode === "cohort" ? prepared.cohort : undefined;
+    if (window && cohort) {
+      try {
+        cohort = approvedHealthieDemoScope(
+          this.env,
+          prepared.scope.externalOrganizationId,
+          window.start,
+          window.end,
+        );
+      } catch {
+        return { kind: "REVIEW", reason: "INVALID_INPUT" } as const;
+      }
+    }
     const token = await this.operations.acquireRead(
       actorId,
       organizationId,
@@ -143,6 +188,7 @@ export class HealthieLocalSyncService {
   async confirmMapping(actorId: string, organizationId: string, body: unknown) {
     const prepared = await this.prepare(actorId, organizationId);
     if (prepared.kind !== "READY") return { kind: prepared.kind };
+    if (prepared.mode === "cohort") return { kind: "UNAVAILABLE" } as const;
     const selection = parseMappingSelection(body);
     if (
       selection.eligibilityProvider === "stedi" &&
@@ -192,7 +238,11 @@ export class HealthieLocalSyncService {
     }
   }
 
-  async sync(actorId: string, organizationId: string) {
+  async sync(
+    actorId: string,
+    organizationId: string,
+    window?: { start: string; end: string },
+  ) {
     const prepared = await this.prepare(actorId, organizationId);
     if (prepared.kind !== "READY") return { kind: prepared.kind };
     const token = await this.operations.acquireRead(
@@ -202,6 +252,20 @@ export class HealthieLocalSyncService {
     );
     if (!token) return { kind: "REVIEW", reason: "SYNC_BUSY" } as const;
     try {
+      if (prepared.mode === "cohort" && cohort) {
+        return await syncHealthieDemoCohort(
+          this.tenant,
+          actorId,
+          organizationId,
+          prepared.scope,
+          cohort,
+          prepared.mapping,
+          createHealthieSandboxCredentialResolver(this.env),
+          this.verifications,
+          this.operations.fence(organizationId, prepared.scope, token),
+          new Date(),
+        );
+      }
       const reasons = new Map<HealthieImportReviewReason, number>();
       const result = await syncHealthieSandbox(
         this.tenant,
