@@ -90,7 +90,7 @@ test("Healthie appointment request is scoped and read-only", async () => {
       assert.match(body.query, /with_all_statuses: true/);
       assert.match(body.query, /include_suborganizations: false/);
       assert.match(body.query, /\bdeleted_at\b/);
-    assert.match(body.query, /\bis_group\b/);
+      assert.match(body.query, /\bis_group\b/);
       return json({
         currentUser: user,
         appointments: {
