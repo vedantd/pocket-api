@@ -1,4 +1,5 @@
 import {
+  allowIntakeStediSandbox,
   approvedIntakeIdentity,
   approvedIntakePolicy,
   intakeLastName,
@@ -2284,6 +2285,9 @@ export interface HealthieIntakeSummaryInput {
   serviceDate: string;
   coverageState: "ACTIVE" | "INACTIVE" | "UNKNOWN";
   recordedAt: string;
+  provider?: "MOCK" | "STEDI";
+  effectiveDate?: string | null;
+  terminationDate?: string | null;
 }
 
 type IntakeSummaryResult =
@@ -2328,12 +2332,23 @@ function intakeSummaryContent(input: HealthieIntakeSummaryInput) {
   ) {
     return null;
   }
+  const provider = input.provider ?? "MOCK";
+  if (provider === "STEDI" && (
+    (input.effectiveDate != null && (!validDate(input.effectiveDate) || input.effectiveDate > input.serviceDate)) ||
+    (input.terminationDate != null && (!validDate(input.terminationDate) || input.terminationDate < input.serviceDate))
+  )) return null;
   const marker = "CC-VERIFY-" + input.verificationId;
   const summary = [
     "ClearCheck synthetic eligibility summary",
-    "DEMO ONLY - mock coverage result; not a payer determination.",
+    provider === "STEDI"
+      ? "DEMO ONLY - Stedi test-mode response; not live payer coverage."
+      : "DEMO ONLY - mock coverage result; not a payer determination.",
     "Service date: " + input.serviceDate,
     "Coverage result: " + input.coverageState,
+    ...(provider === "STEDI" ? [
+      "Evidence start: " + (input.effectiveDate ?? "Not supplied"),
+      "Evidence end: " + (input.terminationDate ?? "Not supplied"),
+    ] : []),
     "Recorded at: " + input.recordedAt,
     "Verification: " + input.verificationId,
     "Healthie appointment: " + input.externalAppointmentId,
@@ -2346,7 +2361,8 @@ function intakeSummaryContent(input: HealthieIntakeSummaryInput) {
     metadata: JSON.stringify({
       source: "ClearCheck",
       schemaVersion: 1,
-      provider: "MOCK",
+      provider,
+      ...(provider === "STEDI" ? { effectiveDate: input.effectiveDate ?? null, terminationDate: input.terminationDate ?? null } : {}),
       verificationId: input.verificationId,
       serviceDate: input.serviceDate,
       coverageState: input.coverageState,
@@ -2429,7 +2445,9 @@ async function intakeSummaryContext(
   const type = env.HEALTHIE_DEMO_APPOINTMENT_TYPE_ID;
   if (
     env.HEALTHIE_INTAKE_SUMMARY_ENABLED !== "true" ||
-    env.COVERAGE_PROVIDER !== "mock" ||
+    (input.provider === "STEDI"
+      ? !allowIntakeStediSandbox(env)
+      : env.COVERAGE_PROVIDER !== "mock") ||
     !content ||
     !identifier(type) ||
     !validIntakeBooking(env, input.booking)
