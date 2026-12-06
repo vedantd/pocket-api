@@ -2423,12 +2423,7 @@ async function intakeSummaryContext(
   }
   const scope = await intakeScope(env, transport);
   if (!scope) return null;
-  const booked = await readIntakeBooking(
-    scope,
-    type,
-    input.booking,
-    transport,
-  );
+  const booked = await readIntakeBooking(scope, type, input.booking, transport);
   if (
     booked.kind !== "CONFIRMED" ||
     booked.externalAppointmentId !== input.externalAppointmentId
