@@ -12,7 +12,9 @@ export function healthieDemoSeedPlan(
     planIds[0] === planIds[1] ||
     !/^\d{4}-\d{2}-\d{2}$/.test(startDay)
   ) {
-    throw new Error("Explicit demo group, provider, type and two plans required");
+    throw new Error(
+      "Explicit demo group, provider, type and two plans required",
+    );
   }
   const start = new Date(startDay + "T00:00:00Z");
   if (
