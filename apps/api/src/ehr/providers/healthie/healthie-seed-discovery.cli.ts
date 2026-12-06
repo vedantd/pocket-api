@@ -9,6 +9,7 @@ async function main() {
   if (process.argv.includes("--create-empty-group")) {
     const result = await ensureHealthieDemoGroup(env);
     console.log("Healthie seed group preparation: " + JSON.stringify(result));
+    if (result.kind === "REVIEW") process.exitCode = 1;
     return;
   }
   const config = readHealthieSandboxConfig(env);
