@@ -33,6 +33,8 @@ const reviewLabels: Readonly<Record<string, string>> = {
   INVALID_INPUT: "The approved read window or fixture is invalid.",
   PAGINATION_LIMIT: "The approved read exceeded the page limit.",
   PAGINATION_CONFLICT: "The source returned inconsistent pages.",
+  ROSTER_LIMIT: "The demo roster exceeded its configured limit.",
+  COHORT_LIMIT: "The demo cohort exceeded its configured limit.",
 };
 
 export function syncReviewLabel(reason: unknown): string | undefined {
@@ -129,6 +131,7 @@ export function parseSyncResult(value: unknown): SyncResult {
 export interface SyncConfiguration {
   kind: SyncReadiness;
   stediSandboxEnabled: boolean;
+  demoCohort?: { start: string; end: string };
 }
 
 export async function getSyncConfiguration(
@@ -152,8 +155,22 @@ export async function getSyncConfiguration(
       ) {
         throw new ApiError(502);
       }
+      let demoCohort: SyncConfiguration["demoCohort"];
+      if (result.demoCohort === true) {
+        if (
+          kind !== "READY" ||
+          typeof result.start !== "string" ||
+          typeof result.end !== "string" ||
+          !/^\d{4}-\d{2}-\d{2}T00:00:00Z$/.test(result.start) ||
+          !/^\d{4}-\d{2}-\d{2}T00:00:00Z$/.test(result.end)
+        ) {
+          throw new ApiError(502);
+        }
+        demoCohort = { start: result.start, end: result.end };
+      }
       return {
         kind,
+        ...(demoCohort ? { demoCohort } : {}),
         stediSandboxEnabled:
           kind === "READY" && result.stediSandboxEnabled === true,
       };
@@ -179,11 +196,12 @@ export async function runHealthieSync(
   clinicId: string,
   signal?: AbortSignal,
   transport: typeof fetch = fetch,
+  window?: { start: string; end: string },
 ): Promise<SyncResult> {
   return parseSyncResult(
     await apiRequest<unknown>(
       clinicPath(clinicId, "/ehr/healthie/sync"),
-      { method: "POST", body: {}, ...(signal ? { signal } : {}) },
+      { method: "POST", body: window ?? {}, ...(signal ? { signal } : {}) },
       transport,
     ),
   );
