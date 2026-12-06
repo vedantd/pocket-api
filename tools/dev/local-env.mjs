@@ -60,10 +60,16 @@ export function resolveLocalConfig(processEnv, fileEnv) {
     healthieDemoServiceType: value("HEALTHIE_DEMO_SERVICE_TYPE", "PT"),
     healthieDemoTimeZone: value("HEALTHIE_DEMO_TIME_ZONE", "America/New_York"),
     healthieIntakeWriteEnabled: value("HEALTHIE_INTAKE_WRITE_ENABLED", "false"),
-    healthieIntakeSummaryEnabled: value("HEALTHIE_INTAKE_SUMMARY_ENABLED", "false"),
+    healthieIntakeSummaryEnabled: value(
+      "HEALTHIE_INTAKE_SUMMARY_ENABLED",
+      "false",
+    ),
     healthieIntakeStediEnabled: value("HEALTHIE_INTAKE_STEDI_ENABLED", "false"),
     healthieIntakeStediPlanId: value("HEALTHIE_INTAKE_STEDI_PLAN_ID"),
-    healthieDemoNotificationsIsolated: value("HEALTHIE_DEMO_NOTIFICATIONS_ISOLATED", "false"),
+    healthieDemoNotificationsIsolated: value(
+      "HEALTHIE_DEMO_NOTIFICATIONS_ISOLATED",
+      "false",
+    ),
     healthieDemoSeedProviderId: value("HEALTHIE_DEMO_SEED_PROVIDER_ID"),
     healthieDemoSeedPlanA: value("HEALTHIE_DEMO_SEED_PLAN_A"),
     healthieDemoSeedPlanB: value("HEALTHIE_DEMO_SEED_PLAN_B"),
@@ -115,14 +121,17 @@ export function apiProcessEnv(config) {
         HEALTHIE_INTAKE_SUMMARY_ENABLED: config.healthieIntakeSummaryEnabled,
         HEALTHIE_INTAKE_STEDI_ENABLED: config.healthieIntakeStediEnabled,
         HEALTHIE_INTAKE_STEDI_PLAN_ID: config.healthieIntakeStediPlanId,
-        HEALTHIE_DEMO_NOTIFICATIONS_ISOLATED: config.healthieDemoNotificationsIsolated,
+        HEALTHIE_DEMO_NOTIFICATIONS_ISOLATED:
+          config.healthieDemoNotificationsIsolated,
         HEALTHIE_DEMO_SEED_PROVIDER_ID: config.healthieDemoSeedProviderId,
         HEALTHIE_DEMO_SEED_PLAN_A: config.healthieDemoSeedPlanA,
         HEALTHIE_DEMO_SEED_PLAN_B: config.healthieDemoSeedPlanB,
         HEALTHIE_DEMO_GROUP_ID: config.healthieDemoGroupId,
         HEALTHIE_DEMO_APPOINTMENT_TYPE_ID: config.healthieDemoAppointmentTypeId,
-        HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED: config.healthieSyntheticFixtureConfirmed,
-        HEALTHIE_SYNTHETIC_ORGANIZATION_ID: config.healthieSyntheticOrganizationId,
+        HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED:
+          config.healthieSyntheticFixtureConfirmed,
+        HEALTHIE_SYNTHETIC_ORGANIZATION_ID:
+          config.healthieSyntheticOrganizationId,
         COVERAGE_PROVIDER: config.coverageProvider || "mock",
         STEDI_SANDBOX_CONFIRMED: config.stediSandboxConfirmed,
       });
