@@ -36,8 +36,15 @@ export async function captureHealthieIntake(
   const payerName = stedi ? "UnitedHealthcare" : "Synthetic payer";
   if (
     stedi
-      ? input.firstName !== "Jane" || input.dateOfBirth !== "1971-01-01" || input.memberId !== "UHC123456"
-      : !["TEST-ACTIVE", "TEST-INACTIVE", "TEST-UNKNOWN", "TEST-UNCERTAIN"].includes(input.memberId)
+      ? input.firstName !== "Jane" ||
+        input.dateOfBirth !== "1971-01-01" ||
+        input.memberId !== "UHC123456"
+      : ![
+          "TEST-ACTIVE",
+          "TEST-INACTIVE",
+          "TEST-UNKNOWN",
+          "TEST-UNCERTAIN",
+        ].includes(input.memberId)
   ) {
     throw new BadRequestException("Use the approved synthetic identity");
   }
