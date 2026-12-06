@@ -7,7 +7,12 @@ const require = createRequire(import.meta.url);
 // browser origin used for CSRF assertions, not a running frontend.
 export async function withApi(
   operation,
-  { appOrigin = "http://localhost:3000", port = 0, googleIdentity } = {},
+  {
+    appOrigin = "http://localhost:3000",
+    port = 0,
+    googleIdentity,
+    intakeFixture = false,
+  } = {},
 ) {
   return withPostgres(async (database) => {
     const {
@@ -25,8 +30,7 @@ export async function withApi(
     const {
       assertRestrictedApiRole,
     } = require("../../../../apps/api/dist/database/runtime-role.js");
-    const app = await createApplication(
-      readEnvironment({
+    const config = readEnvironment({
         NODE_ENV: "test",
         DATABASE_URL: database.apiUrl,
         APP_ORIGIN: appOrigin,
@@ -37,8 +41,21 @@ export async function withApi(
               GOOGLE_CLIENT_SECRET: "synthetic-secret",
             }
           : {}),
-      }),
-    );
+    });
+    let rootModule;
+    let intakeEnvToken;
+    if (intakeFixture) {
+      if (process.env.CI !== "true" || process.env.CLEARCHECK_BROWSER !== "disposable-ci-only") {
+        throw new Error("Intake fixture requires disposable CI");
+      }
+      const { AppModule } = require("../../../../apps/api/dist/app.module.js");
+      const { HealthieLocalModule } = require("../../../../apps/api/dist/ehr/providers/healthie/healthie-local.module.js");
+      const { HEALTHIE_LOCAL_ENV } = require("../../../../apps/api/dist/ehr/providers/healthie/healthie-local.service.js");
+      rootModule = AppModule.register(config);
+      rootModule.imports.push(HealthieLocalModule);
+      intakeEnvToken = HEALTHIE_LOCAL_ENV;
+    }
+    const app = await createApplication(config, rootModule);
     try {
       if (googleIdentity) {
         const {
@@ -64,6 +81,7 @@ export async function withApi(
         appOrigin,
         mailbox: app.get(EmailDelivery),
         database,
+        ...(intakeFixture ? { intakeEnv: app.get(intakeEnvToken) } : {}),
       });
     } finally {
       await app.close();
