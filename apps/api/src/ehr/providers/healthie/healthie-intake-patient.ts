@@ -5,6 +5,7 @@ import {
 } from "./healthie.client";
 import { readHealthieConnectionScope } from "./healthie-context";
 import { createHealthieSandboxCredentialResolver } from "./healthie-credential";
+import { allowIntakeStediSandbox } from "./healthie-intake-fixture";
 import { HealthieIntakePatientStore } from "./healthie-intake-patient-store";
 
 // Internal local synthetic command. No controller, autonomous worker or
@@ -31,6 +32,7 @@ export async function exportHealthieIntakePatient(
   );
   if (
     !credential ||
+    (env.COVERAGE_PROVIDER === "stedi-sandbox" && !allowIntakeStediSandbox(env)) ||
     env.HEALTHIE_INTAKE_WRITE_ENABLED !== "true" ||
     env.HEALTHIE_DEMO_NOTIFICATIONS_ISOLATED !== "true" ||
     env.HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED !== "true" ||
@@ -38,7 +40,7 @@ export async function exportHealthieIntakePatient(
   ) {
     return { kind: "REVIEW", reason: "SCOPE_UNCONFIRMED" } as const;
   }
-  const store = new HealthieIntakePatientStore(tenant);
+  const store = new HealthieIntakePatientStore(tenant, allowIntakeStediSandbox(env));
   const reservation = await store.reserve(actor, org, scope, patientId);
   if (reservation.kind === "LINKED") return reservation;
 
