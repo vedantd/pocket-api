@@ -47,19 +47,23 @@ test("seed preflight rejects nonempty or nonisolated groups before any write", a
     user: { id: "3", organization_id: "1" },
   };
   const check = (override = {}, org = "1") =>
-    verifyEmptyHealthieDemoGroup({ apiKey: "test" }, scope, async (url, req) => {
-      assert.equal(url, "https://staging-api.gethealthie.com/graphql");
-      assert.equal(req.redirect, "error");
-      const body = JSON.parse(req.body);
-      assert.match(body.query, /^query ClearCheckSeedGroup/);
-      assert.equal(body.variables.id, "2");
-      return Response.json({
-        data: {
-          currentUser: { id: "3", organization_id: org },
-          userGroup: { ...group, ...override },
-        },
-      });
-    });
+    verifyEmptyHealthieDemoGroup(
+      { apiKey: "test" },
+      scope,
+      async (url, req) => {
+        assert.equal(url, "https://staging-api.gethealthie.com/graphql");
+        assert.equal(req.redirect, "error");
+        const body = JSON.parse(req.body);
+        assert.match(body.query, /^query ClearCheckSeedGroup/);
+        assert.equal(body.variables.id, "2");
+        return Response.json({
+          data: {
+            currentUser: { id: "3", organization_id: org },
+            userGroup: { ...group, ...override },
+          },
+        });
+      },
+    );
   assert.equal(await check(), true);
   for (const override of [
     { user_ids: ["existing"] },
