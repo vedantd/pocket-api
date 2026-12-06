@@ -51,7 +51,10 @@ export function resolveLocalConfig(processEnv, fileEnv) {
     healthieLocalSyncStart: value("HEALTHIE_LOCAL_SYNC_START"),
     healthieLocalSyncEnd: value("HEALTHIE_LOCAL_SYNC_END"),
     healthieAuthorizationShard: value("HEALTHIE_AUTHORIZATION_SHARD"),
-    healthieDemoCohortConfirmed: value("HEALTHIE_DEMO_COHORT_CONFIRMED", "false"),
+    healthieDemoCohortConfirmed: value(
+      "HEALTHIE_DEMO_COHORT_CONFIRMED",
+      "false",
+    ),
     healthieDemoGroupId: value("HEALTHIE_DEMO_GROUP_ID"),
     healthieDemoAppointmentTypeId: value("HEALTHIE_DEMO_APPOINTMENT_TYPE_ID"),
     healthieDemoServiceType: value("HEALTHIE_DEMO_SERVICE_TYPE", "PT"),
