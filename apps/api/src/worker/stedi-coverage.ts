@@ -251,6 +251,9 @@ export function normalizeStediCoverage(
     dates?.eligibility,
     dates?.policy,
     entryDates?.benefit,
+    // Unlike the subscriber service-date echo, this is a documented
+    // coverage interval on the selected status, not a request date.
+    entryDates?.service,
   ]) {
     if (rawRange === undefined) continue;
     const range = obj(rawRange);
