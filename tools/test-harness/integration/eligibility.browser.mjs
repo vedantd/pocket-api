@@ -51,7 +51,10 @@ async function assertButtonContrast(button) {
       );
       const style = getComputedStyle(element);
       const luminance = (color) => {
-        const rgb = color.match(/[0-9.]+/g).slice(0, 3).map(Number);
+        const rgb = color
+          .match(/[0-9.]+/g)
+          .slice(0, 3)
+          .map(Number);
         const linear = rgb.map((channel) => {
           const s = channel / 255;
           return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
@@ -402,7 +405,9 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
             .getByRole("heading", { name: "Insurance required" })
             .waitFor();
           assert.equal(
-            await page.getByRole("button", { name: "New verification" }).count(),
+            await page
+              .getByRole("button", { name: "New verification" })
+              .count(),
             0,
           );
           await page.getByRole("button", { name: "Manage insurance" }).click();
@@ -455,6 +460,10 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
           await page.screenshot({
             path: resolve(screenshotDir, "patient-actions.png"),
           });
+          await page
+            .getByRole("button", { name: "Verification history" })
+            .click();
+          await page.getByText("No verifications for this patient.").waitFor();
           assert.equal(
             await page.getByRole("button", { name: "Save changes" }).count(),
             0,

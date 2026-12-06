@@ -119,8 +119,9 @@ function PolicyForm({
       onClose={onCancel}
     >
       <form className="stack" onSubmit={submit}>
-        <fieldset disabled={busy}>
-          <div className="ds-field">
+        <fieldset disabled={busy} className="intake-fields">
+          <h3 className="intake-section-heading">Policy details</h3>
+          <div className="ds-field intake-wide">
             <span>Insurance payer</span>
             <SelectField
               label="Insurance payer"
@@ -146,7 +147,7 @@ function PolicyForm({
                 Payer ID
                 <input name="payerId" maxLength={80} required />
               </label>
-              <p className="small">
+              <p className="small intake-wide">
                 Insurance can be recorded, but this payer is not enabled for
                 external verification.
               </p>
@@ -180,7 +181,7 @@ function PolicyForm({
             </label>
           )}
           {payer === "uhc" && (
-            <p className="small">
+            <p className="small intake-wide">
               Stedi sandbox requires John Doe, born Jan 1, 1970, member ID
               UHC202649 and clinic NPI 1999999984. Leave group number blank.
               Dependent and benefit checks are not supported for this payer yet.
@@ -205,7 +206,8 @@ function PolicyForm({
               ]}
             />
           </div>
-          <div className="ds-field">
+          <h3 className="intake-section-heading">Policyholder</h3>
+          <div className="ds-field intake-wide">
             <span>Patient relationship to policyholder</span>
             <SelectField
               label="Patient relationship to policyholder"
@@ -222,7 +224,9 @@ function PolicyForm({
           </div>
           {relationship !== "self" && (
             <>
-              <h3>Policyholder information</h3>
+              <p className="small intake-wide">
+                Enter the subscriber details exactly as recorded by the payer.
+              </p>
               <label>
                 Policyholder first name
                 <input name="subscriberFirstName" maxLength={100} required />

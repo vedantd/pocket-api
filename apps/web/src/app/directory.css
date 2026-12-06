@@ -268,3 +268,10 @@
 .profile-tabs button[aria-current="page"] {
   font-weight: 650;
 }
+
+.patient-history .worklist-title {
+  border-bottom: 1px solid var(--line);
+}
+.patient-history .worklist-title p {
+  margin-top: 4px;
+}

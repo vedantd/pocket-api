@@ -13,6 +13,7 @@ import {
 import type { Patient, PatientInput, PatientPage } from "../lib/patients";
 import { FocusedDialog } from "./focused-dialog";
 import { PatientChecks } from "./patient-checks";
+import { PatientVerificationHistory } from "./patient-verification-history";
 import { PolicyWorkspace } from "./policy-workspace";
 import "./workspace.css";
 import "./patient.css";
@@ -90,7 +91,7 @@ function PatientForm({
       onClose={onCancel}
     >
       <form className="stack" onSubmit={submit}>
-        <fieldset disabled={busy}>
+        <fieldset disabled={busy} className="intake-fields">
           <label>
             First name
             <input
@@ -164,9 +165,9 @@ function PatientDetails({
   const [policyRevision, setPolicyRevision] = useState(0);
   const [failed, setFailed] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [tab, setTab] = useState<"overview" | "insurance" | "actions">(
-    initialTab,
-  );
+  const [tab, setTab] = useState<
+    "overview" | "insurance" | "actions" | "history"
+  >(initialTab);
   const [notice, setNotice] = useState("");
   const [onboarding, setOnboarding] = useState(initialTab === "insurance");
   const [reload, setReload] = useState(0);
@@ -263,6 +264,7 @@ function PatientDetails({
                 ["overview", "Overview"],
                 ["insurance", "Insurance"],
                 ["actions", "Visits and checks"],
+                ["history", "Verification history"],
               ] as const
             ).map(([value, label]) => (
               <button
@@ -332,6 +334,9 @@ function PatientDetails({
                 setTab("actions");
               }}
             />
+          )}
+          {tab === "history" && (
+            <PatientVerificationHistory clinic={clinic} patientId={patient.id} />
           )}
           {tab === "actions" && (
             <PatientChecks
