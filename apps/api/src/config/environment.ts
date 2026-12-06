@@ -154,5 +154,6 @@ export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
     resendApiKey,
     emailFrom,
     google,
-    ...(reviewerEmails ? { reviewerEmails } : {}),  };
+    ...(reviewerEmails ? { reviewerEmails } : {}),
+  };
 }
