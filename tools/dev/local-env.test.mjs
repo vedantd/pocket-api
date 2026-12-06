@@ -287,6 +287,9 @@ test("cohort settings reach only the opted-in local API", () => {
     ),
   ]) {
     assert.equal(Object.hasOwn(env, "HEALTHIE_DEMO_GROUP_ID"), false);
-    assert.equal(Object.hasOwn(env, "HEALTHIE_DEMO_APPOINTMENT_TYPE_ID"), false);
+    assert.equal(
+      Object.hasOwn(env, "HEALTHIE_DEMO_APPOINTMENT_TYPE_ID"),
+      false,
+    );
   }
 });
