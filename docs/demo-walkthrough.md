@@ -4,6 +4,22 @@
 
 A ten-minute walkthrough for an engineering reviewer. Use a fresh synthetic clinic and the default mock provider. This is an independent demonstration, not an implementation of Pocket's private code.
 
+## Recorded live integration checkpoint
+
+The live service lifecycle passed on 2026-12-06 at commit `7cb2313` ([run 47678365018](https://github.com/vedantd/pocket-api/actions/runs/47678365018)). For the recorded demo, use the isolated Cigna fixture and [local operator runbook](stedi-cigna-historical-acceptance.md) rather than the mock-only setup below. Do not rerun the standalone paid/test-budget checkpoint just to record its output; use the verified run evidence and authorize at most one new worker request for the local demo.
+
+| Time | Show | Explain |
+| --- | --- | --- |
+| 0:00–1:30 | Clinic worklist and patient/appointment workflow | Insurance verification before treatment reduces manual follow-up; eligibility is not a payment guarantee. |
+| 1:30–4:00 | Healthie synthetic fixture, connection, mapping, and sync | EHR owns clinical records; observed external IDs map to tenant-scoped canonical entities. Do not show credentials or unrelated records. |
+| 4:00–6:00 | Historical appointment and STEDI result | Coverage is for June 17, 2024, not today's eligibility. Show status and evidence, not raw response data. |
+| 6:00–8:00 | `apps/api/src/ehr/providers/healthie/healthie-sync.ts` and `healthie-import.ts` | Complete bounded reads, transactional import, permission rechecks and durable queueing. Import is per visit, not batch-atomic. |
+| 8:00–10:00 | `apps/api/src/worker/main.ts`, `process-next-coverage.ts`, and `stedi-sandbox-coverage-provider.ts` | Separate worker; restricted role; provider I/O outside request transaction; unknown coverage stays unknown. |
+| 10:00–12:00 | `apps/api/src/database/tenant-database.ts` and `tools/test-harness/integration/healthie-stedi.live.mjs` | Tenant isolation, persisted evidence, idempotent replay and authenticated acceptance. Show the successful Actions run. |
+| 12:00–13:00 | Architecture and operational trade-offs | Independently scaled API and workers; bounded database connections; deployment is a subsequent milestone. |
+
+Before recording, prove the local browser can connect, discover and confirm the observed mapping, sync the approved appointment, and show the actual persisted STEDI result. Filter the appointments view to include the historical service date. If the result is uncertain, show the real state and stop rather than substituting a mock result or changing the date. A passing CI lifecycle does not prove local browser configuration. The larger synthetic cohort is separate, and mock benefits must be identified as mock.
+
 ## Setup
 
 From a fresh checkout with Node 22, npm 10 and Docker:
