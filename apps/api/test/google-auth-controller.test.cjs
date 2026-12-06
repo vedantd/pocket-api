@@ -135,6 +135,7 @@ test("reviewer allowlist rejects unknown identities before account creation", as
         },
       },
     );
+    assert.deepEqual(controller.status(), { enabled: true, reviewerMode: true });
     await controller.callback(
       { state: "synthetic", code: "synthetic" },
       { headers: {} },
