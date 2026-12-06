@@ -1,11 +1,22 @@
 import {
   discoverHealthieSeedGroup,
   ensureHealthieDemoGroup,
+  ensureHealthieDemoType,
   readHealthieSandboxConfig,
 } from "./healthie.client";
 
 async function main() {
   const env = process.env;
+  if (process.argv.includes("--create-demo-type")) {
+    const result = await ensureHealthieDemoType(env);
+    if (result.kind === "TYPE_READY") {
+      console.log("Healthie demo type: READY " + JSON.stringify(result));
+    } else {
+      console.error("Healthie demo type: " + result.reason);
+      process.exitCode = 1;
+    }
+    return;
+  }
   if (process.argv.includes("--create-empty-group")) {
     const result = await ensureHealthieDemoGroup(env);
     console.log("Healthie seed group preparation: " + JSON.stringify(result));

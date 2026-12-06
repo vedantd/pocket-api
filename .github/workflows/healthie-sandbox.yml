@@ -101,3 +101,17 @@ jobs:
           fi
           export HEALTHIE_DEMO_SEED_START_DAY="$(date -u -d '+2 days' +%F)"
           node apps/api/dist/ehr/providers/healthie/healthie-demo-seed-plan.cli.js --discover-preflight
+      - name: Prepare dedicated synthetic PT type
+        env:
+          NODE_ENV: development
+          HEALTHIE_SANDBOX_CONFIRMED: 'true'
+          HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED: 'true'
+          HEALTHIE_SYNTHETIC_ORGANIZATION_ID: '451652'
+          HEALTHIE_DEMO_CREATE_TYPE: 'true'
+          HEALTHIE_API_KEY: ${{ secrets.HEALTHIE_API_KEY }}
+          HEALTHIE_AUTHORIZATION_SHARD: ${{ secrets.HEALTHIE_AUTHORIZATION_SHARD }}
+        run: |
+          if [ -z "$HEALTHIE_AUTHORIZATION_SHARD" ]; then
+            unset HEALTHIE_AUTHORIZATION_SHARD
+          fi
+          node apps/api/dist/ehr/providers/healthie/healthie-seed-discovery.cli.js --create-demo-type
