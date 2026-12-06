@@ -11,7 +11,8 @@ export function planSandboxAcceptance(processEnv, fileEnv, liveStedi = false) {
   const value = (key) => resolveLocalValue(key, processEnv, fileEnv);
   const required = (key) => {
     const result = value(key);
-    if (!result) throw new ConfigurationError("Missing required configuration: " + key);
+    if (!result)
+      throw new ConfigurationError("Missing required configuration: " + key);
     return result;
   };
   const confirmed = (key) => {
@@ -108,7 +109,10 @@ function main() {
   );
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
   try {
     main();
   } catch (error) {
