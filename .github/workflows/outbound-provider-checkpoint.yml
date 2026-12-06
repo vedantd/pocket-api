@@ -1,0 +1,48 @@
+name: Outbound provider read-only checkpoint
+on:
+  workflow_dispatch:
+  push:
+    branches: ['main']
+    paths:
+      - '.github/workflows/outbound-provider-checkpoint.yml'
+permissions:
+  contents: read
+concurrency:
+  group: outbound-provider-checkpoint
+  cancel-in-progress: false
+jobs:
+  checkpoint:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npm run build -w @clearcheck/api
+      - name: Discover scoped synthetic group, type and availability
+        id: healthie
+        env:
+          NODE_ENV: development
+          HEALTHIE_SANDBOX_CONFIRMED: 'true'
+          HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED: 'true'
+          HEALTHIE_SYNTHETIC_ORGANIZATION_ID: '451652'
+          HEALTHIE_API_KEY: ${{ secrets.HEALTHIE_API_KEY }}
+          HEALTHIE_AUTHORIZATION_SHARD: ${{ secrets.HEALTHIE_AUTHORIZATION_SHARD }}
+        run: |
+          if [ -z "$HEALTHIE_AUTHORIZATION_SHARD" ]; then
+            unset HEALTHIE_AUTHORIZATION_SHARD
+          fi
+          node apps/api/dist/ehr/providers/healthie/healthie-outbound-checkpoint.cli.js
+      - name: Check one dated published UHC synthetic request
+        env:
+          NODE_ENV: development
+          STEDI_SANDBOX_CONFIRMED: 'true'
+          STEDI_SANDBOX_FIXTURE: uhc
+          STEDI_SANDBOX_SERVICE_DATE: ${{ steps.healthie.outputs.service_date }}
+          STEDI_API_KEY: ${{ secrets.STEDI_API_KEY }}
+        run: node apps/api/dist/worker/stedi-sandbox-check.cli.js
