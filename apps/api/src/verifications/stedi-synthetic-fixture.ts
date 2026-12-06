@@ -71,7 +71,7 @@ export function matchesStediSyntheticCoverage(
 }
 
 export function selectStediSyntheticFixture(value: string | undefined) {
-  if (value === undefined || value === "uhc") return STEDI_SANDBOX_FIXTURE;
+  if (!value || value === "uhc") return STEDI_SANDBOX_FIXTURE;
   if (value === "cigna") return STEDI_CIGNA_SANDBOX_FIXTURE;
   throw new Error("Unsupported Stedi synthetic fixture");
 }
