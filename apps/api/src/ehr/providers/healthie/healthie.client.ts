@@ -170,7 +170,13 @@ export async function probeHealthieSandbox(
   transport: typeof fetch = fetch,
   signal?: AbortSignal,
 ): Promise<HealthieProbeResult> {
-  const result = await executeDocument(config, probeQuery, {}, transport, signal);
+  const result = await executeDocument(
+    config,
+    probeQuery,
+    {},
+    transport,
+    signal,
+  );
   if (result.kind !== "DATA") return result;
   const user = object(result.data.currentUser);
   if (!identifier(user?.id) || !identifier(user?.organization_id)) {
