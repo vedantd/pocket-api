@@ -1,0 +1,36 @@
+name: Live demo lifecycle
+on:
+  workflow_dispatch:
+  push:
+    branches: ['main']
+    paths:
+      - '.github/workflows/live-demo-lifecycle.yml'
+permissions:
+  contents: read
+concurrency:
+  group: live-demo-lifecycle
+  cancel-in-progress: false
+jobs:
+  lifecycle:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npm run build -w @clearcheck/api
+      - name: Run bounded live lifecycle with disposable local database
+        env:
+          CLEARCHECK_LIVE_DEMO: 'true'
+          HEALTHIE_SANDBOX_CONFIRMED: 'true'
+          HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED: 'true'
+          STEDI_SANDBOX_CONFIRMED: 'true'
+          HEALTHIE_API_KEY: ${{ secrets.HEALTHIE_API_KEY }}
+          HEALTHIE_AUTHORIZATION_SHARD: ${{ secrets.HEALTHIE_AUTHORIZATION_SHARD }}
+          STEDI_API_KEY: ${{ secrets.STEDI_API_KEY }}
+        run: node tools/test-harness/integration/healthie-stedi.live.mjs
