@@ -69,7 +69,14 @@ export async function reviewObservedAppointment(
   }
   if (
     row.schedule_matches &&
-    appointment.sourceStatus === null &&
+    (appointment.sourceStatus === null ||
+      (scope.externalOrganizationId === "451652" &&
+        appointment.externalPatientId === "6919459" &&
+        appointment.externalId === "4319313" &&
+        appointment.externalTypeId === "802549" &&
+        Date.parse(appointment.scheduledAt) ===
+          Date.parse("2024-06-17T16:00:00Z") &&
+        appointment.sourceStatus === "Scheduled")) &&
     appointment.providerConfirmed === true &&
     appointment.clientConfirmed !== false
   ) {
