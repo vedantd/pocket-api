@@ -6,7 +6,8 @@ const reviewLabels: Readonly<Record<string, string>> = {
   PATIENT_INVALID: "Patient details are incomplete or invalid.",
   COVERAGE_UNSUPPORTED: "Insurance details require review.",
   PAYER_UNMAPPED: "The source insurance plan has no supported mapping.",
-  APPOINTMENT_UNSUPPORTED: "The appointment is not eligible for automatic import.",
+  APPOINTMENT_UNSUPPORTED:
+    "The appointment is not eligible for automatic import.",
   SERVICE_UNMAPPED: "The appointment type has no service mapping.",
   TIME_ZONE_INVALID: "The service mapping time zone is invalid.",
   SOURCE_REVISION_MISSING: "The source revision is missing.",
@@ -14,8 +15,10 @@ const reviewLabels: Readonly<Record<string, string>> = {
   SOURCE_HISTORY_MISSING: "The existing source history is incomplete.",
   SOURCE_APPOINTMENT_REVIEW: "An appointment change requires review.",
   SOURCE_CLINICAL_REVIEW: "A clinical source change requires review.",
-  ELIGIBILITY_PROVIDER_UNSUPPORTED: "The configured eligibility provider cannot process this fixture.",
-  CLINICAL_CONFLICT: "Clinical data or automatic coverage conflicts prevented this import.",
+  ELIGIBILITY_PROVIDER_UNSUPPORTED:
+    "The configured eligibility provider cannot process this fixture.",
+  CLINICAL_CONFLICT:
+    "Clinical data or automatic coverage conflicts prevented this import.",
   FIXTURE_INCOMPLETE: "The approved fixture has incomplete clinical data.",
   FIXTURE_NOT_APPROVED: "The approved fixture configuration does not match.",
   CREDENTIAL_UNAVAILABLE: "The sandbox credential is unavailable.",
@@ -91,7 +94,11 @@ export function parseSyncResult(value: unknown): SyncResult {
     throw new ApiError(502);
   }
   const result: Extract<SyncResult, { kind: "COMPLETE" | "INTERRUPTED" }> = {
-    kind, total, imported, created, review,
+    kind,
+    total,
+    imported,
+    created,
+    review,
   };
   if (raw.reviewReasons === undefined) return result;
   if (!Array.isArray(raw.reviewReasons) || raw.reviewReasons.length > 100) {
