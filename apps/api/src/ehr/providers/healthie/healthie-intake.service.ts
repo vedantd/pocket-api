@@ -17,6 +17,7 @@ import type {
   IntakeCaptureDto,
   IntakeWindowDto,
 } from "./healthie-intake.dto";
+import { allowIntakeStediSandbox } from "./healthie-intake-fixture";
 import { exportHealthieIntakeSummary } from "./healthie-intake-summary";
 import { HEALTHIE_LOCAL_ENV } from "./healthie-local.service";
 
@@ -67,7 +68,7 @@ export class HealthieIntakeService {
       this.env.HEALTHIE_INTAKE_WRITE_ENABLED !== "true" ||
       this.env.HEALTHIE_DEMO_NOTIFICATIONS_ISOLATED !== "true" ||
       this.env.HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED !== "true" ||
-      this.env.COVERAGE_PROVIDER !== "mock"
+      (this.env.COVERAGE_PROVIDER !== "mock" && !allowIntakeStediSandbox(this.env))
     ) {
       throw new ConflictException("Synthetic intake is unavailable");
     }
@@ -102,7 +103,7 @@ export class HealthieIntakeService {
       this.env.HEALTHIE_INTAKE_WRITE_ENABLED !== "true" ||
       this.env.HEALTHIE_DEMO_NOTIFICATIONS_ISOLATED !== "true" ||
       this.env.HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED !== "true" ||
-      this.env.COVERAGE_PROVIDER !== "mock"
+      (this.env.COVERAGE_PROVIDER !== "mock" && !allowIntakeStediSandbox(this.env))
     ) {
       throw new ConflictException("Synthetic intake is unavailable");
     }
@@ -115,7 +116,7 @@ export class HealthieIntakeService {
       this.env.HEALTHIE_INTAKE_WRITE_ENABLED !== "true" ||
       !this.env.HEALTHIE_LOCAL_CREDENTIAL_REFERENCE ||
       this.env.HEALTHIE_LOCAL_ORGANIZATION_ID !== org ||
-      this.env.COVERAGE_PROVIDER !== "mock"
+      (this.env.COVERAGE_PROVIDER !== "mock" && !allowIntakeStediSandbox(this.env))
     ) {
       return { kind: "UNAVAILABLE" } as const;
     }
@@ -123,7 +124,9 @@ export class HealthieIntakeService {
       await this.scope(actor, org);
       return {
         kind: "READY",
-        mode: "SYNTHETIC_MOCK",
+        mode: allowIntakeStediSandbox(this.env)
+          ? "STEDI_SANDBOX"
+          : "SYNTHETIC_MOCK",
         summaryEnabled: this.env.HEALTHIE_INTAKE_SUMMARY_ENABLED === "true",
       } as const;
     } catch (error) {
@@ -150,14 +153,22 @@ export class HealthieIntakeService {
 
   async capture(actor: string, org: string, input: IntakeCaptureDto) {
     const scope = await this.scope(actor, org);
-    return captureHealthieIntake(this.tenant, actor, org, scope, input);
+    return captureHealthieIntake(
+      this.tenant,
+      actor,
+      org,
+      scope,
+      input,
+      allowIntakeStediSandbox(this.env),
+    );
   }
 
   async prepare(actor: string, org: string, appointmentId: string) {
     const scope = await this.scope(actor, org);
     // Only captured planned visits are exposed to the intake HTTP workflow.
     await this.status(actor, org, appointmentId);
-    // Resolve exactly one approved mock plan from persisted tenant mappings.
+    const stedi = allowIntakeStediSandbox(this.env);
+    // Resolve exactly one approved plan from persisted tenant mappings.
     const plan = await this.tenant.run(
       actor,
       org,
@@ -166,16 +177,17 @@ export class HealthieIntakeService {
         const result = await c.query<{ external_plan_id: string }>(
           `SELECT DISTINCT external_plan_id FROM app.ehr_payer_mappings
            WHERE organization_id = $1 AND connection_id = $2
-             AND eligibility_provider = 'mock' AND eligibility_payer_id = 'MOCK'
+             AND eligibility_provider = $4 AND eligibility_payer_id = $5
              AND external_plan_id = ANY($3::text[])
            LIMIT 2`,
           [
             org,
             scope.connectionId,
-            [
-              this.env.HEALTHIE_DEMO_SEED_PLAN_A ?? "",
-              this.env.HEALTHIE_DEMO_SEED_PLAN_B ?? "",
-            ],
+            stedi
+              ? [this.env.HEALTHIE_INTAKE_STEDI_PLAN_ID ?? ""]
+              : [this.env.HEALTHIE_DEMO_SEED_PLAN_A ?? "", this.env.HEALTHIE_DEMO_SEED_PLAN_B ?? ""],
+            stedi ? "stedi" : "mock",
+            stedi ? "87726" : "MOCK",
           ],
         );
         if (result.rows.length !== 1) {
@@ -233,12 +245,17 @@ export class HealthieIntakeService {
          LEFT JOIN app.ehr_intake_summary_dispatches s
            ON s.organization_id = a.organization_id AND s.connection_id = $2
            AND s.patient_id = a.patient_id AND s.verification_id = v.id
-         WHERE a.organization_id = $1 AND a.id = $3 AND p.last_name = 'Demo'`,
+         WHERE a.organization_id = $1 AND a.id = $3
+           AND ((NOT $5::boolean AND p.last_name = 'Demo' AND i.payer_id = 'MOCK')
+             OR ($5::boolean AND p.first_name = 'Jane' AND p.last_name = 'Doe'
+                 AND p.date_of_birth = DATE '1971-01-01' AND i.payer_id = '87726'
+                 AND i.member_id = 'UHC123456'))`,
         [
           org,
           scope.connectionId,
           appointmentId,
           intakeKey(scope.connectionId, appointmentId),
+          allowIntakeStediSandbox(this.env),
         ],
       );
       const row = result.rows[0];
