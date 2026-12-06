@@ -205,6 +205,7 @@ const appointmentsQuery = `query ClearCheckAppointmentPage(
 export interface HealthieAppointmentPageInput {
   expectedOrganizationId: string;
   syntheticPatientId: string;
+  expectedGroupId?: string;
   start: string;
   end: string;
   after: string | null;
@@ -367,7 +368,7 @@ function parseAppointmentNodes(
 const patientAppointmentsQuery = `query ClearCheckPatientAppointments($patient: ID!) {
   currentUser { id organization_id }
   user(id: $patient, or_current_user: false, clear_notifs: false) {
-    id organization_id is_patient
+    id organization_id is_patient user_group_id
     appointments {
       id organization_id appointment_category appointment_type_id is_group
       user_id date updated_at deleted_at confirmed client_confirmed
@@ -417,7 +418,9 @@ export async function readHealthiePatientAppointmentPage(
     account.organization_id !== input.expectedOrganizationId ||
     patient?.id !== input.syntheticPatientId ||
     patient.organization_id !== input.expectedOrganizationId ||
-    patient.is_patient !== true
+    patient.is_patient !== true ||
+    (input.expectedGroupId !== undefined &&
+      patient.user_group_id !== input.expectedGroupId)
   ) {
     return { kind: "REVIEW", reason: "SCOPE_MISMATCH" };
   }
@@ -433,7 +436,7 @@ export async function readHealthiePatientAppointmentPage(
 const patientQuery = `query ClearCheckPatientPolicies($patient: ID!) {
   currentUser { id organization_id }
   user(id: $patient, or_current_user: false, clear_notifs: false) {
-    id organization_id is_patient active first_name last_name dob
+    id organization_id is_patient active first_name last_name dob user_group_id
     policies(active: false) {
       id user_id num group_num holder_relationship holder_first holder_last
       dob_to_use priority_type effective_start effective_end updated_at
@@ -578,7 +581,11 @@ function parsePolicy(
 // Inactive policies and missing identifiers remain explicit for reconciliation.
 export async function readHealthiePatientPolicies(
   config: HealthieSandboxConfig,
-  input: { expectedOrganizationId: string; syntheticPatientId: string },
+  input: {
+    expectedOrganizationId: string;
+    syntheticPatientId: string;
+    expectedGroupId?: string;
+  },
   transport: typeof fetch = fetch,
   signal?: AbortSignal,
 ): Promise<HealthiePatientPolicies> {
@@ -607,7 +614,9 @@ export async function readHealthiePatientPolicies(
     account?.id !== identity.userId ||
     account.organization_id !== input.expectedOrganizationId ||
     patient?.id !== input.syntheticPatientId ||
-    patient.organization_id !== input.expectedOrganizationId
+    patient.organization_id !== input.expectedOrganizationId ||
+    (input.expectedGroupId !== undefined &&
+      patient.user_group_id !== input.expectedGroupId)
   ) {
     return { kind: "REVIEW", reason: "SCOPE_MISMATCH" };
   }
