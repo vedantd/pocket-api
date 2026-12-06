@@ -239,7 +239,7 @@ test("CC-BROWSER-004: integration interactions preserve confirmed and uncertain 
           await section
             .getByRole("button", { name: "Refresh readiness" })
             .click();
-          await section.getByText(/Stedi UHC sandbox mappings/).waitFor();
+          await section.getByText(/Stedi sandbox mappings/).waitFor();
           const discover = section.getByRole("button", {
             name: "Discover mappings",
           });
@@ -263,13 +263,13 @@ test("CC-BROWSER-004: integration interactions preserve confirmed and uncertain 
               await section.getByText(/Mappings confirmed/).count(),
               0,
             );
-            await section.getByText(/Stedi UHC sandbox mappings/).waitFor();
+            await section.getByText(/Stedi sandbox mappings/).waitFor();
           }
           assert.equal(confirmations, 3);
           await discover.click();
           await confirm.waitFor();
           await section.getByRole("button", { name: "Cancel mapping" }).click();
-          await section.getByText(/Stedi UHC sandbox mappings/).waitFor();
+          await section.getByText(/Stedi sandbox mappings/).waitFor();
           assert.equal(confirmations, 3);
           assert.equal(previews, 4);
           await sync.click();
