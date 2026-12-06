@@ -2,6 +2,8 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const {
   dispatchHealthieIntakeBookingOnce,
+  dispatchHealthieIntakeSummaryOnce,
+  reconcileHealthieIntakeSummary,
   reconcileHealthieIntakeBooking,
   listHealthieIntakeSlots,
 } = require("../dist/ehr/providers/healthie/healthie.client.js");
@@ -287,4 +289,170 @@ test("conflicting existing appointment prevents creation", async () => {
     { kind: "REVIEW", reason: "APPOINTMENT_CONFLICT" },
   );
   assert.equal(h.writes, 0);
+});
+
+const summaryEnv = {
+  ...env,
+  COVERAGE_PROVIDER: "mock",
+  HEALTHIE_INTAKE_SUMMARY_ENABLED: "true",
+};
+const summaryInput = {
+  booking: input,
+  externalAppointmentId: "800",
+  verificationId: "32345678-1234-4123-8123-123456789abc",
+  serviceDate: startsAt.slice(0, 10),
+  coverageState: "ACTIVE",
+  recordedAt: new Date().toISOString(),
+};
+
+function summaryHarness({ mode = "success" } = {}) {
+  const booking = {
+    id: "800",
+    organization_id: "100",
+    user_id: 400,
+    other_party_id: 300,
+    appointment_type_id: 700,
+    date: startsAt,
+    length: 45,
+    notes: "CC-BOOK-" + input.operationId,
+    deleted_at: null,
+    is_group: false,
+    pm_status: null,
+  };
+  const h = harness({ initial: [booking] });
+  const documents = [];
+  let writes = 0;
+  return {
+    get writes() {
+      return writes;
+    },
+    async transport(url, options) {
+      const { query, variables } = JSON.parse(options.body);
+      if (query.includes("query ClearCheckIntakeSummary")) {
+        assert.equal(variables.patient, "400");
+        return Response.json({
+          data: {
+            currentUser,
+            documents: {
+              nodes: documents,
+              page_info: { has_next_page: false },
+            },
+          },
+        });
+      }
+      if (query.includes("mutation ClearCheckCreateIntakeSummary")) {
+        writes++;
+        const doc = variables.input;
+        assert.equal(doc.share_with_rel, false);
+        assert.equal(doc.include_in_charting, true);
+        assert.equal(doc.org_level, false);
+        assert.deepEqual(doc.share_users, []);
+        assert.match(doc.description, /DEMO ONLY/);
+        assert.match(doc.description, /not a payer determination/);
+        assert.match(doc.description, /Coverage result: ACTIVE/);
+        assert.equal(
+          Buffer.from(doc.file_string.split(",")[1], "base64").toString(),
+          doc.description,
+        );
+        if (mode === "unconfirmed") throw new Error("timeout");
+        documents.push({
+          id: "900",
+          rel_user_id: doc.rel_user_id,
+          display_name: doc.display_name,
+          description: doc.description,
+          metadata: doc.metadata,
+          include_in_charting: true,
+          shared: mode === "shared",
+          shared_on_welcome: false,
+          email_on_welcome: false,
+          shared_with_dietitians: false,
+          shared_users_count: 0,
+          shared_user_groups_count: 0,
+          owner: currentUser,
+        });
+        if (mode === "lost-response") throw new Error("timeout");
+        return Response.json({
+          data: { createDocument: { document: { id: "900" }, messages: [] } },
+        });
+      }
+      return h.transport(url, options);
+    },
+  };
+}
+
+test("private mock summary is read back and reconciliation does not write", async () => {
+  const h = summaryHarness();
+  const expected = { kind: "CONFIRMED", externalDocumentId: "900" };
+  assert.deepEqual(
+    await dispatchHealthieIntakeSummaryOnce(
+      summaryEnv,
+      summaryInput,
+      h.transport,
+    ),
+    expected,
+  );
+  assert.deepEqual(
+    await reconcileHealthieIntakeSummary(summaryEnv, summaryInput, h.transport),
+    expected,
+  );
+  assert.equal(h.writes, 1);
+});
+
+test("summary survives lost response without duplicate document", async () => {
+  const h = summaryHarness({ mode: "lost-response" });
+  assert.equal(
+    (
+      await dispatchHealthieIntakeSummaryOnce(
+        summaryEnv,
+        summaryInput,
+        h.transport,
+      )
+    ).kind,
+    "CONFIRMED",
+  );
+  assert.equal(h.writes, 1);
+});
+
+test("unconfirmed or improperly shared document requires review", async () => {
+  for (const [mode, reason] of [
+    ["unconfirmed", "WRITE_UNCONFIRMED"],
+    ["shared", "DOCUMENT_CONFLICT"],
+  ]) {
+    const h = summaryHarness({ mode });
+    const expected = { kind: "REVIEW", reason };
+    assert.deepEqual(
+      await dispatchHealthieIntakeSummaryOnce(
+        summaryEnv,
+        summaryInput,
+        h.transport,
+      ),
+      expected,
+    );
+    assert.deepEqual(
+      await reconcileHealthieIntakeSummary(
+        summaryEnv,
+        summaryInput,
+        h.transport,
+      ),
+      expected,
+    );
+    assert.equal(h.writes, 1);
+  }
+});
+
+test("disabled summary and non-mock provider refuse before network access", async () => {
+  const forbidden = async () => assert.fail("unexpected network access");
+  for (const patch of [
+    { HEALTHIE_INTAKE_SUMMARY_ENABLED: "false" },
+    { COVERAGE_PROVIDER: "stedi" },
+  ]) {
+    assert.deepEqual(
+      await dispatchHealthieIntakeSummaryOnce(
+        { ...summaryEnv, ...patch },
+        summaryInput,
+        forbidden,
+      ),
+      { kind: "REVIEW", reason: "SCOPE_UNCONFIRMED" },
+    );
+  }
 });

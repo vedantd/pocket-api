@@ -2261,3 +2261,233 @@ export async function dispatchHealthieIntakeBookingOnce(
     ? { kind: "REVIEW", reason: "WRITE_UNCONFIRMED" }
     : after;
 }
+
+export interface HealthieIntakeSummaryInput {
+  booking: HealthieIntakeBookingInput;
+  externalAppointmentId: string;
+  verificationId: string;
+  serviceDate: string;
+  coverageState: "ACTIVE" | "INACTIVE" | "UNKNOWN";
+  recordedAt: string;
+}
+
+type IntakeSummaryResult =
+  | { kind: "CONFIRMED"; externalDocumentId: string }
+  | { kind: "ABSENT" }
+  | { kind: "REVIEW"; reason: string };
+
+const intakeSummaryQuery = `query ClearCheckIntakeSummary(
+  $patient: String!, $marker: String!
+) {
+  currentUser { id organization_id }
+  documents(consolidated_user_id: $patient, filter: "all",
+    keywords: $marker, first: 20) {
+    nodes {
+      id rel_user_id display_name description metadata include_in_charting
+      shared shared_on_welcome email_on_welcome shared_with_dietitians
+      shared_users_count shared_user_groups_count
+      owner { id organization_id }
+    }
+    page_info { has_next_page }
+  }
+}`;
+
+const createIntakeSummary = `mutation ClearCheckCreateIntakeSummary(
+  $input: createDocumentInput!
+) {
+  createDocument(input: $input) {
+    document { id }
+    messages { field }
+  }
+}`;
+
+function intakeSummaryContent(input: HealthieIntakeSummaryInput) {
+  if (
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(
+      input.verificationId,
+    ) ||
+    !identifier(input.externalAppointmentId) ||
+    !validDate(input.serviceDate) ||
+    !validInstant(input.recordedAt) ||
+    !["ACTIVE", "INACTIVE", "UNKNOWN"].includes(input.coverageState)
+  ) {
+    return null;
+  }
+  const marker = "CC-VERIFY-" + input.verificationId;
+  const summary = [
+    "ClearCheck synthetic eligibility summary",
+    "DEMO ONLY - mock coverage result; not a payer determination.",
+    "Service date: " + input.serviceDate,
+    "Coverage result: " + input.coverageState,
+    "Recorded at: " + input.recordedAt,
+    "Verification: " + input.verificationId,
+    "Healthie appointment: " + input.externalAppointmentId,
+    "Coverage is not a guarantee of payment or authorization.",
+  ].join("\n");
+  return {
+    marker,
+    name: marker + ".txt",
+    summary,
+    metadata: JSON.stringify({
+      source: "ClearCheck",
+      schemaVersion: 1,
+      provider: "MOCK",
+      verificationId: input.verificationId,
+      serviceDate: input.serviceDate,
+      coverageState: input.coverageState,
+      recordedAt: input.recordedAt,
+      externalAppointmentId: input.externalAppointmentId,
+    }),
+  };
+}
+
+type IntakeSummaryContent = NonNullable<
+  ReturnType<typeof intakeSummaryContent>
+>;
+
+async function readIntakeSummary(
+  scope: IntakeScope,
+  input: HealthieIntakeSummaryInput,
+  content: IntakeSummaryContent,
+  transport: typeof fetch,
+): Promise<IntakeSummaryResult> {
+  const result = await executeDocument(
+    scope.config,
+    intakeSummaryQuery,
+    {
+      patient: input.booking.policy.externalPatientId,
+      marker: content.marker,
+    },
+    transport,
+  );
+  if (result.kind !== "DATA") return result;
+  const current = object(result.data.currentUser);
+  const docs = object(result.data.documents);
+  const page = object(docs?.page_info);
+  if (
+    current?.id !== scope.providerId ||
+    current.organization_id !== scope.organizationId ||
+    !Array.isArray(docs?.nodes) ||
+    docs.nodes.length > 20 ||
+    page?.has_next_page !== false
+  ) {
+    return { kind: "REVIEW", reason: "DOCUMENTS_UNCONFIRMED" };
+  }
+  let matched: string | null = null;
+  for (const raw of docs.nodes) {
+    const doc = object(raw);
+    if (!doc || doc.rel_user_id !== input.booking.policy.externalPatientId) {
+      return { kind: "REVIEW", reason: "SCOPE_MISMATCH" };
+    }
+    if (doc.display_name !== content.name) continue;
+    const owner = object(doc.owner);
+    if (
+      matched !== null ||
+      !identifier(doc.id) ||
+      owner?.id !== scope.providerId ||
+      owner.organization_id !== scope.organizationId ||
+      doc.description !== content.summary ||
+      doc.metadata !== content.metadata ||
+      doc.include_in_charting !== true ||
+      doc.shared !== false ||
+      doc.shared_on_welcome !== false ||
+      doc.email_on_welcome !== false ||
+      doc.shared_with_dietitians !== false ||
+      doc.shared_users_count !== 0 ||
+      doc.shared_user_groups_count !== 0
+    ) {
+      return { kind: "REVIEW", reason: "DOCUMENT_CONFLICT" };
+    }
+    matched = doc.id;
+  }
+  return matched
+    ? { kind: "CONFIRMED", externalDocumentId: matched }
+    : { kind: "ABSENT" };
+}
+
+async function intakeSummaryContext(
+  env: NodeJS.ProcessEnv,
+  input: HealthieIntakeSummaryInput,
+  transport: typeof fetch,
+) {
+  const content = intakeSummaryContent(input);
+  const type = env.HEALTHIE_DEMO_APPOINTMENT_TYPE_ID;
+  if (
+    env.HEALTHIE_INTAKE_SUMMARY_ENABLED !== "true" ||
+    env.COVERAGE_PROVIDER !== "mock" ||
+    !content ||
+    !identifier(type) ||
+    !validIntakeBooking(env, input.booking)
+  ) {
+    return null;
+  }
+  const scope = await intakeScope(env, transport);
+  if (!scope) return null;
+  const booked = await readIntakeBooking(scope, type, input.booking, transport);
+  if (
+    booked.kind !== "CONFIRMED" ||
+    booked.externalAppointmentId !== input.externalAppointmentId
+  ) {
+    return null;
+  }
+  return { scope, content };
+}
+
+// Only an independently confirmed private chart document is success.
+// An unconfirmed remote mutation cannot be automatically replayed.
+export async function reconcileHealthieIntakeSummary(
+  env: NodeJS.ProcessEnv,
+  input: HealthieIntakeSummaryInput,
+  transport: typeof fetch = fetch,
+): Promise<IntakeSummaryResult> {
+  const context = await intakeSummaryContext(env, input, transport);
+  if (!context) return { kind: "REVIEW", reason: "SCOPE_UNCONFIRMED" };
+  const result = await readIntakeSummary(
+    context.scope,
+    input,
+    context.content,
+    transport,
+  );
+  return result.kind === "ABSENT"
+    ? { kind: "REVIEW", reason: "WRITE_UNCONFIRMED" }
+    : result;
+}
+
+// Requires a committed, tenant-scoped summary dispatch reservation and a
+// result constructed from persisted verification evidence, never free text.
+export async function dispatchHealthieIntakeSummaryOnce(
+  env: NodeJS.ProcessEnv,
+  input: HealthieIntakeSummaryInput,
+  transport: typeof fetch = fetch,
+): Promise<IntakeSummaryResult> {
+  const context = await intakeSummaryContext(env, input, transport);
+  if (!context) return { kind: "REVIEW", reason: "SCOPE_UNCONFIRMED" };
+  const { scope, content } = context;
+  const before = await readIntakeSummary(scope, input, content, transport);
+  if (before.kind !== "ABSENT") return before;
+  await executeDocument(
+    scope.config,
+    createIntakeSummary,
+    {
+      input: {
+        rel_user_id: input.booking.policy.externalPatientId,
+        display_name: content.name,
+        description: content.summary,
+        metadata: content.metadata,
+        file_string:
+          "data:text/plain;base64," +
+          Buffer.from(content.summary, "utf8").toString("base64"),
+        include_in_charting: true,
+        share_with_rel: false,
+        org_level: false,
+        share_users: [],
+        provider_ids: [],
+      },
+    },
+    transport,
+  );
+  const after = await readIntakeSummary(scope, input, content, transport);
+  return after.kind === "ABSENT"
+    ? { kind: "REVIEW", reason: "WRITE_UNCONFIRMED" }
+    : after;
+}
