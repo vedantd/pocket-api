@@ -45,14 +45,16 @@ export function intakeHealthieFixture(startsAt) {
         return response({
           currentUser,
           userGroups: {
-            nodes: [{
-              id: "200",
-              name: "ClearCheck Synthetic Demo",
-              users_count: patients.length,
-              onboarding_flow_id: null,
-              recurring_forms_count: 0,
-              user: currentUser,
-            }],
+            nodes: [
+              {
+                id: "200",
+                name: "ClearCheck Synthetic Demo",
+                users_count: patients.length,
+                onboarding_flow_id: null,
+                recurring_forms_count: 0,
+                user: currentUser,
+              },
+            ],
             page_info: { has_next_page: false },
           },
         });
@@ -61,22 +63,24 @@ export function intakeHealthieFixture(startsAt) {
         return response({
           currentUser: {
             ...currentUser,
-            appointment_types: [{
-              id: "700",
-              name: "ClearCheck Synthetic PT",
-              is_group: false,
-              clients_can_book: false,
-              insurance_billing_enabled: false,
-              has_specific_appointment_settings: true,
-              available_contact_types: ["In Person"],
-              bookable_by_groups: true,
-              bookable_without_group: false,
-              bookable_groups: [{ id: "200" }],
-              form_requests_before_appointment: [],
-              form_requests_after_appointment: [],
-              form_requests_after_appointment_booking: [],
-              appointment_setting: settings,
-            }],
+            appointment_types: [
+              {
+                id: "700",
+                name: "ClearCheck Synthetic PT",
+                is_group: false,
+                clients_can_book: false,
+                insurance_billing_enabled: false,
+                has_specific_appointment_settings: true,
+                available_contact_types: ["In Person"],
+                bookable_by_groups: true,
+                bookable_without_group: false,
+                bookable_groups: [{ id: "200" }],
+                form_requests_before_appointment: [],
+                form_requests_after_appointment: [],
+                form_requests_after_appointment_booking: [],
+                appointment_setting: settings,
+              },
+            ],
           },
         });
       }
@@ -85,19 +89,24 @@ export function intakeHealthieFixture(startsAt) {
         assert.equal(variables.type, "700");
         return response({
           currentUser,
-          availableSlotsForRange: [{
-            user_id: "300",
-            date: startsAt,
-            length: 45,
-            appointment_id: null,
-            is_fully_booked: false,
-          }],
+          availableSlotsForRange: [
+            {
+              user_id: "300",
+              date: startsAt,
+              length: 45,
+              appointment_id: null,
+              is_fully_booked: false,
+            },
+          ],
         });
       }
       if (query.includes("ClearCheckIntakeRoster")) {
         return response({
           currentUser,
-          users: { nodes: patients, page_info: { has_next_page: false, end_cursor: null } },
+          users: {
+            nodes: patients,
+            page_info: { has_next_page: false, end_cursor: null },
+          },
         });
       }
       if (query.includes("query ClearCheckConnection")) {
@@ -107,7 +116,10 @@ export function intakeHealthieFixture(startsAt) {
         return response({ currentUser, user: { ...patients[0], policies } });
       }
       if (query.includes("ClearCheckIntakeBookingRead")) {
-        return response({ currentUser, user: { ...patients[0], appointments } });
+        return response({
+          currentUser,
+          user: { ...patients[0], appointments },
+        });
       }
       if (query.includes("query ClearCheckIntakeSummary")) {
         return response({
@@ -123,8 +135,11 @@ export function intakeHealthieFixture(startsAt) {
         assert.equal(input.last_name, "Doe");
         assert.equal(input.dob, "1971-01-01");
         const patient = {
-          ...input, id: "400", organization_id: "100",
-          is_patient: true, active: true,
+          ...input,
+          id: "400",
+          organization_id: "100",
+          is_patient: true,
+          active: true,
         };
         patients.push(patient);
         writes.push("patient");
@@ -138,13 +153,24 @@ export function intakeHealthieFixture(startsAt) {
         assert.equal(policy.num, "UHC123456");
         assert.equal(policy.holder_last, "Doe");
         policies.push({
-          id: "600", user_id: "400", num: policy.num, group_num: null,
+          id: "600",
+          user_id: "400",
+          num: policy.num,
+          group_num: null,
           holder_relationship: policy.holder_relationship,
-          holder_first: policy.holder_first, holder_last: policy.holder_last,
-          dob_to_use: policy.holder_dob, priority_type: policy.priority_type,
-          effective_start: null, effective_end: null, updated_at: null,
+          holder_first: policy.holder_first,
+          holder_last: policy.holder_last,
+          dob_to_use: policy.holder_dob,
+          priority_type: policy.priority_type,
+          effective_start: null,
+          effective_end: null,
+          updated_at: null,
           insurance_plan_id: "500",
-          insurance_plan: { id: "500", payer_id: "87726", payer_name: "Synthetic UHC" },
+          insurance_plan: {
+            id: "500",
+            payer_id: "87726",
+            payer_name: "Synthetic UHC",
+          },
         });
         writes.push("policy");
         return response({ updateClient: { user: patients[0], messages: [] } });
@@ -156,10 +182,17 @@ export function intakeHealthieFixture(startsAt) {
         assert.equal(input.insurance_billing_enabled, false);
         assert.equal(input.datetime, startsAt);
         const appointment = {
-          id: "800", organization_id: "100", user_id: 400,
-          other_party_id: 300, appointment_type_id: 700, date: startsAt,
-          length: 45, notes: input.notes, deleted_at: null,
-          is_group: false, pm_status: null,
+          id: "800",
+          organization_id: "100",
+          user_id: 400,
+          other_party_id: 300,
+          appointment_type_id: 700,
+          date: startsAt,
+          length: 45,
+          notes: input.notes,
+          deleted_at: null,
+          is_group: false,
+          pm_status: null,
         };
         appointments.push(appointment);
         writes.push("appointment");
@@ -173,15 +206,24 @@ export function intakeHealthieFixture(startsAt) {
         assert.match(input.description, /Stedi test-mode response/);
         assert.match(input.description, /Coverage result: ACTIVE/);
         documents.push({
-          id: "900", rel_user_id: input.rel_user_id,
-          display_name: input.display_name, description: input.description,
-          metadata: input.metadata, include_in_charting: true, shared: false,
-          shared_on_welcome: false, email_on_welcome: false,
-          shared_with_dietitians: false, shared_users_count: 0,
-          shared_user_groups_count: 0, owner: currentUser,
+          id: "900",
+          rel_user_id: input.rel_user_id,
+          display_name: input.display_name,
+          description: input.description,
+          metadata: input.metadata,
+          include_in_charting: true,
+          shared: false,
+          shared_on_welcome: false,
+          email_on_welcome: false,
+          shared_with_dietitians: false,
+          shared_users_count: 0,
+          shared_user_groups_count: 0,
+          owner: currentUser,
         });
         writes.push("summary");
-        return response({ createDocument: { document: { id: "900" }, messages: [] } });
+        return response({
+          createDocument: { document: { id: "900" }, messages: [] },
+        });
       }
       throw new Error("Unexpected fixture operation");
     },
