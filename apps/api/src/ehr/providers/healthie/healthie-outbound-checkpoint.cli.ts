@@ -20,7 +20,10 @@ async function main() {
     return;
   }
   if (env.GITHUB_OUTPUT) {
-    appendFileSync(env.GITHUB_OUTPUT, "service_date=" + result.serviceDate + "\n");
+    appendFileSync(
+      env.GITHUB_OUTPUT,
+      "service_date=" + result.serviceDate + "\n",
+    );
   }
 }
 
