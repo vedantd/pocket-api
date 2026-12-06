@@ -21,6 +21,10 @@ const {
   VerificationsService,
 } = require("../dist/verifications/verifications.service");
 
+const {
+  HealthieIntakeSummaryStore,
+} = require("../dist/ehr/providers/healthie/healthie-intake-summary-store");
+
 const url = process.env.TEST_DATABASE_URL;
 if (!url) throw new Error("TEST_DATABASE_URL is required");
 
@@ -385,12 +389,88 @@ test("patient write is reserved once and reconciled across restarts", async (t) 
     ).rowCount,
     0,
   );
+  const summaryStore = new HealthieIntakeSummaryStore(tenant);
+  const verificationId = checks[0].id;
+  const reserveSummary = (who = actor) =>
+    summaryStore.reserve(who, org, scope, verificationId, "type-1");
+  await assert.rejects(reserveSummary(), (error) => error.getStatus() === 409);
+  // Complete the synthetic verification fixture directly as the test
+  // administrator. The worker lifecycle is covered by its own tests.
+  await admin.transaction(async (client) => {
+    await client.query(
+      `UPDATE app.verifications SET execution_state = 'COMPLETED',
+         coverage_state = 'ACTIVE', finished_at = clock_timestamp(),
+         dispatch_started_at = clock_timestamp(), attempt_count = 1
+       WHERE organization_id = $1 AND id = $2`,
+      [org, verificationId],
+    );
+    await client.query(
+      `INSERT INTO app.verification_coverage_evidence
+         (organization_id,verification_id,provider)
+       VALUES ($1,$2,'MOCK')`,
+      [org, verificationId],
+    );
+  });
+  await assert.rejects(
+    reserveSummary(outsider),
+    (error) => error.getStatus() === 403,
+  );
+  const summaries = await Promise.all([reserveSummary(), reserveSummary()]);
+  const summary = summaries.find((r) => r.kind === "DISPATCH");
+  const summaryReplay = summaries.find((r) => r.kind === "RECONCILE");
+  assert.ok(summary);
+  assert.ok(summaryReplay);
+  assert.deepEqual(summary.input, summaryReplay.input);
+  assert.deepEqual(summary.input.booking, booking.input);
+  assert.equal(summary.input.verificationId, verificationId);
+  assert.equal(summary.input.coverageState, "ACTIVE");
+  assert.equal(summary.input.externalAppointmentId, "appointment-1");
+  const summaryRestarted = new HealthieIntakeSummaryStore(
+    new TenantDatabase(db),
+  );
+  await summaryRestarted.markReview(actor, org, scope, verificationId);
+  assert.deepEqual(await reserveSummary(), summaryReplay);
+  assert.equal(
+    await summaryRestarted.confirm(
+      actor,
+      org,
+      scope,
+      verificationId,
+      "type-1",
+      "document-1",
+    ),
+    true,
+  );
+  assert.deepEqual(await reserveSummary(), {
+    kind: "LINKED",
+    externalDocumentId: "document-1",
+  });
+  assert.equal(
+    await summaryRestarted.confirm(
+      actor,
+      org,
+      scope,
+      verificationId,
+      "type-1",
+      "document-2",
+    ),
+    false,
+  );
+  assert.equal(
+    (
+      await db.query(
+        "SELECT verification_id FROM app.ehr_intake_summary_dispatches",
+      )
+    ).rowCount,
+    0,
+  );
   await admin.query(
     "UPDATE app.appointments SET revision = revision + 1 WHERE organization_id = $1 AND id = $2",
     [org, appointmentId],
   );
   await assert.rejects(reserveBooking(), (error) => error.getStatus() === 409);
   await assert.rejects(reserveBooking(2), (error) => error.getStatus() === 409);
+  await assert.rejects(reserveSummary(), (error) => error.getStatus() === 409);
   await admin.query(
     "UPDATE app.insurance_policies SET enabled = false WHERE organization_id = $1 AND id = $2",
     [org, policyId],
