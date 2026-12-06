@@ -13,6 +13,10 @@ const {
   HealthieIntakePolicyStore,
 } = require("../dist/ehr/providers/healthie/healthie-intake-policy-store");
 
+const {
+  HealthieIntakeBookingStore,
+} = require("../dist/ehr/providers/healthie/healthie-intake-booking-store");
+
 const url = process.env.TEST_DATABASE_URL;
 if (!url) throw new Error("TEST_DATABASE_URL is required");
 
@@ -251,6 +255,102 @@ test("patient write is reserved once and reconciled across restarts", async (t) 
     ).rowCount,
     0,
   );
+  const bookingStore = new HealthieIntakeBookingStore(tenant);
+  const appointmentId = randomUUID();
+  const startsAt = new Date(
+    Math.ceil((Date.now() + 86400000) / 60000) * 60000,
+  ).toISOString();
+  await admin.query(
+    `INSERT INTO app.appointments
+       (organization_id,id,patient_id,policy_id,scheduled_at,time_zone,
+        service_date,service_type)
+     VALUES ($1,$2,$3,$4,$5::timestamptz,'America/New_York',
+        ($5::timestamptz AT TIME ZONE 'America/New_York')::date,'PT')`,
+    [org, appointmentId, patientId, policyId, startsAt],
+  );
+  const reserveBooking = (revision = 1, duration = 45, who = actor) =>
+    bookingStore.reserve(
+      who,
+      org,
+      scope,
+      appointmentId,
+      "type-1",
+      startsAt,
+      duration,
+      revision,
+    );
+  await assert.rejects(reserveBooking(), (error) => error.getStatus() === 409);
+  await admin.query(
+    `INSERT INTO app.ehr_service_mappings
+       (organization_id,connection_id,external_type_id,service_type,time_zone)
+     VALUES ($1,$2,'type-1','PT','America/New_York')`,
+    [org, scope.connectionId],
+  );
+  await assert.rejects(reserveBooking(2), (error) => error.getStatus() === 409);
+  const bookings = await Promise.all([reserveBooking(), reserveBooking()]);
+  const booking = bookings.find((r) => r.kind === "DISPATCH");
+  const bookingReplay = bookings.find((r) => r.kind === "RECONCILE");
+  assert.ok(booking);
+  assert.ok(bookingReplay);
+  assert.deepEqual(booking.input, bookingReplay.input);
+  assert.equal(booking.input.externalPolicyId, "policy-1");
+  assert.equal(booking.input.startsAt, startsAt);
+  await assert.rejects(
+    reserveBooking(1, 30),
+    (error) => error.getStatus() === 409,
+  );
+  await assert.rejects(
+    reserveBooking(1, 45, outsider),
+    (error) => error.getStatus() === 403,
+  );
+  const bookingRestarted = new HealthieIntakeBookingStore(
+    new TenantDatabase(db),
+  );
+  await bookingRestarted.markReview(
+    actor,
+    org,
+    scope,
+    booking.input.operationId,
+  );
+  assert.deepEqual(await reserveBooking(), bookingReplay);
+  assert.equal(
+    await bookingRestarted.confirm(
+      actor,
+      org,
+      scope,
+      booking.input.operationId,
+      "appointment-1",
+    ),
+    true,
+  );
+  assert.deepEqual(await reserveBooking(), {
+    kind: "LINKED",
+    externalAppointmentId: "appointment-1",
+  });
+  assert.equal(
+    await bookingRestarted.confirm(
+      actor,
+      org,
+      scope,
+      booking.input.operationId,
+      "appointment-2",
+    ),
+    false,
+  );
+  assert.equal(
+    (
+      await db.query(
+        "SELECT operation_id FROM app.ehr_intake_booking_dispatches",
+      )
+    ).rowCount,
+    0,
+  );
+  await admin.query(
+    "UPDATE app.appointments SET revision = revision + 1 WHERE organization_id = $1 AND id = $2",
+    [org, appointmentId],
+  );
+  await assert.rejects(reserveBooking(), (error) => error.getStatus() === 409);
+  await assert.rejects(reserveBooking(2), (error) => error.getStatus() === 409);
   await admin.query(
     "UPDATE app.insurance_policies SET enabled = false WHERE organization_id = $1 AND id = $2",
     [org, policyId],
