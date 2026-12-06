@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { withApi } from "../src/environment/api.mjs";
 import { createClient } from "../src/fixtures/client.mjs";
+import { webOrigin, withWeb } from "../src/environment/web.mjs";
 
 const require = createRequire(import.meta.url);
 const apiRoot = "../../../apps/api/dist/";
@@ -40,6 +41,60 @@ let checkpoint = "explicit sandbox authorization";
 function requireCheck(condition, label) {
   checkpoint = label;
   if (!condition) throw new Error("Checkpoint refused");
+}
+
+async function verifyBrowser(login, clinicId, id) {
+  const { chromium } = await import("playwright");
+  await withWeb(async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+      const context = await browser.newContext({
+        serviceWorkers: "block",
+        viewport: { width: 1440, height: 1000 },
+      });
+      context.setDefaultTimeout(15000);
+      await context.route("**/*", (route) =>
+        new URL(route.request().url()).origin === webOrigin
+          ? route.continue()
+          : route.abort(),
+      );
+      const page = await context.newPage();
+      let pageErrors = 0;
+      page.on("pageerror", () => {
+        pageErrors++;
+      });
+      await page.goto(webOrigin);
+      await page.getByLabel("Email", { exact: true }).fill(login.email);
+      await page.getByLabel("Password", { exact: true }).fill(login.password);
+      await page.getByRole("button", { name: "Sign in", exact: true }).click();
+      await page.getByRole("navigation", { name: "Workspace" }).waitFor();
+      const params = new URLSearchParams({
+        clinic: clinicId,
+        view: "verifications",
+        record: id,
+      });
+      const resultUrl = webOrigin + "/?" + params.toString();
+      await page.goto(resultUrl);
+      const detail = page.getByRole("region", { name: "Verification detail" });
+      await detail.getByText("STEDI", { exact: true }).waitFor();
+      await detail.getByText("2024-06-17", { exact: true }).waitFor();
+      await detail.locator('[data-state="ACTIVE"]').waitFor();
+      await page.reload();
+      await detail.getByText("STEDI", { exact: true }).waitFor();
+      await detail.locator('[data-state="ACTIVE"]').waitFor();
+      requireCheck(pageErrors === 0, "browser runtime errors");
+      const { mkdir } = await import("node:fs/promises");
+      const directory = new URL("../test-results/live-demo/", import.meta.url);
+      await mkdir(directory, { recursive: true });
+      await page.screenshot({
+        path: new URL("verified-result.png", directory).pathname,
+        fullPage: true,
+      });
+      console.log("Live persisted result in browser: PASS");
+    } finally {
+      await browser.close();
+    }
+  });
 }
 
 async function main() {
@@ -97,11 +152,16 @@ async function main() {
     "exact approved visit",
   );
   console.log("Healthie authenticated clinical read: PASS");
+  const browserEnabled = process.env.CLEARCHECK_LIVE_BROWSER === "true";
+  const login = {
+    email: "harness-" + randomUUID() + "@example.invalid",
+    password: "Synthetic-" + randomUUID(),
+  };
   checkpoint = "disposable database startup";
-  await withApi(async (context) => {
+  async function scenario(context) {
     const client = createClient(context);
     const outsider = createClient(context);
-    await client.register();
+    await client.register(login);
     await outsider.register();
     const actor = await (await client.request("/v1/auth/me")).json();
     const clinic = await (
@@ -264,6 +324,10 @@ async function main() {
       console.log(
         "Stedi worker, persisted result, tenant isolation and replay: PASS",
       );
+      if (browserEnabled) {
+        checkpoint = "live persisted browser result";
+        await verifyBrowser(login, clinic.id, id);
+      }
     } finally {
       await Promise.all([
         api.onApplicationShutdown(),
@@ -271,7 +335,11 @@ async function main() {
         owner.onApplicationShutdown(),
       ]);
     }
-  });
+  }
+  await withApi(
+    scenario,
+    browserEnabled ? { appOrigin: webOrigin, port: 3001 } : {},
+  );
   console.log("LIVE_HISTORICAL_LIFECYCLE_PASS");
 }
 

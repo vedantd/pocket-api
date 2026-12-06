@@ -34,9 +34,13 @@ export function createClient({ origin, appOrigin, mailbox }) {
     return response;
   }
 
-  async function register() {
-    const email = `harness-${randomUUID()}@example.invalid`;
-    const password = `Synthetic-${randomUUID()}`;
+  async function register({
+    email = `harness-${randomUUID()}@example.invalid`,
+    password = `Synthetic-${randomUUID()}`,
+  } = {}) {
+    if (!email.endsWith("@example.invalid")) {
+      throw new Error("Synthetic registration required");
+    }
     await request("/v1/auth/register", {
       method: "POST",
       body: { email },
