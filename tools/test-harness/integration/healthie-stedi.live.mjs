@@ -68,7 +68,10 @@ async function main() {
     ...env,
     HEALTHIE_API_KEY: process.env.HEALTHIE_API_KEY,
     ...(process.env.HEALTHIE_AUTHORIZATION_SHARD
-      ? { HEALTHIE_AUTHORIZATION_SHARD: process.env.HEALTHIE_AUTHORIZATION_SHARD }
+      ? {
+          HEALTHIE_AUTHORIZATION_SHARD:
+            process.env.HEALTHIE_AUTHORIZATION_SHARD,
+        }
       : {}),
   });
   const fixture = approvedHealthieFixture(env, [
@@ -88,7 +91,8 @@ async function main() {
     "cigna",
   );
   requireCheck(
-    acceptance.kind === "READY" && acceptance.eligibleAppointments === 1 &&
+    acceptance.kind === "READY" &&
+      acceptance.eligibleAppointments === 1 &&
       batch.appointments.length === 1,
     "exact approved visit",
   );
@@ -132,14 +136,23 @@ async function main() {
             `INSERT INTO app.ehr_connection_configurations
                (organization_id,connection_id,provider,environment,external_organization_id,credential_reference)
              VALUES ($1,$2,'healthie','sandbox',$3,$4)`,
-            [clinic.id, connectionId, externalOrganizationId, credentialReference],
+            [
+              clinic.id,
+              connectionId,
+              externalOrganizationId,
+              credentialReference,
+            ],
           );
           return { connectionId, credentialReference, externalOrganizationId };
         },
       );
       checkpoint = "observed mapping";
       const mapping = await confirmHealthieMapping(
-        tenant, actor.userId, clinic.id, scope, batch,
+        tenant,
+        actor.userId,
+        clinic.id,
+        scope,
+        batch,
         {
           externalPlanId: "528",
           sourcePayerId: "62308",
@@ -152,24 +165,30 @@ async function main() {
         },
       );
       requireCheck(mapping.kind === "CONFIRMED", "observed mapping");
-      const sync = () => syncHealthieSandbox(
-        tenant, actor.userId, clinic.id,
-        { connectionId: scope.connectionId, start, end },
-        env,
-        async (org, reference) => {
-          if (org !== clinic.id || reference !== scope.credentialReference) {
-            return null;
-          }
-          return credential;
-        },
-        verifications,
-        new Date(),
-      );
+      const sync = () =>
+        syncHealthieSandbox(
+          tenant,
+          actor.userId,
+          clinic.id,
+          { connectionId: scope.connectionId, start, end },
+          env,
+          async (org, reference) => {
+            if (org !== clinic.id || reference !== scope.credentialReference) {
+              return null;
+            }
+            return credential;
+          },
+          verifications,
+          new Date(),
+        );
       checkpoint = "authenticated sync and durable queue";
       const first = await sync();
       requireCheck(
-        first.kind === "COMPLETE" && first.total === 1 &&
-          first.imported === 1 && first.created === 1 && first.review === 0,
+        first.kind === "COMPLETE" &&
+          first.total === 1 &&
+          first.imported === 1 &&
+          first.created === 1 &&
+          first.review === 0,
         "authenticated sync and durable queue",
       );
       const jobs = await owner.query(
@@ -190,15 +209,20 @@ async function main() {
           WORKER_DATABASE_URL: context.database.workerUrl,
         },
         async (url, options) => {
-          if (calls !== 0 ||
-            url !== "https://healthcare.us.stedi.com/2026-06-01/eligibility-check") {
+          if (
+            calls !== 0 ||
+            url !==
+              "https://healthcare.us.stedi.com/2026-06-01/eligibility-check"
+          ) {
             throw new Error("Unexpected sandbox dispatch");
           }
           const request = JSON.parse(options.body);
-          if (request.payerId !== "62308" ||
+          if (
+            request.payerId !== "62308" ||
             request.provider.npi !== "1999999984" ||
             request.subscriber.memberId !== "23456789100" ||
-            request.encounter.dates.service.start !== "2024-06-17") {
+            request.encounter.dates.service.start !== "2024-06-17"
+          ) {
             throw new Error("Unexpected synthetic request");
           }
           calls++;
@@ -231,12 +255,15 @@ async function main() {
       checkpoint = "idempotent source replay";
       const replay = await sync();
       requireCheck(
-        replay.kind === "COMPLETE" && replay.created === 0 &&
+        replay.kind === "COMPLETE" &&
+          replay.created === 0 &&
           (await processNextCoverage(worker, selection)) === "IDLE" &&
           calls === 1,
         "idempotent source replay",
       );
-      console.log("Stedi worker, persisted result, tenant isolation and replay: PASS");
+      console.log(
+        "Stedi worker, persisted result, tenant isolation and replay: PASS",
+      );
     } finally {
       await Promise.all([
         api.onApplicationShutdown(),
