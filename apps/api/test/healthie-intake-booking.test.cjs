@@ -392,11 +392,7 @@ test("private mock summary is read back and reconciliation does not write", asyn
     expected,
   );
   assert.deepEqual(
-    await reconcileHealthieIntakeSummary(
-      summaryEnv,
-      summaryInput,
-      h.transport,
-    ),
+    await reconcileHealthieIntakeSummary(summaryEnv, summaryInput, h.transport),
     expected,
   );
   assert.equal(h.writes, 1);
