@@ -194,7 +194,7 @@ const appointmentsQuery = `query ClearCheckAppointmentPage(
     include_suborganizations: false, sort_by: "date_asc"
   ) {
     nodes {
-      id organization_id appointment_category appointment_type_id
+      id organization_id appointment_category appointment_type_id is_group
       user_id date updated_at deleted_at confirmed client_confirmed
       pm_status(check_for_client_cancel: true)
     }
@@ -332,7 +332,11 @@ function parseAppointmentNodes(
     if (outsideWindow && filterWindow) continue;
     if (
       outsideWindow ||
-      node.appointment_category !== "Individual" ||
+      !(
+        (node.appointment_category === "Individual" &&
+          (node.is_group === false || node.is_group === null)) ||
+        (node.appointment_category === null && node.is_group === false)
+      ) ||
       typeof node.appointment_type_id !== "number" ||
       !Number.isSafeInteger(node.appointment_type_id) ||
       node.appointment_type_id <= 0 ||
@@ -365,7 +369,7 @@ const patientAppointmentsQuery = `query ClearCheckPatientAppointments($patient: 
   user(id: $patient, or_current_user: false, clear_notifs: false) {
     id organization_id is_patient
     appointments {
-      id organization_id appointment_category appointment_type_id
+      id organization_id appointment_category appointment_type_id is_group
       user_id date updated_at deleted_at confirmed client_confirmed
       pm_status(check_for_client_cancel: true)
     }

@@ -18,6 +18,7 @@ const appointment = {
   id: "300",
   organization_id: "100",
   appointment_category: "Individual",
+  is_group: false,
   appointment_type_id: 12,
   user_id: 200,
   date: "2026-12-08T15:00:00Z",
@@ -89,6 +90,7 @@ test("Healthie appointment request is scoped and read-only", async () => {
       assert.match(body.query, /with_all_statuses: true/);
       assert.match(body.query, /include_suborganizations: false/);
       assert.match(body.query, /\bdeleted_at\b/);
+      assert.match(body.query, /\bis_group\b/);
       return json({
         currentUser: user,
         appointments: {
@@ -201,6 +203,7 @@ function patientTransport(nodes, options = {}) {
     assert.deepEqual(body.variables, { patient: "200" });
     assert.match(body.query, /user\(id: \$patient/);
     assert.match(body.query, /\bdeleted_at\b/);
+    assert.match(body.query, /\bis_group\b/);
     return json({
       currentUser: user,
       user: {
@@ -318,4 +321,32 @@ test("nested reader never converts a GraphQL error into an empty success", async
     },
   );
   assert.deepEqual(result, { kind: "REVIEW", reason: "GRAPHQL_REJECTED" });
+});
+
+test("nullable category requires explicit non-group evidence", async () => {
+  const result = await readHealthiePatientAppointmentPage(
+    config,
+    input,
+    patientTransport([{ ...appointment, appointment_category: null }]),
+  );
+  assert.equal(result.kind, "PAGE");
+  assert.equal(result.appointments.length, 1);
+  for (const fields of [
+    { appointment_category: null, is_group: true },
+    { appointment_category: null, is_group: null },
+    { appointment_category: null, is_group: undefined },
+    { appointment_category: "Individual", is_group: true },
+    { appointment_category: "Group", is_group: false },
+    { appointment_category: undefined, is_group: false },
+    { appointment_category: null, is_group: "false" },
+  ]) {
+    assert.deepEqual(
+      await readHealthiePatientAppointmentPage(
+        config,
+        input,
+        patientTransport([{ ...appointment, ...fields }]),
+      ),
+      { kind: "REVIEW", reason: "INVALID_RESPONSE" },
+    );
+  }
 });

@@ -25,3 +25,16 @@ Offline tests do not establish that the full nested query succeeds against
 Healthie staging. Repeat the approved clinical-read and combined preflight
 before enabling local synchronization. Stedi date acceptance and its
 separate queue gate remain unchanged. No extra live calls are made by CI.
+
+## Nullable category
+
+The pinned Appointment schema documents both nullable appointment_category
+and is_group. A null category is supported only when the appointment itself
+explicitly reports is_group=false. A group, missing or ambiguous group
+evidence for a null category, and contradictory classifications are refused.
+This does not relax identity, revision, deletion or status validation.
+No external appointment is mutated. The actual fixture's is_group value
+still requires authenticated acceptance.
+
+Reference:
+https://docs.gethealthie.com/reference/2025-11-30/objects/appointment
