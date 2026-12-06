@@ -65,7 +65,10 @@ test("reads the complete roster with at most three concurrent patient reads", as
     },
   });
   assert.equal(peak, 3);
-  assert.deepEqual(result, { kind: "COHORT", batches: ids.map((id) => batch(id)) });
+  assert.deepEqual(result, {
+    kind: "COHORT",
+    batches: ids.map((id) => batch(id)),
+  });
 });
 
 test("cohort never returns partial clinical results after a failed read", async () => {
