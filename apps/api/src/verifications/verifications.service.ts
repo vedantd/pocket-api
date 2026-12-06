@@ -777,7 +777,9 @@ export class VerificationsService {
           !appointment ||
           appointment.revision !== 1 ||
           patient.revision !== 1 ||
-          !(healthie.intake && healthie.allowStediSandbox ? stedi : mock || stedi) ||
+          !(healthie.intake && healthie.allowStediSandbox
+            ? stedi
+            : mock || stedi) ||
           policy.relationship !== "self" ||
           policy.group_number !== null ||
           (policy.subscriber_first_name !== null &&
