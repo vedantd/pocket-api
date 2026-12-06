@@ -34,22 +34,39 @@ export class Database implements OnApplicationShutdown {
   ): Promise<T> {
     const client = await this.pool.connect();
     let discard = false;
+    let connectionError: Error | undefined;
+    // pg-pool handles idle client errors, but a checked-out transaction
+    // owns its client until release. A disconnect between queries must
+    // not become an unhandled EventEmitter error or permit a later commit.
+    const onError = (error: Error) => {
+      connectionError = error;
+      discard = true;
+    };
+    client.on("error", onError);
     try {
       await client.query("BEGIN");
       const result = await operation(client);
+      if (connectionError) throw connectionError;
       await client.query("COMMIT");
+      if (connectionError) throw connectionError;
       return result;
     } catch (error) {
-      try {
-        await client.query("ROLLBACK");
-      } catch {
-        discard = true;
+      if (!discard) {
+        try {
+          await client.query("ROLLBACK");
+        } catch {
+          discard = true;
+        }
       }
       // A transport error during COMMIT can leave the outcome unknown.
       // Callers must not blindly retry a non-idempotent operation.
       throw error;
     } finally {
-      client.release(discard);
+      try {
+        client.release(discard);
+      } finally {
+        client.removeListener("error", onError);
+      }
     }
   }
 
