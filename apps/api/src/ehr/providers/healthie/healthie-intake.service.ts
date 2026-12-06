@@ -9,9 +9,14 @@ import { TenantDatabase } from "../../../database/tenant-database";
 import { listHealthieIntakeSlots } from "./healthie.client";
 import { readHealthieConnectionScope } from "./healthie-context";
 import { createHealthieSandboxCredentialResolver } from "./healthie-credential";
+import { captureHealthieIntake } from "./healthie-intake-capture";
 import { exportHealthieIntakeBooking } from "./healthie-intake-booking";
 import { prepareHealthieIntakeCoverage } from "./healthie-intake-coverage";
-import type { IntakeBookDto, IntakeWindowDto } from "./healthie-intake.dto";
+import type {
+  IntakeBookDto,
+  IntakeCaptureDto,
+  IntakeWindowDto,
+} from "./healthie-intake.dto";
 import { exportHealthieIntakeSummary } from "./healthie-intake-summary";
 import { HEALTHIE_LOCAL_ENV } from "./healthie-local.service";
 
@@ -42,6 +47,8 @@ interface IntakeStatusRow {
   coverage_state: string | null;
   context_current: boolean;
   appointment_revision: number;
+  duration_minutes: number;
+  scheduled_at: Date;
 }
 
 @Injectable()
@@ -141,6 +148,11 @@ export class HealthieIntakeService {
     return result;
   }
 
+  async capture(actor: string, org: string, input: IntakeCaptureDto) {
+    const scope = await this.scope(actor, org);
+    return captureHealthieIntake(this.tenant, actor, org, scope, input);
+  }
+
   async prepare(actor: string, org: string, appointmentId: string) {
     const scope = await this.scope(actor, org);
     // Resolve exactly one approved mock plan from persisted tenant mappings.
@@ -189,7 +201,7 @@ export class HealthieIntakeService {
         `SELECT d.state AS patient_state,k.state AS policy_state,
                 b.state AS booking_state,s.state AS summary_state,
                 v.id AS verification_id,v.execution_state,v.coverage_state,
-                a.revision AS appointment_revision,
+                a.revision AS appointment_revision,c.duration_minutes,a.scheduled_at,
                 (a.status = 'scheduled' AND a.revision = v.appointment_revision
                  AND a.policy_id = v.policy_id AND a.patient_id = v.patient_id
                  AND p.revision = v.patient_revision AND i.enabled
@@ -199,6 +211,9 @@ export class HealthieIntakeService {
                    (b.appointment_id = a.id AND b.appointment_revision = a.revision))) IS TRUE
                    AS context_current
          FROM app.appointments a
+         JOIN app.ehr_intake_captures c
+           ON c.organization_id = a.organization_id AND c.appointment_id = a.id
+           AND c.connection_id = $2 AND c.policy_id = a.policy_id
          JOIN app.patients p ON p.organization_id = a.organization_id AND p.id = a.patient_id
          JOIN app.insurance_policies i ON i.organization_id = a.organization_id AND i.id = a.policy_id
          LEFT JOIN app.ehr_intake_patient_dispatches d
@@ -233,6 +248,8 @@ export class HealthieIntakeService {
         summary: row.summary_state ?? "NOT_STARTED",
         contextCurrent: row.context_current,
         appointmentRevision: row.appointment_revision,
+        durationMinutes: row.duration_minutes,
+        startsAt: row.scheduled_at.toISOString(),
         verification: row.verification_id
           ? {
               id: row.verification_id,
@@ -251,6 +268,8 @@ export class HealthieIntakeService {
       input.confirmedByStaff !== true ||
       !status.contextCurrent ||
       status.appointmentRevision !== input.revision ||
+      status.durationMinutes !== input.durationMinutes ||
+      status.startsAt !== new Date(input.startsAt).toISOString() ||
       status.verification?.id !== input.verificationId ||
       status.verification.executionState !== "COMPLETED"
     ) {
