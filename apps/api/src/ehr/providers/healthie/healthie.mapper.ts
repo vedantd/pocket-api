@@ -61,6 +61,7 @@ export function normalizeHealthieVisit(
     policies.some(
       (policy) =>
         policy.externalId === "458640" &&
+        policy.sourcePriority === "primary" &&
         policy.externalPlanId === "528" &&
         policy.sourcePayerId === "62308" &&
         matchesStediSyntheticCoverage(
