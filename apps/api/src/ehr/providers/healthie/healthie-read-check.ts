@@ -63,8 +63,8 @@ export async function collectHealthieSandboxBatch(
   config: HealthieSandboxConfig,
   input: ReadInput,
   source: HealthieBatchReaders = readers,
+  signal = AbortSignal.timeout(45000),
 ): Promise<HealthieReadBatch> {
-  const signal = AbortSignal.timeout(45000);
   const context = await source.patient(config, input, signal);
   if (context.kind !== "READ") return context;
   if (
