@@ -101,3 +101,21 @@ real KEDA backlog exercise, security audit and outstanding live gates.
 ## Release record
 
 For each candidate record the commit SHA, workflow/run link, environment, scenario, expected/observed outcome and unresolved failures. Distinguish skipped, not run, failed and passed. A missing status is not a pass. Do not use a prior commit's green checks to approve a different candidate without verifying the actual merge checks.
+
+## Consolidated exact-candidate gate
+
+The **Consolidated offline release validation** workflow runs the existing
+quality, browser/database harness, containers, local Kubernetes, Terraform,
+dependency audit, cloud rendering and three AWS operator-tool suites against
+one candidate. It also checks the local environment-loader regression.
+The evidence job requires every gate to succeed and records the exact SHA in
+the run summary. No provider credentials, AWS access, publishing or cloud
+mutations are involved.
+
+The workflow runs on changes to its orchestrator and can be dispatched on
+main after merging the final candidate. A pull-request run validates the
+GitHub-generated merge candidate; a manual main run validates the exact
+main revision selected by that dispatch. Use the latter for release evidence.
+Neither successful offline run nor a successful individual PR is a substitute
+for final browser acceptance, authenticated Healthie/Stedi acceptance, or an
+operator-approved cloud deployment.
