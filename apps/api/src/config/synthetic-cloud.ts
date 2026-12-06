@@ -55,8 +55,7 @@ export function readReviewerEmails(
     new Set(emails).size !== emails.length ||
     emails.some(
       (email) =>
-        email.length > 254 ||
-        !/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(email),
+        email.length > 254 || !/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(email),
     )
   ) {
     throw new Error("Explicit bounded reviewer email allowlist required");
