@@ -32,21 +32,25 @@ function page(nodes, next = null, org = "org") {
 
 test("demo discovery returns a complete paginated roster of IDs", async () => {
   let calls = 0;
-  const result = await readHealthieDemoRoster(config, input, async (url, req) => {
-    assert.equal(url, "https://staging-api.gethealthie.com/graphql");
-    assert.equal(req.redirect, "error");
-    const { query, variables } = JSON.parse(req.body);
-    assert.match(query, /group_id: \$group/);
-    assert.match(query, /include_suborg_patients: false/);
-    assert.equal(variables.group, "demo");
-    calls++;
-    if (calls === 1) {
-      assert.equal(variables.after, null);
-      return page([user("2")], "cursor1");
-    }
-    assert.equal(variables.after, "cursor1");
-    return page([user("1")]);
-  });
+  const result = await readHealthieDemoRoster(
+    config,
+    input,
+    async (url, req) => {
+      assert.equal(url, "https://staging-api.gethealthie.com/graphql");
+      assert.equal(req.redirect, "error");
+      const { query, variables } = JSON.parse(req.body);
+      assert.match(query, /group_id: \$group/);
+      assert.match(query, /include_suborg_patients: false/);
+      assert.equal(variables.group, "demo");
+      calls++;
+      if (calls === 1) {
+        assert.equal(variables.after, null);
+        return page([user("2")], "cursor1");
+      }
+      assert.equal(variables.after, "cursor1");
+      return page([user("1")]);
+    },
+  );
   assert.equal(calls, 2);
   assert.deepEqual(result, { kind: "ROSTER", patientIds: ["1", "2"] });
 });
