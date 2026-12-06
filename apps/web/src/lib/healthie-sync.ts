@@ -2,14 +2,52 @@ import { ApiError, apiRequest, clinicPath } from "./api.ts";
 
 export type SyncReadiness = "READY" | "DISABLED" | "UNAVAILABLE";
 
+const reviewLabels: Readonly<Record<string, string>> = {
+  PATIENT_INVALID: "Patient details are incomplete or invalid.",
+  COVERAGE_UNSUPPORTED: "Insurance details require review.",
+  PAYER_UNMAPPED: "The source insurance plan has no supported mapping.",
+  APPOINTMENT_UNSUPPORTED: "The appointment is not eligible for automatic import.",
+  SERVICE_UNMAPPED: "The appointment type has no service mapping.",
+  TIME_ZONE_INVALID: "The service mapping time zone is invalid.",
+  SOURCE_REVISION_MISSING: "The source revision is missing.",
+  SOURCE_REVISION_REJECTED: "The source revision is stale or invalid.",
+  SOURCE_HISTORY_MISSING: "The existing source history is incomplete.",
+  SOURCE_APPOINTMENT_REVIEW: "An appointment change requires review.",
+  SOURCE_CLINICAL_REVIEW: "A clinical source change requires review.",
+  ELIGIBILITY_PROVIDER_UNSUPPORTED: "The configured eligibility provider cannot process this fixture.",
+  CLINICAL_CONFLICT: "Clinical data or automatic coverage conflicts prevented this import.",
+  FIXTURE_INCOMPLETE: "The approved fixture has incomplete clinical data.",
+  FIXTURE_NOT_APPROVED: "The approved fixture configuration does not match.",
+  CREDENTIAL_UNAVAILABLE: "The sandbox credential is unavailable.",
+  SYNC_BUSY: "A synchronization operation is already running or cooling down.",
+  AUTH_REJECTED: "Healthie rejected the sandbox credentials.",
+  RATE_LIMITED: "Healthie temporarily limited requests.",
+  HTTP_REJECTED: "Healthie rejected the read request.",
+  GRAPHQL_REJECTED: "Healthie could not complete the clinical read.",
+  INVALID_RESPONSE: "Healthie returned an unsupported clinical response.",
+  TRANSPORT_FAILURE: "The Healthie connection could not complete.",
+  SCOPE_MISMATCH: "The source scope did not match the approved fixture.",
+  INVALID_INPUT: "The approved read window or fixture is invalid.",
+  PAGINATION_LIMIT: "The approved read exceeded the page limit.",
+  PAGINATION_CONFLICT: "The source returned inconsistent pages.",
+};
+
+export function syncReviewLabel(reason: unknown): string | undefined {
+  return typeof reason === "string" && Object.hasOwn(reviewLabels, reason)
+    ? reviewLabels[reason]
+    : undefined;
+}
+
 export type SyncResult =
-  | { kind: "DISABLED" | "UNAVAILABLE" | "REVIEW" }
+  | { kind: "DISABLED" | "UNAVAILABLE" }
+  | { kind: "REVIEW"; reason?: string }
   | {
       kind: "COMPLETE" | "INTERRUPTED";
       total: number;
       imported: number;
       created: number;
       review: number;
+      reviewReasons?: { reason: string; count: number }[];
     };
 
 function record(value: unknown): Record<string, unknown> {
@@ -34,9 +72,12 @@ function count(value: unknown): number {
 export function parseSyncResult(value: unknown): SyncResult {
   const raw = record(value);
   const kind = raw.kind;
-  if (kind === "REVIEW" || kind === "DISABLED" || kind === "UNAVAILABLE") {
-    return { kind };
+  if (kind === "REVIEW") {
+    return typeof raw.reason === "string" && syncReviewLabel(raw.reason)
+      ? { kind, reason: raw.reason }
+      : { kind };
   }
+  if (kind === "DISABLED" || kind === "UNAVAILABLE") return { kind };
   if (kind !== "COMPLETE" && kind !== "INTERRUPTED") throw new ApiError(502);
   const total = count(raw.total);
   const imported = count(raw.imported);
@@ -49,7 +90,33 @@ export function parseSyncResult(value: unknown): SyncResult {
   ) {
     throw new ApiError(502);
   }
-  return { kind, total, imported, created, review };
+  const result: Extract<SyncResult, { kind: "COMPLETE" | "INTERRUPTED" }> = {
+    kind, total, imported, created, review,
+  };
+  if (raw.reviewReasons === undefined) return result;
+  if (!Array.isArray(raw.reviewReasons) || raw.reviewReasons.length > 100) {
+    throw new ApiError(502);
+  }
+  const seen = new Set<string>();
+  let sum = 0;
+  const reasons: { reason: string; count: number }[] = [];
+  for (const item of raw.reviewReasons) {
+    const entry = record(item);
+    const n = count(entry.count);
+    if (
+      typeof entry.reason !== "string" ||
+      !syncReviewLabel(entry.reason) ||
+      n === 0 ||
+      seen.has(entry.reason)
+    ) {
+      throw new ApiError(502);
+    }
+    seen.add(entry.reason);
+    sum += n;
+    reasons.push({ reason: entry.reason, count: n });
+  }
+  if (sum !== review) throw new ApiError(502);
+  return { ...result, reviewReasons: reasons };
 }
 
 export interface SyncConfiguration {
