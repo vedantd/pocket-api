@@ -42,7 +42,9 @@ async function main() {
 
 if (require.main === module) {
   void main().catch(() => {
-    console.error("Healthie seed refused or failed. If execution was requested, reconcile the group before retrying.");
+    console.error(
+      "Healthie seed refused or failed. If execution was requested, reconcile the group before retrying.",
+    );
     process.exitCode = 1;
   });
 }
