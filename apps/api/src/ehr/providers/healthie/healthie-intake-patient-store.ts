@@ -118,7 +118,9 @@ export class HealthieIntakePatientStore {
         !/^[A-Za-z]{1,40}$/.test(local.first_name) ||
         local.source_review_required
       ) {
-        throw new ConflictException("Only approved synthetic intake is supported");
+        throw new ConflictException(
+          "Only approved synthetic intake is supported",
+        );
       }
       const inserted = await c.query<DispatchRow>(
         `INSERT INTO app.ehr_intake_patient_dispatches
@@ -170,9 +172,7 @@ export class HealthieIntakePatientStore {
     if (!/^[A-Za-z0-9.-]{1,64}$/.test(externalPatientId)) return false;
     return this.tenant.run(actor, org, "clinic:write", async (c) => {
       await this.lockScope(c, org, scope);
-      const dispatch = await c.query<
-        DispatchRow & { patient_id: string }
-      >(
+      const dispatch = await c.query<DispatchRow & { patient_id: string }>(
         `SELECT patient_id,${fields} FROM app.ehr_intake_patient_dispatches
          WHERE organization_id = $1 AND connection_id = $2
            AND operation_id = $3 FOR UPDATE`,
@@ -183,7 +183,10 @@ export class HealthieIntakePatientStore {
       if (row.state === "CONFIRMED") {
         return row.external_patient_id === externalPatientId;
       }
-      const patient = await c.query<{ revision: number; source_review_required: boolean }>(
+      const patient = await c.query<{
+        revision: number;
+        source_review_required: boolean;
+      }>(
         `SELECT revision,source_review_required FROM app.patients
          WHERE organization_id = $1 AND id = $2 FOR NO KEY UPDATE`,
         [org, row.patient_id],
