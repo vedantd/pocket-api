@@ -21,21 +21,24 @@ test("production database requires certificate and hostname verification", () =>
 
 test("rollback failure discards the checked-out connection", async (t) => {
   const { Pool } = require("pg");
+  const { EventEmitter } = require("node:events");
   const { Database } = require("../dist/database/database");
   const db = new Database(base);
   t.after(() => db.onApplicationShutdown());
   const original = new Error("operation failed");
   const commands = [];
   let discarded;
-  t.mock.method(Pool.prototype, "connect", async () => ({
-    query: async (sql) => {
-      commands.push(sql);
-      if (sql === "ROLLBACK") throw new Error("connection lost");
-    },
-    release: (destroy) => {
-      discarded = destroy;
-    },
-  }));
+  t.mock.method(Pool.prototype, "connect", async () =>
+    Object.assign(new EventEmitter(), {
+      query: async (sql) => {
+        commands.push(sql);
+        if (sql === "ROLLBACK") throw new Error("connection lost");
+      },
+      release: (destroy) => {
+        discarded = destroy;
+      },
+    }),
+  );
   await assert.rejects(
     db.transaction(async () => {
       throw original;
