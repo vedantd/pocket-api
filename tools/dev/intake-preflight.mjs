@@ -65,7 +65,11 @@ export async function runIntakePreflight(env, adapters, now = new Date()) {
   ) {
     return { kind: "REVIEW", checkpoint: "HEALTHIE_NOTIFICATION_SETTINGS" };
   }
-  const result = await adapters.listHealthieIntakeSlots(healthieEnv, start, end);
+  const result = await adapters.listHealthieIntakeSlots(
+    healthieEnv,
+    start,
+    end,
+  );
   const slot = result.kind === "SLOTS" ? result.slots[0] : null;
   if (!slot) {
     return { kind: "REVIEW", checkpoint: "HEALTHIE_AVAILABILITY" };
@@ -89,9 +93,7 @@ export async function runIntakePreflight(env, adapters, now = new Date()) {
 }
 
 async function main() {
-  const healthie = require(
-    "../../apps/api/dist/ehr/providers/healthie/healthie.client.js",
-  );
+  const healthie = require("../../apps/api/dist/ehr/providers/healthie/healthie.client.js");
   const stedi = require("../../apps/api/dist/worker/stedi-sandbox-check.js");
   const readOnly = async (url, options) => {
     const body = JSON.parse(options.body);
@@ -130,7 +132,10 @@ async function main() {
   if (result.kind !== "PREFLIGHT_PASSED") process.exitCode = 1;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
   await main().catch(() => {
     console.error("Intake preflight refused; no success asserted.");
     process.exitCode = 1;
