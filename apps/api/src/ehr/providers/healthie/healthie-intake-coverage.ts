@@ -25,7 +25,11 @@ export async function prepareHealthieIntakeCoverage(
     } as const;
   }
   if (stedi && plan !== env.HEALTHIE_INTAKE_STEDI_PLAN_ID) {
-    return { kind: "REVIEW", stage: "COVERAGE", reason: "PLAN_UNCONFIRMED" } as const;
+    return {
+      kind: "REVIEW",
+      stage: "COVERAGE",
+      reason: "PLAN_UNCONFIRMED",
+    } as const;
   }
   const context = await tenant.run(
     actor,
