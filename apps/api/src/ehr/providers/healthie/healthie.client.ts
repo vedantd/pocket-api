@@ -1308,3 +1308,187 @@ export async function inspectHealthieSeedReadiness(
       type.available_contact_types.includes("In Person"),
   } as const;
 }
+
+const demoTypeName = "ClearCheck Synthetic PT";
+const demoTypeSettings = {
+  appointment_type_reminder_override: true,
+  send_booking_notice: false,
+  send_reminder_four_days_before: false,
+  send_reminder_three_days_before: false,
+  send_reminder_two_days_before: false,
+  send_reminder_one_day_before: false,
+  send_reminder_two_hours_before: false,
+  send_reminder_one_hour_before: false,
+  send_text_reminder_four_days_before: false,
+  send_text_reminder_three_days_before: false,
+  send_text_reminder_two_days_before: false,
+  send_text_reminder_one_day_before: false,
+  send_text_reminder_two_hours_before: false,
+  send_text_reminder_one_hour_before: false,
+  send_appointment_update_email: false,
+  send_appointment_cancellation_email: false,
+  send_embeddable_appt_creator_email: false,
+  charge_for_occurred_appts: false,
+  invoice_clients_without_payment_method: false,
+  use_client_credit_system: false,
+};
+const demoTypeQuery = `query ClearCheckDemoType {
+  currentUser {
+    id organization_id
+    appointment_types {
+      id name
+    }
+  }
+}`;
+const demoTypeDetailQuery = `query ClearCheckDemoTypeDetail($type: ID!) {
+  currentUser {
+    id organization_id
+    appointment_types(appointment_type_ids: [$type]) {
+      id name is_group clients_can_book insurance_billing_enabled
+      available_contact_types has_specific_appointment_settings
+      bookable_by_groups bookable_groups { id } bookable_without_group
+      form_requests_before_appointment { id }
+      form_requests_after_appointment { id }
+      form_requests_after_appointment_booking { id }
+      appointment_setting {
+        ${Object.keys(demoTypeSettings).join(" ")}
+      }
+    }
+  }
+}`;
+const createDemoTypeMutation = `mutation ClearCheckCreateDemoType($input: createAppointmentTypeInput!) {
+  createAppointmentType(input: $input) {
+    appointmentType { id name }
+    messages { field }
+  }
+}`;
+
+// Create only a new dedicated, non-self-bookable appointment type; never
+// change provider-wide preferences or existing appointment types.
+export async function ensureHealthieDemoType(
+  env: NodeJS.ProcessEnv,
+  transport: typeof fetch = fetch,
+) {
+  if (
+    env.HEALTHIE_DEMO_CREATE_TYPE !== "true" ||
+    env.HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED !== "true" ||
+    env.HEALTHIE_SYNTHETIC_ORGANIZATION_ID !== "451652"
+  ) {
+    throw new Error("Explicit approved synthetic type creation required");
+  }
+  const config = readHealthieSandboxConfig(env);
+  const organizationId = env.HEALTHIE_SYNTHETIC_ORGANIZATION_ID;
+  const group = await discoverHealthieSeedGroup(
+    config,
+    organizationId,
+    transport,
+  );
+  if (
+    group.kind !== "GROUP_FOUND" ||
+    !group.empty ||
+    !group.onboardingDisabled ||
+    !group.recurringFormsDisabled
+  ) {
+    throw new Error("Empty isolated synthetic group required");
+  }
+  async function lookup(): Promise<string | null> {
+    const response = await executeDocument(config, demoTypeQuery, {}, transport);
+    const current =
+      response.kind === "DATA" ? object(response.data.currentUser) : undefined;
+    if (
+      current?.id !== group.providerId ||
+      current.organization_id !== organizationId ||
+      !Array.isArray(current.appointment_types) ||
+      current.appointment_types.length > 200
+    ) {
+      throw new Error("Type discovery refused");
+    }
+    const matching = current.appointment_types
+      .map(object)
+      .filter((type) => type?.name === demoTypeName);
+    if (matching.length === 0) return null;
+    if (matching.length !== 1 || !identifier(matching[0]?.id)) {
+      throw new Error("Ambiguous demo appointment type");
+    }
+    return matching[0].id;
+  }
+  let typeId = await lookup();
+  const existed = typeId !== null;
+  if (!typeId) {
+    const response = await executeDocument(
+      config,
+      createDemoTypeMutation,
+      {
+        input: {
+          name: demoTypeName,
+          length: 45,
+          pricing: "0",
+          is_group: false,
+          clients_can_book: false,
+          insurance_billing_enabled: false,
+          contact_type_overrides: ["in_person"],
+          specific_groups: true,
+          bookable_by_groups: true,
+          bookable_group_ids: [group.groupId],
+          bookable_without_group: false,
+          provider_ids_for_appt_type_connections: [group.providerId],
+          appointment_setting: demoTypeSettings,
+        },
+      },
+      transport,
+    );
+    // Independently reconcile even if the response was lost; no retry.
+    typeId = await lookup();
+    if (!typeId) {
+      return {
+        kind: "REVIEW",
+        reason:
+          response.kind === "REVIEW" ? response.reason : "TYPE_NOT_CREATED",
+      } as const;
+    }
+  }
+  const response = await executeDocument(
+    config,
+    demoTypeDetailQuery,
+    { type: typeId },
+    transport,
+  );
+  if (response.kind !== "DATA") return response;
+  const current = object(response.data.currentUser);
+  const types = current?.appointment_types;
+  const type =
+    Array.isArray(types) && types.length === 1 ? object(types[0]) : undefined;
+  const settings = object(type?.appointment_setting);
+  const groups = type?.bookable_groups;
+  if (
+    current?.id !== group.providerId ||
+    current.organization_id !== organizationId ||
+    type?.id !== typeId ||
+    type.name !== demoTypeName ||
+    type.is_group !== false ||
+    type.clients_can_book !== false ||
+    type.insurance_billing_enabled !== false ||
+    type.has_specific_appointment_settings !== true ||
+    !Array.isArray(type.available_contact_types) ||
+    !type.available_contact_types.some(
+      (value) => value === "In Person" || value === "In-Person",
+    ) ||
+    type.bookable_by_groups !== true ||
+    type.bookable_without_group !== false ||
+    !Array.isArray(groups) ||
+    groups.length !== 1 ||
+    object(groups[0])?.id !== group.groupId ||
+    ![
+      type.form_requests_before_appointment,
+      type.form_requests_after_appointment,
+      type.form_requests_after_appointment_booking,
+    ].every((forms) => Array.isArray(forms) && forms.length === 0) ||
+    !settings ||
+    !Object.entries(demoTypeSettings).every(
+      ([key, value]) => settings[key] === value,
+    )
+  ) {
+    return { kind: "REVIEW", reason: "TYPE_CONFIGURATION_UNCONFIRMED" } as const;
+  }
+  return { kind: "TYPE_READY", existed, typeId } as const;
+}
