@@ -1,5 +1,6 @@
 export type WorkspaceView =
   | "today"
+  | "intake"
   | "verifications"
   | "eligibility"
   | "benefits"
@@ -16,6 +17,7 @@ export type WorkspaceRoute =
 
 const views: readonly WorkspaceView[] = [
   "today",
+  "intake",
   "verifications",
   "eligibility",
   "benefits",
@@ -31,6 +33,7 @@ const uuid =
 
 function supportsRecord(view: WorkspaceView): boolean {
   return [
+    "intake",
     "patients",
     "verifications",
     "eligibility",
