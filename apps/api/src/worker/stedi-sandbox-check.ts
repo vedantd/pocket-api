@@ -1,9 +1,7 @@
 import { selectStediSyntheticFixture } from "../verifications/stedi-synthetic-fixture";
 import type { StediDiagnosticSink } from "./stedi-coverage";
 import type { CoverageProviderRequest } from "./coverage-provider";
-import {
-  StediSandboxCoverageProvider,
-} from "./stedi-sandbox-coverage-provider";
+import { StediSandboxCoverageProvider } from "./stedi-sandbox-coverage-provider";
 
 export type SandboxCheckResult =
   | "ACTIVE"
