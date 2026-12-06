@@ -607,7 +607,6 @@ test("CC-HEALTHIE-STEDI-001: mapped clinical sync reaches real worker and tenant
         cignaDetail,
       );
       await outsider.request(cignaPath, { expected: 403 });
-
     } finally {
       await Promise.all([
         api.onApplicationShutdown(),
