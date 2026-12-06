@@ -68,7 +68,8 @@ export class HealthieIntakeService {
       this.env.HEALTHIE_INTAKE_WRITE_ENABLED !== "true" ||
       this.env.HEALTHIE_DEMO_NOTIFICATIONS_ISOLATED !== "true" ||
       this.env.HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED !== "true" ||
-      (this.env.COVERAGE_PROVIDER !== "mock" && !allowIntakeStediSandbox(this.env))
+      (this.env.COVERAGE_PROVIDER !== "mock" &&
+        !allowIntakeStediSandbox(this.env))
     ) {
       throw new ConflictException("Synthetic intake is unavailable");
     }
@@ -103,7 +104,8 @@ export class HealthieIntakeService {
       this.env.HEALTHIE_INTAKE_WRITE_ENABLED !== "true" ||
       this.env.HEALTHIE_DEMO_NOTIFICATIONS_ISOLATED !== "true" ||
       this.env.HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED !== "true" ||
-      (this.env.COVERAGE_PROVIDER !== "mock" && !allowIntakeStediSandbox(this.env))
+      (this.env.COVERAGE_PROVIDER !== "mock" &&
+        !allowIntakeStediSandbox(this.env))
     ) {
       throw new ConflictException("Synthetic intake is unavailable");
     }
@@ -116,7 +118,8 @@ export class HealthieIntakeService {
       this.env.HEALTHIE_INTAKE_WRITE_ENABLED !== "true" ||
       !this.env.HEALTHIE_LOCAL_CREDENTIAL_REFERENCE ||
       this.env.HEALTHIE_LOCAL_ORGANIZATION_ID !== org ||
-      (this.env.COVERAGE_PROVIDER !== "mock" && !allowIntakeStediSandbox(this.env))
+      (this.env.COVERAGE_PROVIDER !== "mock" &&
+        !allowIntakeStediSandbox(this.env))
     ) {
       return { kind: "UNAVAILABLE" } as const;
     }
@@ -185,7 +188,10 @@ export class HealthieIntakeService {
             scope.connectionId,
             stedi
               ? [this.env.HEALTHIE_INTAKE_STEDI_PLAN_ID ?? ""]
-              : [this.env.HEALTHIE_DEMO_SEED_PLAN_A ?? "", this.env.HEALTHIE_DEMO_SEED_PLAN_B ?? ""],
+              : [
+                  this.env.HEALTHIE_DEMO_SEED_PLAN_A ?? "",
+                  this.env.HEALTHIE_DEMO_SEED_PLAN_B ?? "",
+                ],
             stedi ? "stedi" : "mock",
             stedi ? "87726" : "MOCK",
           ],
