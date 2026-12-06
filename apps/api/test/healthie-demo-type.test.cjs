@@ -38,6 +38,18 @@ test("dedicated demo type is scoped, reconciled, and never edited", async () => 
         },
       });
     }
+    if (query.includes("ClearCheckDemoTypeOrganization")) {
+      assert.equal(variables.name, "ClearCheck Synthetic PT");
+      return Response.json({
+        data: {
+          currentUser,
+          appointmentTypes: {
+            nodes: type ? [{ id: type.id, name: type.name, user_id: 3 }] : [],
+            page_info: { has_next_page: false },
+          },
+        },
+      });
+    }
     if (query.includes("ClearCheckDemoTypeDetail")) {
       assert.equal(variables.type, "4");
       return Response.json({
