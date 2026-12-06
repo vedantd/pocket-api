@@ -25,6 +25,10 @@ const {
   HealthieIntakeSummaryStore,
 } = require("../dist/ehr/providers/healthie/healthie-intake-summary-store");
 
+const {
+  captureHealthieIntake,
+} = require("../dist/ehr/providers/healthie/healthie-intake-capture");
+
 const url = process.env.TEST_DATABASE_URL;
 if (!url) throw new Error("TEST_DATABASE_URL is required");
 
@@ -97,6 +101,41 @@ test("patient write is reserved once and reconciled across restarts", async (t) 
   );
 
   const tenant = new TenantDatabase(db);
+  const captureInput = {
+    requestId: randomUUID(),
+    firstName: "Robin",
+    dateOfBirth: "1991-01-01",
+    memberId: "TEST-ACTIVE",
+    startsAt: new Date(Date.now() + 86400000).toISOString(),
+    durationMinutes: 45,
+  };
+  const capture = (input = captureInput, who = actor) =>
+    captureHealthieIntake(tenant, who, org, scope, input);
+  const captured = await Promise.all([capture(), capture()]);
+  assert.deepEqual(captured[0], captured[1]);
+  assert.equal(captured[0].durationMinutes, 45);
+  await assert.rejects(
+    capture({ ...captureInput, durationMinutes: 30 }),
+    (error) => error.getStatus() === 409,
+  );
+  await assert.rejects(
+    capture({ ...captureInput, requestId: randomUUID() }),
+    (error) => error.getStatus() === 409,
+  );
+  await assert.rejects(
+    capture(captureInput, outsider),
+    (error) => error.getStatus() === 403,
+  );
+  assert.equal(
+    (
+      await admin.query(
+        "SELECT appointment_id FROM app.ehr_intake_captures WHERE organization_id = $1",
+        [org],
+      )
+    ).rowCount,
+    1,
+  );
+
   const store = new HealthieIntakePatientStore(tenant);
   const patient = async () => {
     const id = randomUUID();

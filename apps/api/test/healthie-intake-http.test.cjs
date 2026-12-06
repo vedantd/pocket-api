@@ -122,6 +122,8 @@ test("booking refuses pending, stale or mismatched verification", async () => {
                   coverage_state: "ACTIVE",
                   context_current: true,
                   appointment_revision: 1,
+                  duration_minutes: 45,
+                  scheduled_at: new Date(booking.startsAt),
                   ...patch,
                 },
               ],

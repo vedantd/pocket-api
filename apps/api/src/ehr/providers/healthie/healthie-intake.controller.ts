@@ -20,6 +20,7 @@ import {
 import type { TenantRequest } from "../../../organizations/tenant-access.guard";
 import {
   IntakeBookDto,
+  IntakeCaptureDto,
   IntakePrepareDto,
   IntakeSummaryDto,
   IntakeWindowDto,
@@ -66,6 +67,18 @@ export class HealthieIntakeController {
   slots(@Req() req: TenantRequest, @Body() input: IntakeWindowDto) {
     if (!req.actor || !req.tenant) throw new UnauthorizedException();
     return this.service.slots(
+      req.actor.userId,
+      req.tenant.organizationId,
+      input,
+    );
+  }
+
+  @Post("capture")
+  @HttpCode(200)
+  @RequirePermission("clinic:write")
+  capture(@Req() req: TenantRequest, @Body() input: IntakeCaptureDto) {
+    if (!req.actor || !req.tenant) throw new UnauthorizedException();
+    return this.service.capture(
       req.actor.userId,
       req.tenant.organizationId,
       input,
