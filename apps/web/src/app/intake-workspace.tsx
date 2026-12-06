@@ -31,13 +31,18 @@ const slotLabel = (start: string) =>
     timeZone: zone,
   }).format(new Date(start));
 
-const stageLabel = (state: string) =>
-  ({
-    NOT_STARTED: "Not started",
-    RESERVED: "Confirmation pending",
-    NEEDS_RECONCILIATION: "Needs review",
-    CONFIRMED: "Confirmed in Healthie",
-  })[state] ?? state;
+const stageLabels: Record<string, string> = {
+  NOT_STARTED: "Not started",
+  RESERVED: "Confirmation pending",
+  NEEDS_RECONCILIATION: "Needs review",
+  CONFIRMED: "Confirmed in Healthie",
+  QUEUED: "Queued",
+  PROCESSING: "Checking coverage",
+  COMPLETED: "Check complete",
+  FAILED: "Check failed",
+  NEEDS_REVIEW: "Needs review",
+};
+const stageLabel = (state: string) => stageLabels[state] ?? state;
 
 function defaultDay() {
   return localAppointmentTime(
