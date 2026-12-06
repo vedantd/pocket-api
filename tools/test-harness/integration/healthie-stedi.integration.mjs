@@ -179,11 +179,15 @@ test("CC-HEALTHIE-STEDI-001: mapped clinical sync reaches real worker and tenant
           },
         );
       const outcomes = [];
-      for (const expected of ["COMPLETED", "NEEDS_REVIEW"]) {
+      for (const scenario of ["bounded", "unavailable", "start-only"]) {
+        const expected = scenario === "bounded" ? "COMPLETED" : "NEEDS_REVIEW";
         const visit =
-          expected === "COMPLETED"
+          scenario === "bounded"
             ? appointment
-            : { ...appointment, externalId: "501" };
+            : {
+                ...appointment,
+                externalId: scenario === "unavailable" ? "501" : "503",
+              };
         assert.deepEqual(await sync(visit), {
           kind: "COMPLETE",
           total: 1,
@@ -226,7 +230,7 @@ test("CC-HEALTHIE-STEDI-001: mapped clinical sync reaches real worker and tenant
             assert.equal(request.provider.npi, "1999999984");
             assert.equal(request.subscriber.memberId, policy.memberId);
             assert.equal(request.encounter.dates.service.start, "2026-12-10");
-            if (expected === "NEEDS_REVIEW") {
+            if (scenario === "unavailable") {
               return new Response("synthetic unavailable", { status: 503 });
             }
             return Response.json({
@@ -241,9 +245,15 @@ test("CC-HEALTHIE-STEDI-001: mapped clinical sync reaches real worker and tenant
                     lastName: person.lastName,
                   },
                 },
-                dates: {
-                  eligibility: { start: "2026-01-01", end: "2026-12-31" },
-                },
+                dates:
+                  scenario === "start-only"
+                    ? { plan: { start: "2024-01-01" } }
+                    : {
+                        eligibility: {
+                          start: "2026-01-01",
+                          end: "2026-12-31",
+                        },
+                      },
               },
               plans: [
                 {
@@ -288,18 +298,20 @@ test("CC-HEALTHIE-STEDI-001: mapped clinical sync reaches real worker and tenant
           assert.equal(detail.evidence ?? null, null);
           assert.equal(evidence.rowCount, 0);
         }
+        const replay = await (await client.request(path)).json();
+        assert.deepEqual(replay, detail);
         await outsider.request(path, { expected: 403 });
         assert.equal(await processNextCoverage(worker, selection), "IDLE");
         assert.equal(calls, 1);
         outcomes.push(id);
       }
-      assert.equal(new Set(outcomes).size, 2);
+      assert.equal(new Set(outcomes).size, 3);
       const audit = await owner.query(
         `SELECT count(*)::int AS count FROM app.audit_events
          WHERE organization_id = $1 AND action = 'VERIFICATION_QUEUED'`,
         [clinic.id],
       );
-      assert.equal(audit.rows[0].count, 2);
+      assert.equal(audit.rows[0].count, 3);
 
       // A newer direct source observation cannot leave previously imported
       // appointments actionable. Stale observations must not place holds.
