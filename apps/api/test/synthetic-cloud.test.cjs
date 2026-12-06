@@ -81,3 +81,35 @@ test("cloud mail goes only to private synthetic mailbox", async (t) => {
     delivery.takeTestToken("demo@example.invalid", "registration"),
   );
 });
+
+test("reviewer OAuth is opt-in, API-only and preserves synthetic boundaries", () => {
+  const reviewer = {
+    ...env,
+    CLEARCHECK_REVIEWER_GOOGLE: "true",
+    CLEARCHECK_REVIEWER_EMAILS: "reviewer@example.invalid",
+    GOOGLE_CLIENT_ID: "synthetic.apps.googleusercontent.com",
+    GOOGLE_CLIENT_SECRET: "synthetic-secret",
+  };
+  const config = readEnvironment(reviewer);
+  assert.deepEqual(config.reviewerEmails, ["reviewer@example.invalid"]);
+  assert.equal(
+    config.google.redirectUri,
+    env.APP_ORIGIN + "/v1/auth/google/callback",
+  );
+  assert.equal(config.syntheticCloud, true);
+  assert.equal(cookieOptions(config).secure, true);
+  assert.throws(() => readWorkerEnvironment(reviewer));
+  for (const override of [
+    { CLEARCHECK_REVIEWER_GOOGLE: "false" },
+    { CLEARCHECK_REVIEWER_EMAILS: "" },
+    { CLEARCHECK_REVIEWER_EMAILS: "a@example.invalid,a@example.invalid" },
+    { GOOGLE_CLIENT_SECRET: "" },
+    { STEDI_API_KEY: "unexpected" },
+    { RESEND_API_KEY: "unexpected" },
+    { HEALTHIE_LOCAL_HTTP_ENABLED: "true" },
+    { DATABASE_URL: "postgresql://db/other?sslmode=verify-full" },
+    { NODE_ENV: "development" },
+  ]) {
+    assert.throws(() => readEnvironment({ ...reviewer, ...override }));
+  }
+});

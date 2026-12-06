@@ -102,3 +102,55 @@ test("Google callback cookies and redirects do not expose provider credentials",
     config.appOrigin + "/?auth=google-error",
   ]);
 });
+
+test("reviewer allowlist rejects unknown identities before account creation", async () => {
+  for (const [email, authoritativeEmail, allowed] of [
+    ["reviewer@gmail.com", true, true],
+    ["outsider@gmail.com", true, false],
+    ["reviewer@gmail.com", false, false],
+  ]) {
+    let resolutions = 0;
+    let sessions = 0;
+    let destination;
+    const controller = new GoogleAuthController(
+      { ...config, reviewerEmails: ["reviewer@gmail.com"] },
+      {
+        exchange: async () => ({
+          email,
+          authoritativeEmail,
+          subject: "synthetic",
+        }),
+      },
+      { consume: async () => ({ verifier: "v", nonce: "n" }) },
+      {
+        resolveGoogle: async () => {
+          resolutions++;
+          return "user";
+        },
+      },
+      {
+        issue: async () => {
+          sessions++;
+          return { token: "synthetic" };
+        },
+      },
+    );
+    await controller.callback(
+      { state: "synthetic", code: "synthetic" },
+      { headers: {} },
+      {
+        cookie() {},
+        clearCookie() {},
+        redirect(_, url) {
+          destination = url;
+        },
+      },
+    );
+    assert.equal(resolutions, allowed ? 1 : 0);
+    assert.equal(sessions, allowed ? 1 : 0);
+    assert.equal(
+      destination,
+      config.appOrigin + (allowed ? "/" : "/?auth=google-error"),
+    );
+  }
+});

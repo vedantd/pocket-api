@@ -173,6 +173,15 @@ export class GoogleAuthController {
         transaction.verifier,
         transaction.nonce,
       );
+      if (
+        this.config.reviewerEmails &&
+        (!identity.authoritativeEmail ||
+          !this.config.reviewerEmails.includes(
+            identity.email.trim().toLowerCase(),
+          ))
+      ) {
+        throw new UnauthorizedException();
+      }
       if (transaction.link_session_id) {
         const proof = await this.links.prepare(
           transaction.link_session_id,
