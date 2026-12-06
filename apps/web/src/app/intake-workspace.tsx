@@ -197,8 +197,7 @@ export function IntakeWorkspace({
   const verified =
     status?.contextCurrent &&
     status.verification?.executionState === "COMPLETED";
-  const canBook =
-    verified && status?.booking !== "CONFIRMED" && !statusFailed;
+  const canBook = verified && status?.booking !== "CONFIRMED" && !statusFailed;
   const canSummarize =
     verified &&
     status?.booking === "CONFIRMED" &&
@@ -282,9 +281,7 @@ export function IntakeWorkspace({
                         <span className="intake-step-dot" aria-hidden="true" />
                         <div>
                           <strong>{label}</strong>
-                          <p className="small">
-                            {stageLabel(state)}
-                          </p>
+                          <p className="small">{stageLabel(state ?? "NOT_STARTED")}</p>
                         </div>
                       </li>
                     ))}
@@ -322,8 +319,8 @@ export function IntakeWorkspace({
                     <strong>
                       {status.verification?.executionState === "COMPLETED"
                         ? status.verification.coverageState
-                        : status.verification?.executionState ??
-                          "Not submitted"}
+                        : (status.verification?.executionState ??
+                          "Not submitted")}
                     </strong>
                     <p className="small">
                       Not a payer determination or guarantee of payment.
@@ -369,7 +366,9 @@ export function IntakeWorkspace({
                     </>
                   )}
                   {status.summary === "CONFIRMED" ? (
-                    <p className="intake-notice">Private chart summary saved.</p>
+                    <p className="intake-notice">
+                      Private chart summary saved.
+                    </p>
                   ) : (
                     <button
                       type="button"
@@ -393,7 +392,9 @@ export function IntakeWorkspace({
               </div>
             ) : (
               <output>
-                {statusFailed ? "Intake status unavailable." : "Loading intake…"}
+                {statusFailed
+                  ? "Intake status unavailable."
+                  : "Loading intake…"}
               </output>
             )
           ) : (
@@ -435,7 +436,10 @@ export function IntakeWorkspace({
                         disabled={!!busy || !!capturePending}
                         options={[
                           { value: "TEST-ACTIVE", label: "Active coverage" },
-                          { value: "TEST-INACTIVE", label: "Inactive coverage" },
+                          {
+                            value: "TEST-INACTIVE",
+                            label: "Inactive coverage",
+                          },
                           { value: "TEST-UNKNOWN", label: "Unknown coverage" },
                           { value: "TEST-UNCERTAIN", label: "Needs review" },
                         ]}
@@ -512,9 +516,7 @@ export function IntakeWorkspace({
                       onClick={() => setSlot(item)}
                     >
                       {slotLabel(item.startsAt)}
-                      <span className="small">
-                        {item.durationMinutes} min
-                      </span>
+                      <span className="small">{item.durationMinutes} min</span>
                     </button>
                   ))}
                 </div>
