@@ -11,6 +11,10 @@ import {
   webProcessEnv,
   workerProcessEnv,
 } from "./local-env.mjs";
+import {
+  planSandboxAcceptance,
+  runSandboxAcceptance,
+} from "./sandbox-acceptance.mjs";
 
 test("missing env files resolve to an empty map", () => {
   assert.deepEqual(
@@ -170,4 +174,88 @@ test("frontend environment never receives server secrets", () => {
   ]) {
     assert.equal(Object.hasOwn(env, key), false);
   }
+});
+
+const acceptanceEnv = {
+  HEALTHIE_SANDBOX_CONFIRMED: "true",
+  HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED: "true",
+  HEALTHIE_SYNTHETIC_ORGANIZATION_ID: "100",
+  HEALTHIE_SYNTHETIC_PATIENT_ID: "200",
+  HEALTHIE_API_KEY: "synthetic-healthie-key",
+  HEALTHIE_LOCAL_SYNC_START: "2026-12-01T00:00:00Z",
+  HEALTHIE_LOCAL_SYNC_END: "2026-12-15T00:00:00Z",
+  HEALTHIE_STEDI_SERVICE_DATE: "2026-12-10",
+  HEALTHIE_STEDI_TIME_ZONE: "America/New_York",
+  STEDI_SANDBOX_CONFIRMED: "true",
+  STEDI_API_KEY: "synthetic-stedi-key",
+  GOOGLE_CLIENT_SECRET: "unrelated-secret",
+};
+
+test("local checkpoint defaults to a Healthie-only isolated preflight", () => {
+  const [healthie, ...rest] = planSandboxAcceptance({}, acceptanceEnv);
+  assert.equal(rest.length, 0);
+  assert.deepEqual(healthie.args.slice(1), [
+    "100",
+    "200",
+    acceptanceEnv.HEALTHIE_LOCAL_SYNC_START,
+    acceptanceEnv.HEALTHIE_LOCAL_SYNC_END,
+  ]);
+  assert.equal(healthie.env.HEALTHIE_STEDI_ACCEPTANCE, "true");
+  assert.equal(healthie.env.HEALTHIE_STEDI_SERVICE_DATE, "2026-12-10");
+  assert.equal(Object.hasOwn(healthie.env, "STEDI_API_KEY"), false);
+  assert.equal(Object.hasOwn(healthie.env, "GOOGLE_CLIENT_SECRET"), false);
+  assert.equal(
+    Object.hasOwn(healthie.env, "HEALTHIE_AUTHORIZATION_SHARD"),
+    false,
+  );
+});
+
+test("live Stedi requires opt-in and receives only its own credentials", () => {
+  const [healthie, stedi] = planSandboxAcceptance(
+    { HEALTHIE_STEDI_SERVICE_DATE: "2026-12-11" },
+    acceptanceEnv,
+    true,
+  );
+  assert.equal(healthie.env.HEALTHIE_STEDI_SERVICE_DATE, "2026-12-11");
+  assert.equal(stedi.env.STEDI_SANDBOX_SERVICE_DATE, "2026-12-11");
+  assert.equal(stedi.env.STEDI_API_KEY, acceptanceEnv.STEDI_API_KEY);
+  assert.equal(Object.hasOwn(stedi.env, "HEALTHIE_API_KEY"), false);
+  assert.equal(Object.hasOwn(stedi.env, "GOOGLE_CLIENT_SECRET"), false);
+  assert.throws(
+    () =>
+      planSandboxAcceptance(
+        { STEDI_SANDBOX_CONFIRMED: "" },
+        acceptanceEnv,
+        true,
+      ),
+    /STEDI_SANDBOX_CONFIRMED/,
+  );
+});
+
+test("local checkpoint fails closed on missing synthetic attestation", () => {
+  assert.throws(
+    () =>
+      planSandboxAcceptance(
+        { HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED: "false" },
+        acceptanceEnv,
+      ),
+    /HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED/,
+  );
+});
+
+test("failed preflight never spends a Stedi request", () => {
+  const steps = planSandboxAcceptance({}, acceptanceEnv, true);
+  const seen = [];
+  assert.equal(
+    runSandboxAcceptance(steps, (step) => {
+      seen.push(step.name);
+      return false;
+    }),
+    false,
+  );
+  assert.deepEqual(seen, [steps[0].name]);
+  assert.equal(
+    runSandboxAcceptance(steps, () => true),
+    true,
+  );
 });
