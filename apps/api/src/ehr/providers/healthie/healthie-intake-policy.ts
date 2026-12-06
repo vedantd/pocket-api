@@ -41,12 +41,18 @@ export async function exportHealthieIntakePolicy(
     env.HEALTHIE_SYNTHETIC_ORGANIZATION_ID !== scope.externalOrganizationId ||
     !/^[A-Za-z0-9.-]{1,64}$/.test(plan) ||
     !(env.COVERAGE_PROVIDER === "stedi-sandbox"
-      ? allowIntakeStediSandbox(env) && plan === env.HEALTHIE_INTAKE_STEDI_PLAN_ID
-      : [env.HEALTHIE_DEMO_SEED_PLAN_A, env.HEALTHIE_DEMO_SEED_PLAN_B].includes(plan))
+      ? allowIntakeStediSandbox(env) &&
+        plan === env.HEALTHIE_INTAKE_STEDI_PLAN_ID
+      : [env.HEALTHIE_DEMO_SEED_PLAN_A, env.HEALTHIE_DEMO_SEED_PLAN_B].includes(
+          plan,
+        ))
   ) {
     return { kind: "REVIEW", reason: "SCOPE_UNCONFIRMED" } as const;
   }
-  const store = new HealthieIntakePolicyStore(tenant, allowIntakeStediSandbox(env));
+  const store = new HealthieIntakePolicyStore(
+    tenant,
+    allowIntakeStediSandbox(env),
+  );
   const reservation = await store.reserve(
     actor,
     org,
