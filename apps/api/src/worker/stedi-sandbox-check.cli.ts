@@ -11,9 +11,10 @@ async function main() {
     serviceDate,
     fetch,
     (reason) => console.log("Stedi sandbox diagnostic: " + reason),
+    process.env.STEDI_SANDBOX_FIXTURE,
   );
   // No member information, provider reference or raw response in CI.
-  console.log("Stedi synthetic UHC coverage: " + result);
+  console.log("Stedi synthetic coverage: " + result);
   if (result !== "ACTIVE") process.exitCode = 1;
 }
 
