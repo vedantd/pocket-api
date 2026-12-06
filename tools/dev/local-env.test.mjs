@@ -219,7 +219,12 @@ test("live Stedi requires opt-in and receives only its own credentials", () => {
   assert.equal(Object.hasOwn(stedi.env, "HEALTHIE_API_KEY"), false);
   assert.equal(Object.hasOwn(stedi.env, "GOOGLE_CLIENT_SECRET"), false);
   assert.throws(
-    () => planSandboxAcceptance({ STEDI_SANDBOX_CONFIRMED: "" }, acceptanceEnv, true),
+    () =>
+      planSandboxAcceptance(
+        { STEDI_SANDBOX_CONFIRMED: "" },
+        acceptanceEnv,
+        true,
+      ),
     /STEDI_SANDBOX_CONFIRMED/,
   );
 });
