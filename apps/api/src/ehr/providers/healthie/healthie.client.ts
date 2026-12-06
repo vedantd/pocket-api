@@ -1340,6 +1340,13 @@ const demoTypeQuery = `query ClearCheckDemoType {
     }
   }
 }`;
+const demoTypeOrganizationQuery = `query ClearCheckDemoTypeOrganization($name: String!) {
+  currentUser { id organization_id }
+  appointmentTypes(keywords: $name, org_level: true, first: 10) {
+    nodes { id name user_id }
+    page_info { has_next_page }
+  }
+}`;
 const demoTypeDetailQuery = `query ClearCheckDemoTypeDetail($type: ID!) {
   currentUser {
     id organization_id
@@ -1413,11 +1420,46 @@ export async function ensureHealthieDemoType(
     const matching = current.appointment_types
       .map(object)
       .filter((type) => type?.name === demoTypeName);
-    if (matching.length === 0) return null;
-    if (matching.length !== 1 || !identifier(matching[0]?.id)) {
+    if (
+      matching.length > 1 ||
+      (matching.length === 1 && !identifier(matching[0]?.id))
+    ) {
       throw new Error("Ambiguous demo appointment type");
     }
-    return matching[0].id;
+    const orgResponse = await executeDocument(
+      config,
+      demoTypeOrganizationQuery,
+      { name: demoTypeName },
+      transport,
+    );
+    if (orgResponse.kind !== "DATA") {
+      throw new Error("Organization type discovery refused");
+    }
+    const owner = object(orgResponse.data.currentUser);
+    const collection = object(orgResponse.data.appointmentTypes);
+    const page = object(collection?.page_info);
+    if (
+      owner?.id !== providerId ||
+      owner.organization_id !== organizationId ||
+      page?.has_next_page !== false ||
+      !Array.isArray(collection?.nodes) ||
+      collection.nodes.length > 10
+    ) {
+      throw new Error("Organization type discovery not confirmed");
+    }
+    const exact = collection.nodes
+      .map(object)
+      .filter((type) => type?.name === demoTypeName);
+    if (exact.length === 0 && matching.length === 0) return null;
+    if (
+      exact.length !== 1 ||
+      !identifier(exact[0]?.id) ||
+      String(exact[0].user_id) !== providerId ||
+      (matching.length === 1 && matching[0]?.id !== exact[0].id)
+    ) {
+      throw new Error("Ambiguous or out-of-scope demo appointment type");
+    }
+    return exact[0].id;
   }
   let typeId = await lookup();
   const existed = typeId !== null;
@@ -1430,6 +1472,7 @@ export async function ensureHealthieDemoType(
           name: demoTypeName,
           length: 45,
           pricing: "0",
+          pricing_option: "CUSTOM",
           is_group: false,
           clients_can_book: false,
           insurance_billing_enabled: false,
@@ -1438,6 +1481,7 @@ export async function ensureHealthieDemoType(
           bookable_by_groups: true,
           bookable_group_ids: [groupId],
           bookable_without_group: false,
+          require_specific_providers: true,
           provider_ids_for_appt_type_connections: [providerId],
           appointment_setting: demoTypeSettings,
         },
@@ -1447,10 +1491,35 @@ export async function ensureHealthieDemoType(
     // Independently reconcile even if the response was lost; no retry.
     typeId = await lookup();
     if (!typeId) {
+      const payload =
+        response.kind === "DATA"
+          ? object(response.data.createAppointmentType)
+          : undefined;
+      const messages = payload?.messages;
+      const fields = new Set([
+        "name",
+        "length",
+        "pricing",
+        "pricing_option",
+        "contact_type_overrides",
+        "bookable_group_ids",
+        "provider_ids_for_appt_type_connections",
+        "appointment_setting",
+        "base",
+      ]);
+      const rejectedFields = Array.isArray(messages)
+        ? messages.slice(0, 10).map((message) => {
+            const field = object(message)?.field;
+            return typeof field === "string" && fields.has(field)
+              ? field
+              : "OTHER";
+          })
+        : [];
       return {
         kind: "REVIEW",
         reason:
           response.kind === "REVIEW" ? response.reason : "TYPE_NOT_CREATED",
+        rejectedFields,
       } as const;
     }
   }
