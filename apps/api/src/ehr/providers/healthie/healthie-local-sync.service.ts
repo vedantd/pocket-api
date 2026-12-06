@@ -16,6 +16,7 @@ import {
   HealthieLocalService,
 } from "./healthie-local.service";
 import { syncHealthieSandbox } from "./healthie-sync";
+import type { HealthieImportReviewReason } from "./healthie-sync";
 import { allowHealthieStediSandbox } from "./healthie-stedi-gate";
 
 @Injectable()
@@ -199,7 +200,8 @@ export class HealthieLocalSyncService {
     );
     if (!token) return { kind: "REVIEW", reason: "SYNC_BUSY" } as const;
     try {
-      return await syncHealthieSandbox(
+      const reasons = new Map<HealthieImportReviewReason, number>();
+      const result = await syncHealthieSandbox(
         this.tenant,
         actorId,
         organizationId,
@@ -214,7 +216,16 @@ export class HealthieLocalSyncService {
         new Date(),
         undefined,
         this.operations.fence(organizationId, prepared.scope, token),
+        (reason) => reasons.set(reason, (reasons.get(reason) ?? 0) + 1),
       );
+      if (!reasons.size) return result;
+      return {
+        ...result,
+        reviewReasons: [...reasons].map(([reason, count]) => ({
+          reason,
+          count,
+        })),
+      };
     } finally {
       await this.operations.release(
         actorId,

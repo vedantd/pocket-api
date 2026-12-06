@@ -19,6 +19,11 @@ interface SyncInput {
   end: string;
 }
 
+export type HealthieImportReviewReason = Extract<
+  Awaited<ReturnType<typeof importHealthieVisit>>,
+  { kind: "REVIEW" }
+>["reason"];
+
 type VerificationWriter = Pick<
   VerificationsService,
   "submitHealthieCoverageInTransaction"
@@ -38,6 +43,7 @@ export async function syncHealthieSandbox(
   now: Date,
   readers?: HealthieBatchReaders,
   fence?: HealthieWriteFence,
+  onReview?: (reason: HealthieImportReviewReason) => void,
 ) {
   // Check both submission and clinical permissions before any remote I/O.
   await tenant.run(actorId, organizationId, "eligibility:submit", async () => {
@@ -116,6 +122,7 @@ export async function syncHealthieSandbox(
         if (result.createdAppointment) created++;
       } else {
         review++;
+        onReview?.(result.reason);
       }
     } catch {
       // A prior visit may have committed. Do not claim batch atomicity or

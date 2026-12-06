@@ -224,11 +224,18 @@ export function HealthieMappingControls({
               <input
                 value={timeZone}
                 onChange={(event) => setTimeZone(event.target.value)}
-                placeholder="America/New_York"
+                placeholder="Enter an IANA time zone"
                 maxLength={80}
                 disabled={busy || disabled}
               />
             </label>
+            <button
+              type="button"
+              disabled={busy || disabled}
+              onClick={() => setTimeZone("America/New_York")}
+            >
+              Use Eastern time (America/New_York)
+            </button>
           </div>
           <div className="workspace-actions">
             <button

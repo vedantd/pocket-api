@@ -81,3 +81,25 @@ test("only an explicit ready configuration enables the Stedi mapping option", as
     ),
   );
 });
+
+test("sync review feedback accepts only known reasons and consistent counts", () => {
+  const reviewReasons = [{ reason: "CLINICAL_CONFLICT", count: 1 }];
+  assert.deepEqual(parseSyncResult({ ...summary, reviewReasons }), {
+    ...summary,
+    reviewReasons,
+  });
+  assert.deepEqual(parseSyncResult({ kind: "REVIEW", reason: "SYNC_BUSY" }), {
+    kind: "REVIEW",
+    reason: "SYNC_BUSY",
+  });
+  for (const reasons of [
+    [{ reason: "private payload", count: 1 }],
+    [{ reason: "CLINICAL_CONFLICT", count: 2 }],
+    [{ reason: "CLINICAL_CONFLICT", count: 0 }],
+    [...reviewReasons, ...reviewReasons],
+  ]) {
+    assert.throws(() =>
+      parseSyncResult({ ...summary, reviewReasons: reasons }),
+    );
+  }
+});

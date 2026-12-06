@@ -1,7 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { getSyncConfiguration, runHealthieSync } from "../lib/healthie-sync";
+import {
+  getSyncConfiguration,
+  runHealthieSync,
+  syncReviewLabel,
+} from "../lib/healthie-sync";
 import type { SyncReadiness, SyncResult } from "../lib/healthie-sync";
 import { HealthieMappingControls } from "./healthie-mapping-controls";
 
@@ -52,9 +56,14 @@ export function HealthieSyncControls({
       });
     return () => {
       controller.abort();
-      pending.current?.abort();
     };
   }, [clinicId, generation]);
+
+  // A readiness refresh must never cancel an unrelated write request.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: abort on clinic change as well as unmount.
+  useEffect(() => {
+    return () => pending.current?.abort();
+  }, [clinicId]);
 
   async function synchronize() {
     if (
@@ -180,6 +189,15 @@ export function HealthieSyncControls({
               </div>
             )}
           </dl>
+          {summary.reviewReasons && summary.reviewReasons.length > 0 && (
+            <ul className="small" aria-label="Import review reasons">
+              {summary.reviewReasons.map(({ reason, count }) => (
+                <li key={reason}>
+                  {syncReviewLabel(reason)} ({count})
+                </li>
+              ))}
+            </ul>
+          )}
           <p className="small">
             {summary.kind === "INTERRUPTED"
               ? "Earlier imports may already be committed. Check the worklist before retrying."
@@ -189,8 +207,9 @@ export function HealthieSyncControls({
       )}
       {result && !summary && (
         <p role="alert">
-          No completed synchronization was confirmed. Refresh readiness and
-          check the sandbox configuration before retrying.
+          {result.kind === "REVIEW" && syncReviewLabel(result.reason)
+            ? syncReviewLabel(result.reason)
+            : "No completed synchronization was confirmed. Refresh readiness and check the sandbox configuration before retrying."}
         </p>
       )}
       <HealthieMappingControls
@@ -200,7 +219,8 @@ export function HealthieSyncControls({
         onLockChange={(locked) => {
           setMappingLocked(locked);
           onBusyChange(locked);
-          if (!locked) setGeneration((value) => value + 1);
+          // Mapping confirmation does not alter server readiness configuration.
+          // Keep the current readiness; explicit refresh remains available.
         }}
       />
       <div className="workspace-actions">

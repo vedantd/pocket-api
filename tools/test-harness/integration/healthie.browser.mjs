@@ -46,6 +46,17 @@ test("CC-BROWSER-004: integration interactions preserve confirmed and uncertain 
           );
           const page = await context.newPage();
           let pageErrors = 0;
+          let hydrationErrors = 0;
+          page.on("console", (message) => {
+            if (
+              message.type() === "error" &&
+              /hydration|did not match|minified react error #(418|423|425)/i.test(
+                message.text(),
+              )
+            ) {
+              hydrationErrors++;
+            }
+          });
           page.on("pageerror", () => {
             pageErrors++;
           });
@@ -81,6 +92,7 @@ test("CC-BROWSER-004: integration interactions preserve confirmed and uncertain 
           let registered = false;
           let connections = 0;
           let syncs = 0;
+          let readinessReads = 0;
           let stediEnabled = false;
           let release;
           let started;
@@ -104,6 +116,7 @@ test("CC-BROWSER-004: integration interactions preserve confirmed and uncertain 
           });
           await page.route(webOrigin + path + "/sync", async (route) => {
             if (route.request().method() === "GET") {
+              readinessReads++;
               return route.fulfill({
                 json: { kind: "READY", stediSandboxEnabled: stediEnabled },
               });
@@ -121,6 +134,7 @@ test("CC-BROWSER-004: integration interactions preserve confirmed and uncertain 
                   imported: 1,
                   created: 1,
                   review: 1,
+                  reviewReasons: [{ reason: "CLINICAL_CONFLICT", count: 1 }],
                 },
               });
             }
@@ -205,14 +219,20 @@ test("CC-BROWSER-004: integration interactions preserve confirmed and uncertain 
                 .click();
             }
             await section
-              .getByLabel("Clinic time zone")
-              .fill("America/New_York");
+              .getByRole("button", { name: /Use Eastern time/ })
+              .click();
+            assert.equal(
+              await section.getByLabel("Clinic time zone").inputValue(),
+              "America/New_York",
+            );
           }
           await fillMapping();
+          const readsBeforeConfirm = readinessReads;
           await confirm.click();
           await section.getByText(/Mappings confirmed/).waitFor();
           assert.equal(confirmations, 1);
           await section.getByText(/Mock coverage only/).waitFor();
+          assert.equal(readinessReads, readsBeforeConfirm);
 
           // A fresh readiness response, not local UI state, gates Stedi.
           stediEnabled = true;
@@ -274,6 +294,9 @@ test("CC-BROWSER-004: integration interactions preserve confirmed and uncertain 
           }
           await section.getByText("Synchronization interrupted").waitFor();
           await section.getByText("Unconfirmed", { exact: true }).waitFor();
+          await section
+            .getByText(/Clinical data or automatic coverage conflicts/)
+            .waitFor();
           assert.equal(await sync.isDisabled(), true);
           await refresh.click();
           await section.getByText("Registered", { exact: true }).waitFor();
@@ -301,6 +324,11 @@ test("CC-BROWSER-004: integration interactions preserve confirmed and uncertain 
             new URL(page.url()).searchParams.get("clinic"),
             clinicId,
           );
+          await page.goBack();
+          await section.getByText("Registered", { exact: true }).waitFor();
+          await page.reload();
+          await section.getByText("Registered", { exact: true }).waitFor();
+          assert.equal(hydrationErrors, 0);
           assert.equal(pageErrors, 0);
         } finally {
           await browser.close();
