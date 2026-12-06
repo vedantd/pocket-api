@@ -119,13 +119,15 @@
   border-radius: 50%;
 }
 
-.intake-timeline li:is([data-state="CONFIRMED"], [data-state="COMPLETED"])
+.intake-timeline
+  li:is([data-state="CONFIRMED"], [data-state="COMPLETED"])
   .intake-step-dot {
   border-color: var(--success);
   background: var(--success);
 }
 
-.intake-timeline li:is(
+.intake-timeline
+  li:is(
     [data-state="NEEDS_RECONCILIATION"],
     [data-state="NEEDS_REVIEW"],
     [data-state="FAILED"]
