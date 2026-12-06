@@ -250,3 +250,56 @@ export function submitVerification(
     idempotencyKey,
   });
 }
+
+export interface BulkVerificationItem {
+  idempotencyKey: string;
+  input: VerificationInput;
+}
+
+export type BulkVerificationResult =
+  | { idempotencyKey: string; outcome: "ACCEPTED"; verification: Submission }
+  | {
+      idempotencyKey: string;
+      outcome: "REJECTED";
+      reason: "INVALID_INPUT" | "NOT_FOUND" | "CONFLICT";
+    };
+
+export const MAX_BULK_CHECKS = 20;
+
+export async function submitBulkVerifications(
+  clinicId: string,
+  items: readonly BulkVerificationItem[],
+  transport: typeof fetch = fetch,
+): Promise<BulkVerificationResult[]> {
+  if (items.length < 1 || items.length > MAX_BULK_CHECKS) {
+    throw new Error("Select one to twenty appointments");
+  }
+  const expected = new Set(items.map((item) => item.idempotencyKey));
+  if (expected.size !== items.length) throw new Error("Duplicate request key");
+  const response = await apiRequest<{ results: BulkVerificationResult[] }>(
+    clinicPath(clinicId, "/verifications/bulk"),
+    { method: "POST", body: { items } },
+    transport,
+  );
+  if (
+    !Array.isArray(response.results) ||
+    response.results.length !== items.length
+  ) {
+    throw new Error("Incomplete batch response");
+  }
+  for (const result of response.results) {
+    if (!result || !expected.delete(result.idempotencyKey)) {
+      throw new Error("Invalid batch response");
+    }
+    if (
+      (result.outcome === "ACCEPTED" &&
+        typeof result.verification?.id === "string") ||
+      (result.outcome === "REJECTED" &&
+        ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"].includes(result.reason))
+    ) {
+      continue;
+    }
+    throw new Error("Invalid batch response");
+  }
+  return response.results;
+}

@@ -125,3 +125,26 @@
   font-size: 13px;
   text-transform: none;
 }
+
+.bulk-visit-list {
+  display: grid;
+  gap: 6px;
+  max-height: 240px;
+  overflow: auto;
+}
+
+.bulk-visit-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border: 1px solid var(--control-line);
+  border-radius: 8px;
+  font-size: 0.875rem;
+}
+
+.bulk-visit-option input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+}
