@@ -46,7 +46,10 @@ async function main() {
       scope.providerId,
       typeId,
       env.HEALTHIE_DEMO_SEED_START_DAY ?? "",
-      [env.HEALTHIE_DEMO_SEED_PLAN_A ?? "", env.HEALTHIE_DEMO_SEED_PLAN_B ?? ""],
+      [
+        env.HEALTHIE_DEMO_SEED_PLAN_A ?? "",
+        env.HEALTHIE_DEMO_SEED_PLAN_B ?? "",
+      ],
     );
     const emptyGroup = await verifyEmptyHealthieDemoGroup(config, scope);
     const roster = await readHealthieDemoRoster(config, {
