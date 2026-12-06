@@ -522,21 +522,24 @@ test("patient write is reserved once and reconciled across restarts", async (t) 
     "UPDATE app.organizations SET npi = '1999999984' WHERE id = $1",
     [org],
   );
-  const stediPatientId = randomUUID();
-  const stediPolicyId = randomUUID();
-  const stediAppointmentId = randomUUID();
-  await admin.query(
-    `INSERT INTO app.patients
-       (organization_id,id,first_name,last_name,date_of_birth)
-     VALUES ($1,$2,'Jane','Doe','1971-01-01')`,
-    [org, stediPatientId],
+  const stediCaptured = await captureHealthieIntake(
+    tenant,
+    actor,
+    org,
+    scope,
+    {
+      requestId: randomUUID(),
+      firstName: "Jane",
+      dateOfBirth: "1971-01-01",
+      memberId: "UHC123456",
+      startsAt,
+      durationMinutes: 45,
+    },
+    true,
   );
-  await admin.query(
-    `INSERT INTO app.insurance_policies
-       (organization_id,id,patient_id,payer_id,payer_name,member_id,relationship,priority)
-     VALUES ($1,$2,$3,'87726','UnitedHealthcare','UHC123456','self',1)`,
-    [org, stediPolicyId, stediPatientId],
-  );
+  const stediPatientId = stediCaptured.patientId;
+  const stediPolicyId = stediCaptured.policyId;
+  const stediAppointmentId = stediCaptured.appointmentId;
   await assert.rejects(
     store.reserve(actor, org, scope, stediPatientId),
     (error) => error.getStatus() === 409,
@@ -589,13 +592,6 @@ test("patient write is reserved once and reconciled across restarts", async (t) 
     ),
     true,
   );
-  await admin.query(
-    `INSERT INTO app.appointments
-       (organization_id,id,patient_id,policy_id,scheduled_at,time_zone,service_date,service_type)
-     VALUES ($1,$2,$3,$4,$5::timestamptz,'America/New_York',
-       ($5::timestamptz AT TIME ZONE 'America/New_York')::date,'PT')`,
-    [org, stediAppointmentId, stediPatientId, stediPolicyId, startsAt],
-  );
   const queueStedi = (allowed) =>
     tenant.run(actor, org, "eligibility:submit", (client) =>
       new VerificationsService(
@@ -619,4 +615,72 @@ test("patient write is reserved once and reconciled across restarts", async (t) 
   );
   assert.equal(snapshot.rows[0].snapshot.patient.lastName, "Doe");
   assert.equal(snapshot.rows[0].snapshot.policy.payerId, "87726");
+
+  const stediBookingStore = new HealthieIntakeBookingStore(tenant, true);
+  const stediBooking = await stediBookingStore.reserve(
+    actor,
+    org,
+    scope,
+    stediAppointmentId,
+    "type-1",
+    startsAt,
+    45,
+    1,
+  );
+  assert.equal(stediBooking.kind, "DISPATCH");
+  assert.equal(stediBooking.input.policy.patient.lastName, "Doe");
+  assert.equal(
+    await stediBookingStore.confirm(
+      actor,
+      org,
+      scope,
+      stediBooking.input.operationId,
+      "stedi-appointment",
+    ),
+    true,
+  );
+  const stediVerificationId = stediChecks[0].id;
+  const stediSummaryStore = new HealthieIntakeSummaryStore(tenant, true);
+  await assert.rejects(
+    stediSummaryStore.reserve(actor, org, scope, stediVerificationId, "type-1"),
+    (error) => error.getStatus() === 409,
+  );
+  // Inject a completed synthetic evidence fixture; this is not a live payer call.
+  await admin.transaction(async (client) => {
+    await client.query(
+      `UPDATE app.verifications SET execution_state = 'COMPLETED',
+         coverage_state = 'ACTIVE', finished_at = clock_timestamp(),
+         dispatch_started_at = clock_timestamp(), attempt_count = 1
+       WHERE organization_id = $1 AND id = $2`,
+      [org, stediVerificationId],
+    );
+    await client.query(
+      `INSERT INTO app.verification_coverage_evidence
+         (organization_id,verification_id,provider,provider_reference)
+       VALUES ($1,$2,'STEDI','ec_00000000-0000-4000-8000-000000000001')`,
+      [org, stediVerificationId],
+    );
+  });
+  const stediSummary = await stediSummaryStore.reserve(
+    actor,
+    org,
+    scope,
+    stediVerificationId,
+    "type-1",
+  );
+  assert.equal(stediSummary.kind, "DISPATCH");
+  assert.equal(stediSummary.input.provider, "STEDI");
+  assert.equal(stediSummary.input.booking.policy.patient.lastName, "Doe");
+  assert.equal(stediSummary.input.coverageState, "ACTIVE");
+  assert.equal(
+    await stediSummaryStore.confirm(
+      actor,
+      org,
+      scope,
+      stediVerificationId,
+      "type-1",
+      "stedi-document",
+    ),
+    true,
+  );
 });
