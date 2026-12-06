@@ -62,6 +62,8 @@ function harness({
   initial = [],
   mode = "success",
   roster = [remotePatient],
+  person = remotePatient,
+  policy = remotePolicy,
 } = {}) {
   const policies = [...initial];
   let writes = 0;
@@ -107,7 +109,7 @@ function harness({
         assert.equal(variables.patient, "400");
         return response({
           currentUser,
-          user: { ...remotePatient, policies },
+          user: { ...person, policies },
         });
       }
       assert.match(query, /mutation ClearCheckAddSeedPolicy/);
@@ -116,20 +118,20 @@ function harness({
         id: "400",
         policies: [
           {
-            insurance_plan_id: "500",
-            num: "TEST-ACTIVE",
+            insurance_plan_id: policy.insurance_plan_id,
+            num: policy.num,
             holder_relationship: "Self",
-            holder_first: "Avery",
-            holder_last: "Demo",
-            holder_dob: "1990-01-01",
+            holder_first: policy.holder_first,
+            holder_last: policy.holder_last,
+            holder_dob: policy.dob_to_use,
             priority_type: "primary",
           },
         ],
       });
       if (mode === "unconfirmed") throw new Error("timeout");
-      policies.push(remotePolicy);
+      policies.push(policy);
       if (mode === "lost-response") throw new Error("timeout");
-      return response({ updateClient: { user: remotePatient, messages: [] } });
+      return response({ updateClient: { user: person, messages: [] } });
     },
   };
 }
@@ -206,6 +208,101 @@ test("unconfirmed patient marker prohibits policy mutation", async () => {
   const h = harness({ roster: [] });
   assert.deepEqual(
     await dispatchHealthieIntakePolicyOnce(env, input, h.transport),
+    { kind: "REVIEW", reason: "PATIENT_UNCONFIRMED" },
+  );
+  assert.equal(h.writes, 0);
+});
+
+const stediEnv = {
+  ...env,
+  HEALTHIE_LOCAL_HTTP_ENABLED: "true",
+  HEALTHIE_INTAKE_STEDI_ENABLED: "true",
+  HEALTHIE_INTAKE_STEDI_PLAN_ID: "501",
+  COVERAGE_PROVIDER: "stedi-sandbox",
+  STEDI_SANDBOX_CONFIRMED: "true",
+};
+const stediPatient = {
+  ...patient,
+  firstName: "Jane",
+  lastName: "Doe",
+  dateOfBirth: "1971-01-01",
+};
+const stediInput = {
+  ...input,
+  patient: stediPatient,
+  externalPlanId: "501",
+  memberId: "UHC123456",
+};
+const stediPerson = {
+  ...remotePatient,
+  first_name: stediPatient.firstName,
+  last_name: stediPatient.lastName,
+  dob: stediPatient.dateOfBirth,
+};
+const stediPolicy = {
+  ...remotePolicy,
+  num: stediInput.memberId,
+  holder_first: stediPatient.firstName,
+  holder_last: stediPatient.lastName,
+  dob_to_use: stediPatient.dateOfBirth,
+  insurance_plan_id: "501",
+  insurance_plan: {
+    id: "501",
+    payer_id: "87726",
+    payer_name: "UnitedHealthcare",
+  },
+};
+
+test("published Stedi patient and policy survive writeback and replay", async () => {
+  const h = harness({
+    roster: [stediPerson],
+    person: stediPerson,
+    policy: stediPolicy,
+  });
+  const expected = { kind: "CONFIRMED", externalPolicyId: "600" };
+  assert.deepEqual(
+    await dispatchHealthieIntakePolicyOnce(stediEnv, stediInput, h.transport),
+    expected,
+  );
+  assert.deepEqual(
+    await reconcileHealthieIntakePolicy(stediEnv, stediInput, h.transport),
+    expected,
+  );
+  assert.equal(h.writes, 1);
+});
+
+test("Stedi writeback refuses non-published identity or disabled gate", async () => {
+  const forbidden = async () => assert.fail("unexpected network access");
+  for (const [config, request] of [
+    [{ ...stediEnv, HEALTHIE_INTAKE_STEDI_ENABLED: "false" }, stediInput],
+    [{ ...stediEnv, STEDI_SANDBOX_CONFIRMED: "false" }, stediInput],
+    [stediEnv, { ...stediInput, patient }],
+    [stediEnv, { ...stediInput, externalPlanId: "500" }],
+    [stediEnv, { ...stediInput, memberId: "TEST-ACTIVE" }],
+    [env, stediInput],
+  ]) {
+    assert.deepEqual(
+      await dispatchHealthieIntakePolicyOnce(config, request, forbidden),
+      { kind: "REVIEW", reason: "INVALID_INPUT" },
+    );
+  }
+});
+
+test("existing published fixture with another marker is never duplicated", async () => {
+  const h = harness({
+    roster: [
+      stediPerson,
+      {
+        ...stediPerson,
+        id: "401",
+        record_identifier: "different-operation",
+      },
+    ],
+    person: stediPerson,
+    policy: stediPolicy,
+  });
+  assert.deepEqual(
+    await dispatchHealthieIntakePolicyOnce(stediEnv, stediInput, h.transport),
     { kind: "REVIEW", reason: "PATIENT_UNCONFIRMED" },
   );
   assert.equal(h.writes, 0);
