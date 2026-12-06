@@ -1,5 +1,6 @@
 name: Harness quality
 on:
+  workflow_call:
   push:
     branches: ['main']
     paths:
@@ -21,7 +22,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: harness-${{ github.event.pull_request.number || github.ref }}
+  group: harness-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
   foundation:

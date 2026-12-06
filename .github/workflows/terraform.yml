@@ -1,5 +1,6 @@
 name: Terraform quality
 on:
+  workflow_call:
   pull_request:
     paths: ['infra/terraform/**', '.github/workflows/terraform.yml']
 permissions:

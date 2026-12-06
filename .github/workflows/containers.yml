@@ -1,5 +1,6 @@
 name: Container quality
 on:
+  workflow_call:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths: ['apps/**', 'package*.json', '.npmrc', 'tsconfig.base.json', '.dockerignore', '.github/workflows/containers.yml']
@@ -9,7 +10,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: containers-${{ github.event.pull_request.number || github.ref }}
+  group: containers-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
   build-smoke:
