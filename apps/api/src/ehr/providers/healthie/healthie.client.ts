@@ -1,4 +1,5 @@
 import { canonicalSourceRevision } from "../../domain/source-revision";
+import { healthieDemoSeedPlan } from "./healthie-demo-seed-plan";
 
 // Healthie-specific transport. No persistence, tenant lookup, or eligibility logic.
 export const HEALTHIE_SANDBOX_URL =
@@ -96,7 +97,7 @@ async function boundedJson(response: Response): Promise<unknown> {
 }
 
 // Private transport; callers cannot supply arbitrary GraphQL documents.
-async function executeRead(
+async function executeDocument(
   config: HealthieSandboxConfig,
   query: string,
   variables: Record<string, unknown>,
@@ -169,7 +170,7 @@ export async function probeHealthieSandbox(
   transport: typeof fetch = fetch,
   signal?: AbortSignal,
 ): Promise<HealthieProbeResult> {
-  const result = await executeRead(config, probeQuery, {}, transport, signal);
+  const result = await executeDocument(config, probeQuery, {}, transport, signal);
   if (result.kind !== "DATA") return result;
   const user = object(result.data.currentUser);
   if (!identifier(user?.id) || !identifier(user?.organization_id)) {
@@ -262,7 +263,7 @@ export async function readHealthieAppointmentPage(
   if (identity.organizationId !== input.expectedOrganizationId) {
     return { kind: "REVIEW", reason: "SCOPE_MISMATCH" };
   }
-  const result = await executeRead(
+  const result = await executeDocument(
     config,
     appointmentsQuery,
     {
@@ -403,7 +404,7 @@ export async function readHealthiePatientAppointmentPage(
   if (identity.organizationId !== input.expectedOrganizationId) {
     return { kind: "REVIEW", reason: "SCOPE_MISMATCH" };
   }
-  const result = await executeRead(
+  const result = await executeDocument(
     config,
     patientAppointmentsQuery,
     { patient: input.syntheticPatientId },
@@ -600,7 +601,7 @@ export async function readHealthiePatientPolicies(
   if (identity.organizationId !== input.expectedOrganizationId) {
     return { kind: "REVIEW", reason: "SCOPE_MISMATCH" };
   }
-  const result = await executeRead(
+  const result = await executeDocument(
     config,
     patientQuery,
     { patient: input.syntheticPatientId },
@@ -688,7 +689,7 @@ export async function readHealthieDemoRoster(
   const ids = new Set<string>();
   const cursors = new Set<string>();
   for (let page = 0; page < 3; page++) {
-    const result = await executeRead(
+    const result = await executeDocument(
       config,
       demoRosterQuery,
       { group: input.groupId, after },
@@ -757,7 +758,7 @@ export async function verifyEmptyHealthieDemoGroup(
   transport: typeof fetch = fetch,
 ): Promise<boolean> {
   if (!Object.values(scope).every(identifier)) return false;
-  const result = await executeRead(
+  const result = await executeDocument(
     config,
     emptySeedGroupQuery,
     { id: scope.groupId },
@@ -779,4 +780,233 @@ export async function verifyEmptyHealthieDemoGroup(
     group.onboarding_flow_id === null &&
     group.recurring_forms_count === 0
   );
+}
+
+const seedPatientFields = `
+  id organization_id user_group_id record_identifier skipped_email
+  is_patient active first_name last_name dob
+`;
+const createSeedPatient = `mutation ClearCheckCreateSeedPatient($input: createClientInput) {
+  createClient(input: $input) {
+    user { ${seedPatientFields} }
+    messages { field }
+  }
+}`;
+const addSeedPolicy = `mutation ClearCheckAddSeedPolicy($input: updateClientInput) {
+  updateClient(input: $input) {
+    user { ${seedPatientFields} }
+    messages { field }
+  }
+}`;
+const seedAppointmentFields = `
+  id organization_id user_id appointment_type_id is_group confirmed client_confirmed
+`;
+const createSeedVisit = `mutation ClearCheckCreateSeedVisit($input: createAppointmentInput) {
+  createAppointment(input: $input) {
+    appointment { ${seedAppointmentFields} }
+    messages { field }
+  }
+}`;
+const confirmSeedVisit = `mutation ClearCheckConfirmSeedVisit($input: updateAppointmentInput) {
+  updateAppointment(input: $input) {
+    appointment { ${seedAppointmentFields} }
+    messages { field }
+  }
+}`;
+
+type SeedScope = {
+  organizationId: string;
+  providerId: string;
+  groupId: string;
+};
+
+// No public route, arbitrary documents, caller-provided records or retries.
+// A partially committed run requires operator reconciliation; the empty-group
+// gate makes an accidental full replay impossible.
+export async function executeHealthieDemoSeed(
+  env: NodeJS.ProcessEnv,
+  transport: typeof fetch = fetch,
+): Promise<{ patients: number; policies: number; appointments: number }> {
+  if (
+    env.HEALTHIE_DEMO_SEED_EXECUTE !== "true" ||
+    env.HEALTHIE_DEMO_NOTIFICATIONS_ISOLATED !== "true" ||
+    env.HEALTHIE_DEMO_COHORT_CONFIRMED !== "true" ||
+    env.HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED !== "true" ||
+    env.HEALTHIE_STEDI_SANDBOX_QUEUE_ENABLED !== "false" ||
+    env.COVERAGE_PROVIDER !== "mock"
+  ) {
+    throw new Error("Explicit isolated synthetic seed execution required");
+  }
+  const config = readHealthieSandboxConfig(env);
+  const scope: SeedScope = {
+    organizationId: env.HEALTHIE_SYNTHETIC_ORGANIZATION_ID ?? "",
+    providerId: env.HEALTHIE_DEMO_SEED_PROVIDER_ID ?? "",
+    groupId: env.HEALTHIE_DEMO_GROUP_ID ?? "",
+  };
+  const start = env.HEALTHIE_DEMO_SEED_START_DAY ?? "";
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/New_York",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+  if (start <= today || Date.parse(start) > Date.now() + 21 * 86400000) {
+    throw new Error("Seed dates must be within the upcoming three weeks");
+  }
+  const plan = healthieDemoSeedPlan(
+    scope.groupId,
+    scope.providerId,
+    env.HEALTHIE_DEMO_APPOINTMENT_TYPE_ID ?? "",
+    start,
+    [env.HEALTHIE_DEMO_SEED_PLAN_A ?? "", env.HEALTHIE_DEMO_SEED_PLAN_B ?? ""],
+  );
+  if (!(await verifyEmptyHealthieDemoGroup(config, scope, transport))) {
+    throw new Error("Empty demo group required");
+  }
+
+  async function mutate(
+    query: string,
+    input: Record<string, unknown>,
+    operation: string,
+    entity: string,
+  ) {
+    const identity = await probeHealthieSandbox(config, transport);
+    if (
+      identity.kind !== "CONNECTED" ||
+      identity.organizationId !== scope.organizationId ||
+      identity.userId !== scope.providerId
+    ) {
+      throw new Error("Seed credential scope changed");
+    }
+    const response = await executeDocument(config, query, { input }, transport);
+    const payload =
+      response.kind === "DATA" ? object(response.data[operation]) : undefined;
+    if (
+      !payload ||
+      !Array.isArray(payload.messages) ||
+      payload.messages.length !== 0 ||
+      !object(payload[entity])
+    ) {
+      throw new Error("Unconfirmed seed mutation; reconcile before retry");
+    }
+    return object(payload[entity])!;
+  }
+
+  const counts = { patients: 0, policies: 0, appointments: 0 };
+  const ids = new Set<string>();
+  for (const item of plan) {
+    // Confirm the group still consists only of patients created in this run.
+    const roster = await readHealthieDemoRoster(
+      config,
+      { expectedOrganizationId: scope.organizationId, groupId: scope.groupId },
+      transport,
+    );
+    if (
+      roster.kind !== "ROSTER" ||
+      roster.patientIds.length !== ids.size ||
+      roster.patientIds.some((id) => !ids.has(id))
+    ) {
+      throw new Error("Seed group membership changed");
+    }
+    const patient = await mutate(
+      createSeedPatient,
+      item.patient,
+      "createClient",
+      "user",
+    );
+    const patientId = patient.id;
+    const matchesPatient = (value: Record<string, unknown>) =>
+      identifier(patientId) &&
+      value.id === patientId &&
+      value.organization_id === scope.organizationId &&
+      value.user_group_id === scope.groupId &&
+      value.record_identifier === item.patient.record_identifier &&
+      value.skipped_email === true &&
+      value.is_patient === true &&
+      value.active === true &&
+      value.first_name === item.patient.first_name &&
+      value.last_name === item.patient.last_name &&
+      value.dob === item.patient.dob;
+    if (!identifier(patientId) || ids.has(patientId) || !matchesPatient(patient)) {
+      throw new Error("Created patient scope not confirmed");
+    }
+    ids.add(patientId);
+    counts.patients++;
+    const clinical = {
+      expectedOrganizationId: scope.organizationId,
+      expectedGroupId: scope.groupId,
+      syntheticPatientId: patientId,
+    };
+    const before = await readHealthiePatientPolicies(config, clinical, transport);
+    if (before.kind !== "READ" || before.policies.length !== 0) {
+      throw new Error("New patient policy state not empty");
+    }
+    const updated = await mutate(
+      addSeedPolicy,
+      { id: patientId, policies: [item.policy] },
+      "updateClient",
+      "user",
+    );
+    if (!matchesPatient(updated)) throw new Error("Updated patient not confirmed");
+    const after = await readHealthiePatientPolicies(config, clinical, transport);
+    if (
+      after.kind !== "READ" ||
+      after.policies.length !== 1 ||
+      after.policies[0]?.externalPlanId !== item.policy.insurance_plan_id ||
+      after.policies[0]?.memberId !== item.policy.num ||
+      after.policies[0]?.sourcePriority !== "primary"
+    ) {
+      throw new Error("Seed policy not confirmed");
+    }
+    counts.policies++;
+    for (const visit of item.appointments) {
+      const appointment = await mutate(
+        createSeedVisit,
+        {
+          user_id: patientId,
+          appointment_type_id: visit.appointment_type_id,
+          other_party_id: scope.providerId,
+          datetime: visit.datetime,
+          timezone: visit.timezone,
+          contact_type: "In Person",
+          suppress_webhook_notifications: true,
+          notes: visit.marker,
+        },
+        "createAppointment",
+        "appointment",
+      );
+      const appointmentId = appointment.id;
+      const matchesVisit = (value: Record<string, unknown>) =>
+        identifier(appointmentId) &&
+        value.id === appointmentId &&
+        value.organization_id === scope.organizationId &&
+        value.user_id === patientId &&
+        value.appointment_type_id === visit.appointment_type_id &&
+        value.is_group === false;
+      if (!matchesVisit(appointment)) throw new Error("Visit scope not confirmed");
+      if (appointment.confirmed !== true || appointment.client_confirmed !== true) {
+        const confirmed = await mutate(
+          confirmSeedVisit,
+          {
+            id: appointmentId,
+            confirmed: true,
+            client_confirmed: true,
+            suppress_webhook_notifications: true,
+            skip_notification_email: true,
+          },
+          "updateAppointment",
+          "appointment",
+        );
+        if (
+          !matchesVisit(confirmed) ||
+          confirmed.confirmed !== true ||
+          confirmed.client_confirmed !== true
+        ) {
+          throw new Error("Visit confirmation not verified");
+        }
+      }
+      counts.appointments++;
+    }
+  }
+  return counts;
 }
