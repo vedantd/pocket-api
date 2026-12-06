@@ -107,7 +107,32 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
           otherPage.on("pageerror", () => {
             pageErrors++;
           });
+          const screenshotDir = resolve(
+            "test-results",
+            "workspace-screenshots",
+          );
+          await mkdir(screenshotDir, { recursive: true });
+          await page.goto(webOrigin);
+          await page.getByRole("heading", { name: "Sign in" }).waitFor();
+          await page.screenshot({
+            path: resolve(screenshotDir, "sign-in.png"),
+          });
           await register(page, api.mailbox);
+          await page.screenshot({
+            path: resolve(screenshotDir, "clinic-entry.png"),
+          });
+          await page.getByRole("button", { name: "Account security" }).click();
+          await page
+            .getByRole("heading", { name: "Sign-in methods" })
+            .waitFor();
+          await page
+            .getByRole("region", { name: "Active sessions" })
+            .getByText("Current session")
+            .waitFor();
+          await page.screenshot({
+            path: resolve(screenshotDir, "account-security.png"),
+          });
+          await page.getByRole("button", { name: "Back to clinics" }).click();
           await page.getByLabel("Clinic name").fill("Synthetic browser clinic");
           await page.getByLabel("Synthetic NPI").fill("1234567893");
           await page.getByRole("button", { name: "Create clinic" }).click();
@@ -188,11 +213,6 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
           );
           await detail.getByRole("button", { name: "Close result" }).click();
 
-          const screenshotDir = resolve(
-            "test-results",
-            "workspace-screenshots",
-          );
-          await mkdir(screenshotDir, { recursive: true });
           const searchBy = page.getByRole("combobox", { name: "Search by" });
           await searchBy.focus();
           await searchBy.press("Enter");
@@ -474,6 +494,10 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
           await page
             .getByRole("heading", { name: "Patient information" })
             .waitFor();
+          await page
+            .getByText("Recorded policies, not verified coverage.")
+            .waitFor();
+          await page.getByText("On file", { exact: true }).waitFor();
           await page.screenshot({
             path: resolve(screenshotDir, "patient-profile.png"),
           });
@@ -641,6 +665,32 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
           await page
             .getByRole("button", { name: /Jordan Latest Sample.*Queued/ })
             .waitFor();
+
+          await page
+            .getByRole("navigation", { name: "Workspace", exact: true })
+            .getByRole("button", { name: "Patients", exact: true })
+            .click();
+          await page
+            .getByRole("button", { name: "Open Jordan Latest Sample" })
+            .click();
+          await page
+            .getByRole("button", { name: "Verification history", exact: true })
+            .click();
+          const history = page.getByRole("region", {
+            name: "Patient verification history",
+          });
+          const historyRows = history.getByRole("row");
+          await history.getByRole("button", { name: "Coverage" }).waitFor();
+          assert.equal(await historyRows.count(), 2);
+          await history.getByText("Queued", { exact: true }).waitFor();
+          await page.screenshot({
+            path: resolve(screenshotDir, "patient-history.png"),
+          });
+          await history.getByRole("button", { name: "Coverage" }).click();
+          await history
+            .getByRole("region", { name: "Verification detail" })
+            .waitFor();
+          await history.getByRole("button", { name: "Close result" }).click();
 
           await page
             .getByRole("navigation", { name: "Workspace", exact: true })
