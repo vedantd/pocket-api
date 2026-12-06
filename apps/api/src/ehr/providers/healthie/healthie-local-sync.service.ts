@@ -112,22 +112,7 @@ export class HealthieLocalSyncService {
   async previewMapping(actorId: string, organizationId: string) {
     const prepared = await this.prepare(actorId, organizationId);
     if (prepared.kind !== "READY") return { kind: prepared.kind };
-    if (window && prepared.mode !== "cohort") {
-      return { kind: "REVIEW", reason: "INVALID_INPUT" } as const;
-    }
-    let cohort = prepared.mode === "cohort" ? prepared.cohort : undefined;
-    if (window && cohort) {
-      try {
-        cohort = approvedHealthieDemoScope(
-          this.env,
-          prepared.scope.externalOrganizationId,
-          window.start,
-          window.end,
-        );
-      } catch {
-        return { kind: "REVIEW", reason: "INVALID_INPUT" } as const;
-      }
-    }
+    if (prepared.mode === "cohort") return { kind: "UNAVAILABLE" } as const;
     const token = await this.operations.acquireRead(
       actorId,
       organizationId,
@@ -245,6 +230,22 @@ export class HealthieLocalSyncService {
   ) {
     const prepared = await this.prepare(actorId, organizationId);
     if (prepared.kind !== "READY") return { kind: prepared.kind };
+    if (window && prepared.mode !== "cohort") {
+      return { kind: "REVIEW", reason: "INVALID_INPUT" } as const;
+    }
+    let cohort = prepared.mode === "cohort" ? prepared.cohort : undefined;
+    if (window && cohort) {
+      try {
+        cohort = approvedHealthieDemoScope(
+          this.env,
+          prepared.scope.externalOrganizationId,
+          window.start,
+          window.end,
+        );
+      } catch {
+        return { kind: "REVIEW", reason: "INVALID_INPUT" } as const;
+      }
+    }
     const token = await this.operations.acquireRead(
       actorId,
       organizationId,
@@ -252,7 +253,8 @@ export class HealthieLocalSyncService {
     );
     if (!token) return { kind: "REVIEW", reason: "SYNC_BUSY" } as const;
     try {
-      if (prepared.mode === "cohort" && cohort) {
+      if (prepared.mode === "cohort") {
+        if (!cohort) return { kind: "UNAVAILABLE" } as const;
         return await syncHealthieDemoCohort(
           this.tenant,
           actorId,
