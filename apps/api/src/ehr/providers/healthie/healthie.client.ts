@@ -1237,3 +1237,74 @@ export async function executeHealthieDemoSeed(
   }
   return counts;
 }
+
+const seedReadinessQuery = `query ClearCheckSeedReadiness($type: ID!) {
+  currentUser {
+    id organization_id
+    notification_setting {
+      send_email_on_appointment_book
+      send_email_on_client_has_been_assigned_to_you
+      send_email_before_appointment
+    }
+    appointment_setting {
+      always_send_confirm_notification
+      send_booking_notice
+      send_reminder_one_day_before
+      send_reminder_four_days_before
+    }
+    appointment_types(appointment_type_ids: [$type]) {
+      id is_group available_contact_types insurance_billing_enabled
+    }
+  }
+}`;
+
+// Read-only provider configuration diagnostics. These settings are useful
+// evidence, not proof that every external notification route is disabled.
+export async function inspectHealthieSeedReadiness(
+  config: HealthieSandboxConfig,
+  scope: { organizationId: string; providerId: string; typeId: string },
+  transport: typeof fetch = fetch,
+) {
+  const result = await executeDocument(
+    config,
+    seedReadinessQuery,
+    { type: scope.typeId },
+    transport,
+  );
+  if (result.kind !== "DATA") return result;
+  const current = object(result.data.currentUser);
+  if (
+    current?.id !== scope.providerId ||
+    current.organization_id !== scope.organizationId
+  ) {
+    return { kind: "REVIEW", reason: "SCOPE_MISMATCH" } as const;
+  }
+  const notification = object(current.notification_setting);
+  const settings = object(current.appointment_setting);
+  const types = current.appointment_types;
+  const type =
+    Array.isArray(types) && types.length === 1 ? object(types[0]) : undefined;
+  if (!notification || !settings || type?.id !== scope.typeId) {
+    return { kind: "REVIEW", reason: "INVALID_RESPONSE" } as const;
+  }
+  return {
+    kind: "READINESS",
+    providerBookingEmailDisabled:
+      notification.send_email_on_appointment_book === false,
+    assignmentEmailDisabled:
+      notification.send_email_on_client_has_been_assigned_to_you === false,
+    providerReminderDisabled:
+      notification.send_email_before_appointment === false,
+    providerConfirmationDisabled:
+      settings.always_send_confirm_notification === false,
+    patientBookingEmailDisabled: settings.send_booking_notice === false,
+    patientRemindersDisabled:
+      settings.send_reminder_one_day_before === false &&
+      settings.send_reminder_four_days_before === false,
+    individualType: type.is_group === false,
+    billingDisabled: type.insurance_billing_enabled === false,
+    supportsInPerson:
+      Array.isArray(type.available_contact_types) &&
+      type.available_contact_types.includes("In Person"),
+  } as const;
+}
