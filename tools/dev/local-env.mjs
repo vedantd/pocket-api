@@ -51,6 +51,14 @@ export function resolveLocalConfig(processEnv, fileEnv) {
     healthieLocalSyncStart: value("HEALTHIE_LOCAL_SYNC_START"),
     healthieLocalSyncEnd: value("HEALTHIE_LOCAL_SYNC_END"),
     healthieAuthorizationShard: value("HEALTHIE_AUTHORIZATION_SHARD"),
+    healthieDemoCohortConfirmed: value(
+      "HEALTHIE_DEMO_COHORT_CONFIRMED",
+      "false",
+    ),
+    healthieDemoGroupId: value("HEALTHIE_DEMO_GROUP_ID"),
+    healthieDemoAppointmentTypeId: value("HEALTHIE_DEMO_APPOINTMENT_TYPE_ID"),
+    healthieDemoServiceType: value("HEALTHIE_DEMO_SERVICE_TYPE", "PT"),
+    healthieDemoTimeZone: value("HEALTHIE_DEMO_TIME_ZONE", "America/New_York"),
   };
 }
 
@@ -83,6 +91,14 @@ export function apiProcessEnv(config) {
       env.HEALTHIE_SYNTHETIC_PATIENT_ID = config.healthieSyntheticPatientId;
       env.HEALTHIE_LOCAL_SYNC_START = config.healthieLocalSyncStart;
       env.HEALTHIE_LOCAL_SYNC_END = config.healthieLocalSyncEnd;
+      env.HEALTHIE_DEMO_COHORT_CONFIRMED = config.healthieDemoCohortConfirmed;
+      if (config.healthieDemoCohortConfirmed === "true") {
+        env.HEALTHIE_DEMO_GROUP_ID = config.healthieDemoGroupId;
+        env.HEALTHIE_DEMO_APPOINTMENT_TYPE_ID =
+          config.healthieDemoAppointmentTypeId;
+        env.HEALTHIE_DEMO_SERVICE_TYPE = config.healthieDemoServiceType;
+        env.HEALTHIE_DEMO_TIME_ZONE = config.healthieDemoTimeZone;
+      }
     }
     if (config.healthieAuthorizationShard) {
       env.HEALTHIE_AUTHORIZATION_SHARD = config.healthieAuthorizationShard;

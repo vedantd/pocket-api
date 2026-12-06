@@ -24,6 +24,9 @@ export function HealthieSyncControls({
 }) {
   const [ready, setReady] = useState<SyncReadiness | null>(null);
   const [stediEnabled, setStediEnabled] = useState(false);
+  const [demoCohort, setDemoCohort] = useState(false);
+  const [windowStart, setWindowStart] = useState("");
+  const [windowEnd, setWindowEnd] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [mappingLocked, setMappingLocked] = useState(false);
@@ -42,12 +45,22 @@ export function HealthieSyncControls({
         if (!controller.signal.aborted) {
           setReady(value.kind);
           setStediEnabled(value.stediSandboxEnabled);
+          setDemoCohort(!!value.demoCohort);
+          if (value.demoCohort) {
+            setWindowStart(
+              (prior) => prior || value.demoCohort?.start.slice(0, 10) || "",
+            );
+            setWindowEnd(
+              (prior) => prior || value.demoCohort?.end.slice(0, 10) || "",
+            );
+          }
         }
       })
       .catch(() => {
         if (!controller.signal.aborted) {
           setReady(null);
           setStediEnabled(false);
+          setDemoCohort(false);
           setError("Unable to confirm synchronization readiness.");
         }
       })
@@ -65,13 +78,20 @@ export function HealthieSyncControls({
     return () => pending.current?.abort();
   }, [clinicId]);
 
+  const validWindow =
+    !!windowStart &&
+    !!windowEnd &&
+    Date.parse(windowEnd) > Date.parse(windowStart) &&
+    Date.parse(windowEnd) - Date.parse(windowStart) <= 31 * 86400000;
+
   async function synchronize() {
     if (
       pending.current ||
       mappingLocked ||
       loading ||
       connectionRefreshing ||
-      ready !== "READY"
+      ready !== "READY" ||
+      (demoCohort && !validWindow)
     ) {
       return;
     }
@@ -82,7 +102,17 @@ export function HealthieSyncControls({
     setError("");
     setResult(null);
     try {
-      const value = await runHealthieSync(clinicId, controller.signal);
+      const value = await runHealthieSync(
+        clinicId,
+        controller.signal,
+        fetch,
+        demoCohort
+          ? {
+              start: windowStart + "T00:00:00Z",
+              end: windowEnd + "T00:00:00Z",
+            }
+          : undefined,
+      );
       if (controller.signal.aborted) return;
       setResult(value);
       // Require explicit refresh before any subsequent dispatch.
@@ -112,9 +142,9 @@ export function HealthieSyncControls({
     <div className="integration-details">
       <strong>Clinical synchronization</strong>
       <p className="small">
-        Imports only the server-approved synthetic patient and appointment
-        window. Coverage uses the configured synthetic provider; this is not
-        production insurance verification.
+        {demoCohort
+          ? "Import appointments and insurance from the connected demo patient group. Eligible appointments automatically enter the simulated coverage worklist."
+          : "Imports only the server-approved synthetic patient and appointment window. Coverage uses the configured synthetic provider; this is not production insurance verification."}
       </p>
       <output className="small">
         {loading
@@ -129,10 +159,35 @@ export function HealthieSyncControls({
       </output>
       {ready === "READY" && !loading && (
         <p className="small">
-          {stediEnabled
-            ? "Mock and Stedi sandbox mappings are enabled by configuration."
-            : "Mock coverage only. Stedi sandbox queueing is not enabled."}
+          {demoCohort
+            ? "Demo cohort · simulated coverage (MOCK). No requests are sent to Stedi."
+            : stediEnabled
+              ? "Mock and Stedi sandbox mappings are enabled by configuration."
+              : "Mock coverage only. Stedi sandbox queueing is not enabled."}
         </p>
+      )}
+      {demoCohort && (
+        <div className="integration-mapping-fields">
+          <label>
+            Start date (UTC)
+            <input
+              type="date"
+              value={windowStart}
+              onChange={(event) => setWindowStart(event.target.value)}
+              disabled={busy || loading}
+            />
+          </label>
+          <label>
+            End date (exclusive, UTC)
+            <input
+              type="date"
+              value={windowEnd}
+              onChange={(event) => setWindowEnd(event.target.value)}
+              disabled={busy || loading}
+            />
+          </label>
+          <p className="small">Choose a window of up to 31 days.</p>
+        </div>
       )}
       <div className="workspace-actions">
         <button
@@ -143,11 +198,16 @@ export function HealthieSyncControls({
             mappingLocked ||
             loading ||
             connectionRefreshing ||
-            ready !== "READY"
+            ready !== "READY" ||
+            (demoCohort && !validWindow)
           }
           onClick={() => void synchronize()}
         >
-          {busy ? "Synchronizing…" : "Sync appointments"}
+          {busy
+            ? "Synchronizing…"
+            : demoCohort
+              ? "Sync & verify appointments"
+              : "Sync appointments"}
         </button>
         <button
           type="button"
@@ -212,17 +272,21 @@ export function HealthieSyncControls({
             : "No completed synchronization was confirmed. Refresh readiness and check the sandbox configuration before retrying."}
         </p>
       )}
-      <HealthieMappingControls
-        clinicId={clinicId}
-        stediEnabled={stediEnabled && ready === "READY"}
-        disabled={busy || loading || connectionRefreshing || ready !== "READY"}
-        onLockChange={(locked) => {
-          setMappingLocked(locked);
-          onBusyChange(locked);
-          // Mapping confirmation does not alter server readiness configuration.
-          // Keep the current readiness; explicit refresh remains available.
-        }}
-      />
+      {!demoCohort && (
+        <HealthieMappingControls
+          clinicId={clinicId}
+          stediEnabled={stediEnabled && ready === "READY"}
+          disabled={
+            busy || loading || connectionRefreshing || ready !== "READY"
+          }
+          onLockChange={(locked) => {
+            setMappingLocked(locked);
+            onBusyChange(locked);
+            // Mapping confirmation does not alter server readiness configuration.
+            // Keep the current readiness; explicit refresh remains available.
+          }}
+        />
+      )}
       <div className="workspace-actions">
         <button
           type="button"
