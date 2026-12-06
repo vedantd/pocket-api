@@ -155,6 +155,8 @@ export class HealthieIntakeService {
 
   async prepare(actor: string, org: string, appointmentId: string) {
     const scope = await this.scope(actor, org);
+    // Only captured planned visits are exposed to the intake HTTP workflow.
+    await this.status(actor, org, appointmentId);
     // Resolve exactly one approved mock plan from persisted tenant mappings.
     const plan = await this.tenant.run(
       actor,
