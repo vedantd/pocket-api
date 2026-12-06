@@ -315,3 +315,15 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Hover must never masquerade as the selected tab. */
+.profile-tabs button:not([aria-current]):not(:disabled):hover {
+  border-bottom-color: transparent;
+  background: var(--surface-subtle);
+  color: var(--ink);
+}
+.profile-tabs button[aria-current="page"] {
+  border-bottom-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}

@@ -303,7 +303,10 @@ function Members({
     );
   }
   return (
-    <section className="worklist-card admin-worklist" aria-label="Clinic members">
+    <section
+      className="worklist-card admin-worklist"
+      aria-label="Clinic members"
+    >
       <div className="worklist-title">
         <h3>Clinic members</h3>
         <span>{page.members.length} on this page</span>
@@ -414,9 +417,7 @@ export function TeamWorkspace({
       <section className="worklist-card admin-context" aria-label="Access">
         <div>
           <h3>Your clinic access</h3>
-          <p className="small">
-            Membership changes apply to this clinic only.
-          </p>
+          <p className="small">Membership changes apply to this clinic only.</p>
         </div>
         <span className="operations-pill" data-state={clinic.role}>
           {clinic.role}

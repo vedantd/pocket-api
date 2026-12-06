@@ -76,7 +76,10 @@ export function AccountSecurity({
 
   return (
     <EntryFrame mode="account">
-      <section className="stack security-workspace" aria-label="Account security">
+      <section
+        className="stack security-workspace"
+        aria-label="Account security"
+      >
         <p className="eyebrow">ACCOUNT</p>
         <h2>Security &amp; sign-in</h2>
         <p className="small">{email}</p>

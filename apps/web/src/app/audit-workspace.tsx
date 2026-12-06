@@ -49,7 +49,10 @@ function AuditResults({
     );
   }
   return (
-    <section className="worklist-card admin-worklist" aria-label="Audit history">
+    <section
+      className="worklist-card admin-worklist"
+      aria-label="Audit history"
+    >
       <div className="worklist-title">
         <h3>Activity log</h3>
         <span>{page.events.length} on this page</span>

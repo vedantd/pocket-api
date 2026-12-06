@@ -154,7 +154,7 @@ function PolicyForm({
             </>
           )}
           {payer === "mock" ? (
-            <div className="ds-field">
+            <div className="ds-field intake-wide">
               <span>Member ID</span>
               <SelectField
                 label="Member ID"
@@ -169,7 +169,7 @@ function PolicyForm({
               />
             </div>
           ) : (
-            <label>
+            <label className="intake-wide">
               Member ID
               <input
                 key={payer}
