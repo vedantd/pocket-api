@@ -1,10 +1,16 @@
 import {
   discoverHealthieSeedGroup,
+  ensureHealthieDemoGroup,
   readHealthieSandboxConfig,
 } from "./healthie.client";
 
 async function main() {
   const env = process.env;
+  if (process.argv.includes("--create-empty-group")) {
+    const result = await ensureHealthieDemoGroup(env);
+    console.log("Healthie seed group preparation: " + JSON.stringify(result));
+    return;
+  }
   const config = readHealthieSandboxConfig(env);
   if (env.HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED !== "true") {
     throw new Error("Explicit synthetic sandbox required");
