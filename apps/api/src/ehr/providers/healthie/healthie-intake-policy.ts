@@ -63,7 +63,11 @@ export async function exportHealthieIntakePolicy(
             reservation.input,
             transport,
           )
-        : await reconcileHealthieIntakePolicy(env, reservation.input, transport);
+        : await reconcileHealthieIntakePolicy(
+            env,
+            reservation.input,
+            transport,
+          );
     if (
       result.kind === "CONFIRMED" &&
       (await store.confirm(
@@ -110,7 +114,11 @@ export async function exportHealthieIntakePatientAndPolicy(
     transport,
   );
   if (patient.kind !== "LINKED") {
-    return { kind: "REVIEW", stage: "PATIENT", reason: patient.reason } as const;
+    return {
+      kind: "REVIEW",
+      stage: "PATIENT",
+      reason: patient.reason,
+    } as const;
   }
   const policy = await exportHealthieIntakePolicy(
     tenant,
