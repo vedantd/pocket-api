@@ -1,6 +1,9 @@
 import { selectStediSyntheticFixture } from "../../../verifications/stedi-synthetic-fixture";
 import { prepareHealthieImportWithMapping } from "./healthie-import-plan";
-import { healthieMappingCandidates, stediMappingTarget } from "./healthie-mapping-confirmation";
+import {
+  healthieMappingCandidates,
+  stediMappingTarget,
+} from "./healthie-mapping-confirmation";
 import type { HealthieReadBatch } from "./healthie-read-check";
 
 type Batch = Extract<HealthieReadBatch, { kind: "BATCH" }>;
@@ -27,7 +30,10 @@ export async function assessHealthieStediFixture(
     return review;
   }
   const target = stediMappingTarget(candidates.payer);
-  if (!target || target.payerId !== selectStediSyntheticFixture(fixtureName).payerId) {
+  if (
+    !target ||
+    target.payerId !== selectStediSyntheticFixture(fixtureName).payerId
+  ) {
     return review;
   }
   let formatter: Intl.DateTimeFormat;
