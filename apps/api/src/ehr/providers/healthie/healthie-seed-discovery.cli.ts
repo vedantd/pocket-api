@@ -12,7 +12,15 @@ async function main() {
     if (result.kind === "TYPE_READY") {
       console.log("Healthie demo type: READY " + JSON.stringify(result));
     } else {
-      console.error("Healthie demo type: " + result.reason);
+      console.error(
+        "Healthie demo type: " +
+          JSON.stringify({
+            reason: result.reason,
+            ...("rejectedFields" in result
+              ? { rejectedFields: result.rejectedFields }
+              : {}),
+          }),
+      );
       process.exitCode = 1;
     }
     return;
