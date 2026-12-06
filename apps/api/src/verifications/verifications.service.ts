@@ -549,6 +549,46 @@ export class VerificationsService {
     );
   }
 
+  // Outbound intake is distinct from EHR import. The appointment is a local
+  // proposed visit; booking in Healthie requires a separate staff decision.
+  async submitHealthieIntakeCoverageInTransaction(
+    client: PoolClient,
+    actorId: string,
+    organizationId: string,
+    connectionId: string,
+    appointmentId: string,
+  ) {
+    await establishTenant(
+      client,
+      actorId,
+      organizationId,
+      "eligibility:submit",
+    );
+    const hex = createHash("sha256")
+      .update(
+        "healthie-intake-coverage-v1:" + connectionId + ":" + appointmentId,
+      )
+      .digest("hex");
+    const key =
+      hex.slice(0, 8) +
+      "-" +
+      hex.slice(8, 12) +
+      "-8" +
+      hex.slice(13, 16) +
+      "-a" +
+      hex.slice(17, 20) +
+      "-" +
+      hex.slice(20, 32);
+    return this.submitWithContext(
+      actorId,
+      organizationId,
+      key,
+      { appointmentId, kind: "COVERAGE", priority: "NORMAL" },
+      false,
+      { client, connectionId, allowStediSandbox: false, intake: true },
+    );
+  }
+
   private async submitWithContext(
     actorId: string,
     organizationId: string,
@@ -559,11 +599,14 @@ export class VerificationsService {
       client: PoolClient;
       connectionId: string;
       allowStediSandbox: boolean;
+      intake?: boolean;
     },
   ) {
     const { request, hash } = canonicalSubmission(
       healthie
-        ? "healthie-coverage-v1:" + healthie.connectionId
+        ? (healthie.intake
+            ? "healthie-intake-coverage-v1:"
+            : "healthie-coverage-v1:") + healthie.connectionId
         : ehrDemo
           ? "ehr-demo-coverage-v1"
           : actorId,
@@ -747,41 +790,74 @@ export class VerificationsService {
             "Healthie automatic coverage unavailable",
           );
         }
-        const source = await client.query(
-          `SELECT a.external_id
-           FROM app.ehr_resource_links a
-           JOIN app.ehr_connection_configurations c
-             ON c.organization_id = a.organization_id
-             AND c.connection_id = a.connection_id
-           JOIN app.ehr_resource_links p
-             ON p.organization_id = a.organization_id AND p.connection_id = a.connection_id
-           JOIN app.ehr_resource_links i
-             ON i.organization_id = a.organization_id AND i.connection_id = a.connection_id
-           WHERE a.organization_id = $1 AND a.connection_id = $2
-             AND c.provider = 'healthie' AND c.environment = 'sandbox'
-             AND a.resource_type = 'Appointment' AND a.appointment_id = $3
-             AND p.resource_type = 'Patient' AND p.patient_id = $4
-             AND i.resource_type = 'Coverage' AND i.policy_id = $5
-             AND EXISTS (
-               SELECT 1 FROM app.ehr_source_revisions r
-               WHERE r.organization_id = a.organization_id
-                 AND r.connection_id = a.connection_id
-                 AND r.resource_type = a.resource_type AND r.external_id = a.external_id
-             )
-             AND EXISTS (
-               SELECT 1 FROM app.ehr_source_revisions r
-               WHERE r.organization_id = i.organization_id
-                 AND r.connection_id = i.connection_id
-                 AND r.resource_type = i.resource_type AND r.external_id = i.external_id
-             )`,
-          [
-            organizationId,
-            healthie.connectionId,
-            appointment.id,
-            patient.id,
-            policy.id,
-          ],
-        );
+        const source = healthie.intake
+          ? await client.query(
+              `SELECT d.operation_id
+               FROM app.ehr_intake_patient_dispatches d
+               JOIN app.ehr_intake_policy_dispatches k
+                 ON k.organization_id = d.organization_id
+                 AND k.connection_id = d.connection_id AND k.patient_id = d.patient_id
+               JOIN app.ehr_connection_configurations c
+                 ON c.organization_id = d.organization_id
+                 AND c.connection_id = d.connection_id
+               JOIN app.ehr_resource_links p
+                 ON p.organization_id = d.organization_id AND p.connection_id = d.connection_id
+                 AND p.resource_type = 'Patient' AND p.patient_id = d.patient_id
+                 AND p.external_id = d.external_patient_id
+               JOIN app.ehr_resource_links i
+                 ON i.organization_id = k.organization_id AND i.connection_id = k.connection_id
+                 AND i.resource_type = 'Coverage' AND i.policy_id = k.policy_id
+                 AND i.external_id = k.external_policy_id
+               WHERE d.organization_id = $1 AND d.connection_id = $2
+                 AND d.patient_id = $3 AND k.policy_id = $4
+                 AND d.state = 'CONFIRMED' AND k.state = 'CONFIRMED'
+                 AND d.patient_revision = $5 AND k.member_id = $6
+                 AND k.external_patient_id = d.external_patient_id
+                 AND c.provider = 'healthie' AND c.environment = 'sandbox'`,
+              [
+                organizationId,
+                healthie.connectionId,
+                patient.id,
+                policy.id,
+                patient.revision,
+                policy.member_id,
+              ],
+            )
+          : await client.query(
+              `SELECT a.external_id
+               FROM app.ehr_resource_links a
+               JOIN app.ehr_connection_configurations c
+                 ON c.organization_id = a.organization_id
+                 AND c.connection_id = a.connection_id
+               JOIN app.ehr_resource_links p
+                 ON p.organization_id = a.organization_id AND p.connection_id = a.connection_id
+               JOIN app.ehr_resource_links i
+                 ON i.organization_id = a.organization_id AND i.connection_id = a.connection_id
+               WHERE a.organization_id = $1 AND a.connection_id = $2
+                 AND c.provider = 'healthie' AND c.environment = 'sandbox'
+                 AND a.resource_type = 'Appointment' AND a.appointment_id = $3
+                 AND p.resource_type = 'Patient' AND p.patient_id = $4
+                 AND i.resource_type = 'Coverage' AND i.policy_id = $5
+                 AND EXISTS (
+                   SELECT 1 FROM app.ehr_source_revisions r
+                   WHERE r.organization_id = a.organization_id
+                     AND r.connection_id = a.connection_id
+                     AND r.resource_type = a.resource_type AND r.external_id = a.external_id
+                 )
+                 AND EXISTS (
+                   SELECT 1 FROM app.ehr_source_revisions r
+                   WHERE r.organization_id = i.organization_id
+                     AND r.connection_id = i.connection_id
+                     AND r.resource_type = i.resource_type AND r.external_id = i.external_id
+                 )`,
+              [
+                organizationId,
+                healthie.connectionId,
+                appointment.id,
+                patient.id,
+                policy.id,
+              ],
+            );
         if (!source.rowCount) {
           throw new ConflictException(
             "Healthie automatic coverage unavailable",
