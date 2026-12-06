@@ -10,6 +10,7 @@ import {
 import { recordAudit } from "../audit/record-audit";
 import { establishTenant, TenantDatabase } from "../database/tenant-database";
 import {
+  matchesHealthieMockSyntheticIdentity,
   matchesStediSyntheticIdentity,
   STEDI_SANDBOX_FIXTURE,
 } from "./stedi-synthetic-fixture";
@@ -695,12 +696,24 @@ export class VerificationsService {
         // Only known synthetic fixtures may enter the automatic queue.
         const mock =
           policy.payer_id === "MOCK" &&
-          [
+          ([
             "TEST-ACTIVE",
             "TEST-INACTIVE",
             "TEST-UNKNOWN",
             "TEST-UNCERTAIN",
-          ].includes(policy.member_id);
+          ].includes(policy.member_id) ||
+            matchesHealthieMockSyntheticIdentity(
+              {
+                firstName: patient.first_name,
+                lastName: patient.last_name,
+                dateOfBirth: patient.date_of_birth,
+              },
+              {
+                payerId: policy.payer_id,
+                memberId: policy.member_id,
+                relationship: policy.relationship,
+              },
+            ));
         const stedi =
           healthie.allowStediSandbox &&
           matchesStediSyntheticIdentity(

@@ -539,4 +539,63 @@ test("Healthie clinical import commits source history atomically and rejects sta
     created: 0,
     review: 0,
   });
+  // The same approved Healthie fixture may be mapped to the mock payer
+  // without changing its source member ID or dispatching to Stedi.
+  const mockPatient = { ...stediPatient, externalId: "202" };
+  const mockPolicy = {
+    ...stediPolicy,
+    externalId: "302",
+    externalPatientId: mockPatient.externalId,
+    externalPlanId: "plan-1",
+    sourcePayerId: "payer-1",
+  };
+  const mockVisit = {
+    ...stediVisit,
+    externalId: "506",
+    externalPatientId: mockPatient.externalId,
+  };
+  const mockImport = (p = mockPolicy) =>
+    importHealthieVisit(
+      tenant,
+      actor,
+      a,
+      scope,
+      mockPatient,
+      [p],
+      mockVisit,
+      now,
+      verifications,
+      false,
+    );
+  assert.deepEqual(
+    await mockImport({ ...mockPolicy, memberId: "unapproved" }),
+    { kind: "REVIEW", reason: "CLINICAL_CONFLICT" },
+  );
+  const [mockQueued, mockReplay] = await Promise.all([
+    mockImport(),
+    mockImport(),
+  ]);
+  assert.equal(mockQueued.kind, "IMPORTED");
+  assert.equal(mockReplay.kind, "IMPORTED");
+  assert.equal(mockQueued.verification.id, mockReplay.verification.id);
+  const mockChecks = await admin.query(
+    `SELECT snapshot FROM app.verification_inputs
+     WHERE organization_id = $1 AND verification_id = $2`,
+    [a, mockQueued.verification.id],
+  );
+  assert.equal(mockChecks.rowCount, 1);
+  const snapshot = mockChecks.rows[0].snapshot;
+  assert.equal(snapshot.policy.payerId, "MOCK");
+  assert.equal(snapshot.policy.memberId, "UHC123456");
+  const {
+    MockCoverageProvider,
+  } = require("../dist/worker/mock-coverage-provider");
+  const evidence = await new MockCoverageProvider().verify({
+    verificationId: mockQueued.verification.id,
+    snapshot,
+    signal: new AbortController().signal,
+  });
+  assert.equal(evidence.kind, "EVIDENCE");
+  assert.equal(evidence.evidence.provider, "MOCK");
+  assert.equal(evidence.evidence.coverage, "ACTIVE");
 });
