@@ -60,6 +60,7 @@ export function HealthieSyncControls({
   }, [clinicId, generation]);
 
   // A readiness refresh must never cancel an unrelated write request.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: abort on clinic change as well as unmount.
   useEffect(() => {
     return () => pending.current?.abort();
   }, [clinicId]);
@@ -218,7 +219,8 @@ export function HealthieSyncControls({
         onLockChange={(locked) => {
           setMappingLocked(locked);
           onBusyChange(locked);
-          if (!locked) setGeneration((value) => value + 1);
+          // Mapping confirmation does not alter server readiness configuration.
+          // Keep the current readiness; explicit refresh remains available.
         }}
       />
       <div className="workspace-actions">
