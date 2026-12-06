@@ -940,13 +940,13 @@ const seedPatientFields = `
   id organization_id user_group_id record_identifier skipped_email
   is_patient active first_name last_name dob
 `;
-const createSeedPatient = `mutation ClearCheckCreateSeedPatient($input: createClientInput) {
+const createSeedPatient = `mutation ClearCheckCreateSeedPatient($input: createClientInput!) {
   createClient(input: $input) {
     user { ${seedPatientFields} }
     messages { field }
   }
 }`;
-const addSeedPolicy = `mutation ClearCheckAddSeedPolicy($input: updateClientInput) {
+const addSeedPolicy = `mutation ClearCheckAddSeedPolicy($input: updateClientInput!) {
   updateClient(input: $input) {
     user { ${seedPatientFields} }
     messages { field }
@@ -955,13 +955,13 @@ const addSeedPolicy = `mutation ClearCheckAddSeedPolicy($input: updateClientInpu
 const seedAppointmentFields = `
   id organization_id user_id appointment_type_id is_group confirmed client_confirmed
 `;
-const createSeedVisit = `mutation ClearCheckCreateSeedVisit($input: createAppointmentInput) {
+const createSeedVisit = `mutation ClearCheckCreateSeedVisit($input: createAppointmentInput!) {
   createAppointment(input: $input) {
     appointment { ${seedAppointmentFields} }
     messages { field }
   }
 }`;
-const confirmSeedVisit = `mutation ClearCheckConfirmSeedVisit($input: updateAppointmentInput) {
+const confirmSeedVisit = `mutation ClearCheckConfirmSeedVisit($input: updateAppointmentInput!) {
   updateAppointment(input: $input) {
     appointment { ${seedAppointmentFields} }
     messages { field }
@@ -1038,8 +1038,8 @@ export async function executeHealthieDemoSeed(
     const value = object(payload?.[entity]);
     if (
       !payload ||
-      !Array.isArray(payload.messages) ||
-      payload.messages.length !== 0 ||
+      (payload.messages !== null &&
+        (!Array.isArray(payload.messages) || payload.messages.length !== 0)) ||
       !value
     ) {
       throw new Error("Unconfirmed seed mutation; reconcile before retry");
@@ -1138,6 +1138,8 @@ export async function executeHealthieDemoSeed(
           datetime: visit.datetime,
           timezone: visit.timezone,
           contact_type: "In Person",
+          insurance_billing_enabled: false,
+          price: "0",
           suppress_webhook_notifications: true,
           notes: visit.marker,
         },
