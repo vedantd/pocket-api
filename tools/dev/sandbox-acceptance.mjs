@@ -5,16 +5,18 @@ import { readTrustedEnvFile, resolveLocalValue } from "./local-env.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 
+class ConfigurationError extends Error {}
+
 export function planSandboxAcceptance(processEnv, fileEnv, liveStedi = false) {
   const value = (key) => resolveLocalValue(key, processEnv, fileEnv);
   const required = (key) => {
     const result = value(key);
-    if (!result) throw new Error("Missing required configuration: " + key);
+    if (!result) throw new ConfigurationError("Missing required configuration: " + key);
     return result;
   };
   const confirmed = (key) => {
     if (value(key) !== "true") {
-      throw new Error("Explicit confirmation required: " + key);
+      throw new ConfigurationError("Explicit confirmation required: " + key);
     }
     return "true";
   };
@@ -73,7 +75,9 @@ export function runSandboxAcceptance(steps, run) {
 function main() {
   const args = process.argv.slice(2);
   if (args.length > 1 || (args.length === 1 && args[0] !== "--live-stedi")) {
-    throw new Error("Usage: node tools/dev/sandbox-acceptance.mjs [--live-stedi]");
+    throw new ConfigurationError(
+      "Usage: node tools/dev/sandbox-acceptance.mjs [--live-stedi]",
+    );
   }
   const liveStedi = args.length === 1;
   const steps = planSandboxAcceptance(
@@ -109,7 +113,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     main();
   } catch (error) {
     console.error(
-      error instanceof Error ? error.message : "Sandbox checkpoint refused.",
+      error instanceof ConfigurationError
+        ? error.message
+        : "Sandbox checkpoint refused.",
     );
     process.exitCode = 1;
   }
