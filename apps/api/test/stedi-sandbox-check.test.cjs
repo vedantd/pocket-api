@@ -175,3 +175,56 @@ test("provider issues map only to bounded diagnostic categories", async () => {
     assert.ok(!JSON.stringify(diagnostics).includes(secret));
   }
 });
+
+test("Cigna checkpoint uses only the fixed synthetic historical date", async () => {
+  let calls = 0;
+  const transport = async (url, options) => {
+    calls++;
+    assert.equal(url, "https://healthcare.us.stedi.com/2026-06-01/eligibility-check");
+    const request = JSON.parse(options.body);
+    assert.equal(request.payerId, "62308");
+    assert.equal(request.provider.npi, "1999999984");
+    assert.equal(request.subscriber.memberId, "23456789100");
+    assert.equal(request.subscriber.dateOfBirth, "1991-02-02");
+    assert.deepEqual(request.subscriber.name.person, {
+      firstName: "James",
+      lastName: "Jones",
+    });
+    assert.deepEqual(request.encounter, {
+      services: [{ system: "STC", value: "30" }],
+      dates: { service: { start: "2024-06-17" } },
+    });
+    return Response.json({
+      id: "ec_00000000-0000-4000-8000-000000000001",
+      payerId: request.payerId,
+      subscriber: {
+        ...request.subscriber,
+        dates: {
+          plan: { start: "2024-01-01", end: "2024-12-31" },
+          eligibility: { start: "2023-01-01" },
+        },
+      },
+      plans: [{
+        benefits: {
+          statuses: [{
+            status: "ACTIVE_COVERAGE",
+            service: { system: "STC", value: "30" },
+          }],
+        },
+      }],
+    });
+  };
+  assert.equal(
+    await checkStediSandboxCoverage(
+      "test_synthetic.key", "2024-06-17", transport, undefined, "cigna",
+    ),
+    "ACTIVE",
+  );
+  assert.equal(
+    await checkStediSandboxCoverage(
+      "test_synthetic.key", "2026-12-10", transport, undefined, "cigna",
+    ),
+    "REJECTED",
+  );
+  assert.equal(calls, 1);
+});
