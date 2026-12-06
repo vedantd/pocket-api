@@ -1,3 +1,4 @@
+import { matchesHealthieMockSyntheticIdentity } from "../verifications/stedi-synthetic-fixture";
 import type {
   CoverageProvider,
   CoverageProviderRequest,
@@ -32,7 +33,13 @@ export class MockCoverageProvider implements CoverageProvider {
       case "TEST-UNCERTAIN":
         return { kind: "UNCERTAIN" };
       default:
-        return { kind: "REJECTED" };
+        if (
+          !matchesHealthieMockSyntheticIdentity(snapshot.patient, snapshot.policy)
+        ) {
+          return { kind: "REJECTED" };
+        }
+        coverage = "ACTIVE";
+        break;
     }
     return {
       kind: "EVIDENCE",
