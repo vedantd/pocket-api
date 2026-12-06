@@ -21,10 +21,29 @@ export function planSandboxAcceptance(processEnv, fileEnv, liveStedi = false) {
     }
     return "true";
   };
+  const fixture = value("STEDI_SANDBOX_FIXTURE") || "uhc";
+  if (!["uhc", "cigna"].includes(fixture)) {
+    throw new ConfigurationError("Unsupported Stedi synthetic fixture");
+  }
   const serviceDate = required("HEALTHIE_STEDI_SERVICE_DATE");
+  if (fixture === "cigna" && serviceDate !== "2024-06-17") {
+    throw new ConfigurationError(
+      "Cigna requires its approved historical service date",
+    );
+  }
   const timeZone = required("HEALTHIE_STEDI_TIME_ZONE");
   const organization = required("HEALTHIE_SYNTHETIC_ORGANIZATION_ID");
   const patient = required("HEALTHIE_SYNTHETIC_PATIENT_ID");
+  if (
+    fixture === "cigna" &&
+    (organization !== "451652" ||
+      patient !== "6919459" ||
+      timeZone !== "America/New_York")
+  ) {
+    throw new ConfigurationError(
+      "Cigna requires its approved Healthie fixture and time zone",
+    );
+  }
   const shard = value("HEALTHIE_AUTHORIZATION_SHARD");
   const healthie = {
     name: "Healthie combined fixture preflight",
@@ -46,6 +65,7 @@ export function planSandboxAcceptance(processEnv, fileEnv, liveStedi = false) {
       HEALTHIE_API_KEY: required("HEALTHIE_API_KEY"),
       HEALTHIE_STEDI_ACCEPTANCE: "true",
       HEALTHIE_STEDI_SERVICE_DATE: serviceDate,
+      ...(fixture === "cigna" ? { STEDI_SANDBOX_FIXTURE: fixture } : {}),
       HEALTHIE_STEDI_TIME_ZONE: timeZone,
       ...(shard ? { HEALTHIE_AUTHORIZATION_SHARD: shard } : {}),
     },
@@ -61,6 +81,7 @@ export function planSandboxAcceptance(processEnv, fileEnv, liveStedi = false) {
         STEDI_SANDBOX_CONFIRMED: confirmed("STEDI_SANDBOX_CONFIRMED"),
         STEDI_API_KEY: required("STEDI_API_KEY"),
         STEDI_SANDBOX_SERVICE_DATE: serviceDate,
+        ...(fixture === "cigna" ? { STEDI_SANDBOX_FIXTURE: fixture } : {}),
       },
     },
   ];

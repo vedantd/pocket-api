@@ -1,4 +1,5 @@
 import { ConflictException } from "@nestjs/common";
+import { STEDI_CIGNA_SANDBOX_FIXTURE } from "../../../verifications/stedi-synthetic-fixture";
 import type { TenantDatabase } from "../../../database/tenant-database";
 import type { VerificationsService } from "../../../verifications/verifications.service";
 import { classifySourceRevision } from "../../domain/source-revision";
@@ -79,6 +80,15 @@ export async function importHealthieVisit(
           allowStediSandbox && verifications !== undefined,
         );
         if (plan.kind !== "READY") return plan;
+        if (
+          plan.visit.policy.payerId === STEDI_CIGNA_SANDBOX_FIXTURE.payerId &&
+          scope.externalOrganizationId !== "451652"
+        ) {
+          return {
+            kind: "REVIEW",
+            reason: "ELIGIBILITY_PROVIDER_UNSUPPORTED",
+          } as const;
+        }
 
         const revisions = [
           ["Coverage", plan.visit.policy.externalId, plan.revisions.policy],

@@ -1,3 +1,7 @@
+import {
+  STEDI_CIGNA_SANDBOX_FIXTURE,
+  matchesStediSyntheticCoverage,
+} from "../../../verifications/stedi-synthetic-fixture";
 import type {
   NormalizedVisit,
   TherapyService,
@@ -28,6 +32,7 @@ export function normalizeHealthieVisit(
   appointment: HealthieAppointmentRecord,
   mapping: HealthieVisitMapping,
   now: Date,
+  allowStediSandbox = false,
 ): NormalizedVisit {
   const id = (value: string) => /^[A-Za-z0-9.-]{1,64}$/.test(value);
   const text = (value: string, max: number) =>
@@ -41,14 +46,43 @@ export function normalizeHealthieVisit(
     return { kind: "REVIEW", reason: "PATIENT_INVALID" };
   }
   const instant = Date.parse(appointment.scheduledAt);
+  // Only the attested, exact synthetic historical visit may bypass the
+  // future-appointment rule. No exception for arbitrary retrospective imports.
+  const historicalFixture =
+    allowStediSandbox &&
+    mapping.payerId === STEDI_CIGNA_SANDBOX_FIXTURE.payerId &&
+    mapping.externalPlanId === "528" &&
+    mapping.sourcePayerId === "62308" &&
+    mapping.timeZone === "America/New_York" &&
+    patient.externalId === "6919459" &&
+    appointment.externalId === "4319313" &&
+    appointment.externalTypeId === "802549" &&
+    instant === Date.parse("2024-06-17T16:00:00Z") &&
+    policies.some(
+      (policy) =>
+        policy.externalId === "458640" &&
+        policy.sourcePriority === "primary" &&
+        policy.externalPlanId === "528" &&
+        policy.sourcePayerId === "62308" &&
+        matchesStediSyntheticCoverage(
+          patient,
+          {
+            payerId: mapping.payerId,
+            memberId: policy.memberId ?? "",
+            relationship: policy.sourceRelationship?.toLowerCase() ?? "",
+          },
+          STEDI_CIGNA_SANDBOX_FIXTURE.serviceDate,
+        ),
+    );
   if (
     !id(appointment.externalId) ||
     appointment.externalPatientId !== patient.externalId ||
     canonicalSourceRevision(appointment.scheduledAt) === null ||
     !Number.isFinite(instant) ||
     !Number.isFinite(now.getTime()) ||
-    instant <= now.getTime() ||
-    appointment.sourceStatus !== null ||
+    (instant <= now.getTime() && !historicalFixture) ||
+    (appointment.sourceStatus !== null &&
+      !(historicalFixture && appointment.sourceStatus === "Scheduled")) ||
     appointment.providerConfirmed !== true ||
     appointment.clientConfirmed === false
   ) {

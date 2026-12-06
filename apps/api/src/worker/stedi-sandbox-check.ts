@@ -1,9 +1,7 @@
+import { selectStediSyntheticFixture } from "../verifications/stedi-synthetic-fixture";
 import type { StediDiagnosticSink } from "./stedi-coverage";
 import type { CoverageProviderRequest } from "./coverage-provider";
-import {
-  STEDI_SANDBOX_FIXTURE,
-  StediSandboxCoverageProvider,
-} from "./stedi-sandbox-coverage-provider";
+import { StediSandboxCoverageProvider } from "./stedi-sandbox-coverage-provider";
 
 export type SandboxCheckResult =
   | "ACTIVE"
@@ -19,8 +17,9 @@ export async function checkStediSandboxCoverage(
   serviceDate: string,
   transport: typeof fetch = fetch,
   diagnostic?: StediDiagnosticSink,
+  fixtureName?: string,
 ): Promise<SandboxCheckResult> {
-  const f = STEDI_SANDBOX_FIXTURE;
+  const f = selectStediSyntheticFixture(fixtureName);
   const id = "00000000-0000-4000-8000-000000000001";
   const person = {
     firstName: f.firstName,

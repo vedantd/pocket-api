@@ -11,7 +11,7 @@ import { recordAudit } from "../audit/record-audit";
 import { establishTenant, TenantDatabase } from "../database/tenant-database";
 import {
   matchesHealthieMockSyntheticIdentity,
-  matchesStediSyntheticIdentity,
+  matchesStediSyntheticCoverage,
   STEDI_SANDBOX_FIXTURE,
 } from "./stedi-synthetic-fixture";
 import { verificationCsv } from "./verification-csv";
@@ -716,7 +716,7 @@ export class VerificationsService {
             ));
         const stedi =
           healthie.allowStediSandbox &&
-          matchesStediSyntheticIdentity(
+          matchesStediSyntheticCoverage(
             {
               firstName: patient.first_name,
               lastName: patient.last_name,
@@ -727,6 +727,7 @@ export class VerificationsService {
               memberId: policy.member_id,
               relationship: policy.relationship,
             },
+            serviceDate,
           );
         if (
           !appointment ||

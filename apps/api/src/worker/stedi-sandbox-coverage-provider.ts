@@ -1,5 +1,5 @@
 import {
-  matchesStediSyntheticIdentity,
+  matchesStediSyntheticCoverage,
   STEDI_SANDBOX_FIXTURE,
 } from "../verifications/stedi-synthetic-fixture";
 import type {
@@ -39,8 +39,12 @@ export class StediSandboxCoverageProvider implements CoverageProvider {
       snapshot.kind !== "COVERAGE" ||
       clinic.npi !== fixture.npi ||
       policy.groupNumber !== null ||
-      !matchesStediSyntheticIdentity(patient, policy) ||
-      !matchesStediSyntheticIdentity(policy.subscriber, policy)
+      !matchesStediSyntheticCoverage(patient, policy, snapshot.serviceDate) ||
+      !matchesStediSyntheticCoverage(
+        policy.subscriber,
+        policy,
+        snapshot.serviceDate,
+      )
     ) {
       return { kind: "REJECTED" };
     }

@@ -73,6 +73,19 @@ export type ObservedMappingCandidates = Extract<
   { kind: "CANDIDATES" }
 >;
 
+// The Cigna sandbox fixture has a verified source plan/payer pair.
+export function stediMappingTarget(payer: {
+  externalPlanId: string;
+  sourcePayerId: string;
+}) {
+  if (payer.externalPlanId === "528" || payer.sourcePayerId === "62308") {
+    return payer.externalPlanId === "528" && payer.sourcePayerId === "62308"
+      ? { payerId: "62308", payerName: "Synthetic Cigna" }
+      : null;
+  }
+  return { payerId: "87726", payerName: "Synthetic UHC" };
+}
+
 export interface MappingConfirmation {
   externalPlanId: string;
   sourcePayerId: string;
@@ -147,7 +160,8 @@ export async function confirmObservedHealthieMapping(
         !validZone(input.timeZone) ||
         !(
           (input.eligibilityProvider === "mock" && input.payerId === "MOCK") ||
-          (input.eligibilityProvider === "stedi" && input.payerId === "87726")
+          (input.eligibilityProvider === "stedi" &&
+            input.payerId === stediMappingTarget(candidates.payer)?.payerId)
         )
       ) {
         throw new BadRequestException("Invalid sandbox mapping");

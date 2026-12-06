@@ -130,7 +130,7 @@ export function HealthieSyncControls({
       {ready === "READY" && !loading && (
         <p className="small">
           {stediEnabled
-            ? "Mock and Stedi UHC sandbox mappings are enabled by configuration."
+            ? "Mock and Stedi sandbox mappings are enabled by configuration."
             : "Mock coverage only. Stedi sandbox queueing is not enabled."}
         </p>
       )}

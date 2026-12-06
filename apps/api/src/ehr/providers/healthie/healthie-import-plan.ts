@@ -1,5 +1,8 @@
 import type { TenantDatabase } from "../../../database/tenant-database";
-import { matchesStediSyntheticIdentity } from "../../../verifications/stedi-synthetic-fixture";
+import {
+  STEDI_CIGNA_SANDBOX_FIXTURE,
+  matchesStediSyntheticIdentity,
+} from "../../../verifications/stedi-synthetic-fixture";
 import type {
   CanonicalVisit,
   VisitReviewReason,
@@ -103,17 +106,24 @@ export async function prepareHealthieImportWithMapping(
     appointment,
     resolved.mapping,
     now,
+    allowStediSandbox && resolved.eligibilityProvider === "stedi",
   );
   if (visit.kind !== "READY") return visit;
   // Default remains mock-only. The trusted sandbox caller must opt in,
-  // and the source identity must already match the published UHC fixture.
+  // and the source identity must already match the published synthetic fixture.
   if (
     !(
       (resolved.eligibilityProvider === "mock" &&
         visit.policy.payerId === "MOCK") ||
       (allowStediSandbox &&
         resolved.eligibilityProvider === "stedi" &&
-        matchesStediSyntheticIdentity(visit.patient, visit.policy))
+        matchesStediSyntheticIdentity(visit.patient, visit.policy) &&
+        (visit.policy.payerId !== STEDI_CIGNA_SANDBOX_FIXTURE.payerId ||
+          (visit.patient.externalId === "6919459" &&
+            visit.policy.externalId === "458640" &&
+            visit.appointment.externalId === "4319313" &&
+            visit.appointment.scheduledAt === "2024-06-17T16:00:00.000Z" &&
+            visit.appointment.timeZone === "America/New_York")))
     )
   ) {
     return { kind: "REVIEW", reason: "ELIGIBILITY_PROVIDER_UNSUPPORTED" };

@@ -1,6 +1,9 @@
-import { STEDI_SANDBOX_FIXTURE } from "../../../verifications/stedi-synthetic-fixture";
+import { selectStediSyntheticFixture } from "../../../verifications/stedi-synthetic-fixture";
 import { prepareHealthieImportWithMapping } from "./healthie-import-plan";
-import { healthieMappingCandidates } from "./healthie-mapping-confirmation";
+import {
+  healthieMappingCandidates,
+  stediMappingTarget,
+} from "./healthie-mapping-confirmation";
 import type { HealthieReadBatch } from "./healthie-read-check";
 
 type Batch = Extract<HealthieReadBatch, { kind: "BATCH" }>;
@@ -16,12 +19,20 @@ export async function assessHealthieStediFixture(
   now: Date,
   expectedServiceDate: string,
   timeZone: string,
+  fixtureName?: string,
 ): Promise<StediFixtureAcceptance> {
   const review = { kind: "REVIEW", reason: "FIXTURE_NOT_IMPORTABLE" } as const;
   const candidates = healthieMappingCandidates(batch);
   if (
     candidates.kind !== "CANDIDATES" ||
     !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(expectedServiceDate)
+  ) {
+    return review;
+  }
+  const target = stediMappingTarget(candidates.payer);
+  if (
+    !target ||
+    target.payerId !== selectStediSyntheticFixture(fixtureName).payerId
   ) {
     return review;
   }
@@ -48,8 +59,7 @@ export async function assessHealthieStediFixture(
         eligibilityProvider: "stedi",
         mapping: {
           ...input,
-          payerId: STEDI_SANDBOX_FIXTURE.payerId,
-          payerName: "Synthetic UHC",
+          ...target,
           // Structural preflight only, not an inferred clinical discipline.
           serviceType: "PT",
           timeZone,
