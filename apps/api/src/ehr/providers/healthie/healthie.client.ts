@@ -648,3 +648,86 @@ export async function readHealthiePatientPolicies(
     policies,
   };
 }
+
+const demoRosterQuery = `query ClearCheckDemoRoster($group: String!, $after: String) {
+  currentUser { organization_id }
+  users(group_id: $group, active_status: "active", include_suborg_patients: false,
+    show_all_by_default: true, first: 10, after: $after) {
+    nodes { id organization_id is_patient active user_group_id }
+    page_info { has_next_page end_cursor }
+  }
+}`;
+
+export type HealthieDemoRoster =
+  | { kind: "ROSTER"; patientIds: string[] }
+  | HealthieFailure
+  | { kind: "REVIEW"; reason: "SCOPE_MISMATCH" | "ROSTER_LIMIT" };
+
+// Discover only a deliberately provisioned synthetic group. No demographics,
+// free-text search, arbitrary query or org-wide clinical data are requested.
+// Return a complete, deduplicated roster or nothing; never truncate silently.
+export async function readHealthieDemoRoster(
+  config: HealthieSandboxConfig,
+  input: { expectedOrganizationId: string; groupId: string },
+  transport: typeof fetch = fetch,
+  signal = AbortSignal.timeout(45000),
+): Promise<HealthieDemoRoster> {
+  if (!identifier(input.expectedOrganizationId) || !identifier(input.groupId)) {
+    return { kind: "REVIEW", reason: "SCOPE_MISMATCH" };
+  }
+  let after: string | null = null;
+  const ids = new Set<string>();
+  const cursors = new Set<string>();
+  for (let page = 0; page < 3; page++) {
+    const result = await executeRead(
+      config,
+      demoRosterQuery,
+      { group: input.groupId, after },
+      transport,
+      signal,
+    );
+    if (result.kind !== "DATA") return result;
+    const current = object(result.data.currentUser);
+    if (current?.organization_id !== input.expectedOrganizationId) {
+      return { kind: "REVIEW", reason: "SCOPE_MISMATCH" };
+    }
+    const users = object(result.data.users);
+    const info = object(users?.page_info);
+    if (
+      !Array.isArray(users?.nodes) ||
+      users.nodes.length > 10 ||
+      typeof info?.has_next_page !== "boolean"
+    ) {
+      return { kind: "REVIEW", reason: "INVALID_RESPONSE" };
+    }
+    for (const raw of users.nodes) {
+      const user = object(raw);
+      if (
+        !identifier(user?.id) ||
+        user.organization_id !== input.expectedOrganizationId ||
+        user.user_group_id !== input.groupId ||
+        user.is_patient !== true ||
+        user.active !== true
+      ) {
+        return { kind: "REVIEW", reason: "SCOPE_MISMATCH" };
+      }
+      if (ids.has(user.id)) {
+        return { kind: "REVIEW", reason: "INVALID_RESPONSE" };
+      }
+      ids.add(user.id);
+    }
+    if (!info.has_next_page) {
+      return { kind: "ROSTER", patientIds: [...ids].sort() };
+    }
+    if (
+      users.nodes.length === 0 ||
+      !cursor(info.end_cursor) ||
+      cursors.has(info.end_cursor)
+    ) {
+      return { kind: "REVIEW", reason: "INVALID_RESPONSE" };
+    }
+    cursors.add(info.end_cursor);
+    after = info.end_cursor;
+  }
+  return { kind: "REVIEW", reason: "ROSTER_LIMIT" };
+}
