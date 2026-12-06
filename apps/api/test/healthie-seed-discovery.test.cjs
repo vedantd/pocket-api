@@ -2,6 +2,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const {
   discoverHealthieSeedGroup,
+  ensureHealthieDemoGroup,
 } = require("../dist/ehr/providers/healthie/healthie.client");
 
 test("seed discovery is bounded and checks exact owner and group identity", async () => {
@@ -43,4 +44,72 @@ test("seed discovery is bounded and checks exact owner and group identity", asyn
     (await check([{ ...group, user: { ...currentUser, id: "other" } }])).kind,
     "REVIEW",
   );
+});
+
+test("group creation uses fixed staging scope and never duplicates an existing group", async () => {
+  const env = {
+    NODE_ENV: "development",
+    HEALTHIE_SANDBOX_CONFIRMED: "true",
+    HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED: "true",
+    HEALTHIE_SYNTHETIC_ORGANIZATION_ID: "451652",
+    HEALTHIE_DEMO_CREATE_GROUP: "true",
+    HEALTHIE_API_KEY: "synthetic",
+  };
+  const currentUser = { id: "provider", organization_id: "451652" };
+  const group = {
+    id: "group",
+    name: "ClearCheck Synthetic Demo",
+    users_count: 0,
+    onboarding_flow_id: null,
+    recurring_forms_count: 0,
+    user: currentUser,
+  };
+  let created = false;
+  let mutations = 0;
+  const transport = async (url, request) => {
+    assert.equal(url, "https://staging-api.gethealthie.com/graphql");
+    const { query, variables } = JSON.parse(request.body);
+    if (query.includes("ClearCheckSeedGroupDiscovery")) {
+      return Response.json({
+        data: {
+          currentUser,
+          userGroups: {
+            nodes: created ? [group] : [],
+            page_info: { has_next_page: false },
+          },
+        },
+      });
+    }
+    if (query.includes("ClearCheckConnection")) {
+      return Response.json({ data: { currentUser } });
+    }
+    assert.match(query, /^mutation ClearCheckCreateDemoGroup/);
+    assert.deepEqual(variables, { name: group.name });
+    assert.equal(created, false);
+    mutations++;
+    created = true;
+    return Response.json({
+      data: { createGroup: { user_group: group, messages: [] } },
+    });
+  };
+  for (const invalid of [
+    { NODE_ENV: "production" },
+    { HEALTHIE_DEMO_CREATE_GROUP: "false" },
+    { HEALTHIE_SYNTHETIC_ORGANIZATION_ID: "other" },
+  ]) {
+    await assert.rejects(
+      ensureHealthieDemoGroup({ ...env, ...invalid }, async () => {
+        assert.fail("No network request permitted");
+      }),
+    );
+  }
+  assert.deepEqual(await ensureHealthieDemoGroup(env, transport), {
+    kind: "CREATED",
+    empty: true,
+  });
+  assert.deepEqual(await ensureHealthieDemoGroup(env, transport), {
+    kind: "EXISTS",
+    empty: true,
+  });
+  assert.equal(mutations, 1);
 });

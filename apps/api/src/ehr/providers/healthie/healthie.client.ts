@@ -807,3 +807,84 @@ export async function discoverHealthieSeedGroup(
     recurringFormsDisabled: group.recurring_forms_count === 0,
   } as const;
 }
+
+const createDemoGroupMutation = `mutation ClearCheckCreateDemoGroup($name: String) {
+  createGroup(input: {name: $name}) {
+    user_group { id name users_count onboarding_flow_id recurring_forms_count
+      user { id organization_id } }
+    messages { field }
+  }
+}`;
+
+// Only the approved staging organization may create this one dedicated
+// empty group. Existing groups are never updated or deleted.
+export async function ensureHealthieDemoGroup(
+  env: NodeJS.ProcessEnv,
+  transport: typeof fetch = fetch,
+) {
+  if (
+    env.HEALTHIE_DEMO_CREATE_GROUP !== "true" ||
+    env.HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED !== "true" ||
+    env.HEALTHIE_SYNTHETIC_ORGANIZATION_ID !== "451652"
+  ) {
+    throw new Error("Explicit approved synthetic group creation required");
+  }
+  const config = readHealthieSandboxConfig(env);
+  const organizationId = env.HEALTHIE_SYNTHETIC_ORGANIZATION_ID;
+  const existing = await discoverHealthieSeedGroup(
+    config,
+    organizationId,
+    transport,
+  );
+  if (existing.kind === "GROUP_FOUND") {
+    return { kind: "EXISTS", empty: existing.empty } as const;
+  }
+  if (existing.kind !== "GROUP_MISSING") {
+    throw new Error("Group discovery not confirmed");
+  }
+  const identity = await probeHealthieSandbox(config, transport);
+  if (
+    identity.kind !== "CONNECTED" ||
+    identity.organizationId !== organizationId
+  ) {
+    throw new Error("Sandbox scope not confirmed");
+  }
+  const response = await executeRead(
+    config,
+    createDemoGroupMutation,
+    { name: "ClearCheck Synthetic Demo" },
+    transport,
+  );
+  const payload =
+    response.kind === "DATA" ? object(response.data.createGroup) : undefined;
+  const group = object(payload?.user_group);
+  const owner = object(group?.user);
+  if (
+    !Array.isArray(payload?.messages) ||
+    payload.messages.length !== 0 ||
+    !identifier(group?.id) ||
+    group.name !== "ClearCheck Synthetic Demo" ||
+    group.users_count !== 0 ||
+    group.onboarding_flow_id !== null ||
+    group.recurring_forms_count !== 0 ||
+    owner?.id !== identity.userId ||
+    owner.organization_id !== organizationId
+  ) {
+    throw new Error("Group creation unconfirmed; reconcile before retrying");
+  }
+  const verified = await discoverHealthieSeedGroup(
+    config,
+    organizationId,
+    transport,
+  );
+  if (
+    verified.kind !== "GROUP_FOUND" ||
+    verified.groupId !== group.id ||
+    !verified.empty ||
+    !verified.onboardingDisabled ||
+    !verified.recurringFormsDisabled
+  ) {
+    throw new Error("Group read-back failed; reconcile before retrying");
+  }
+  return { kind: "CREATED", empty: true } as const;
+}
