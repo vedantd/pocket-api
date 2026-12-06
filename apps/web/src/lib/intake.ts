@@ -17,7 +17,12 @@ export interface IntakeStatus {
   startsAt: string;
   verification: {
     id: string;
-    executionState: "QUEUED" | "PROCESSING" | "COMPLETED" | "FAILED" | "NEEDS_REVIEW";
+    executionState:
+      | "QUEUED"
+      | "PROCESSING"
+      | "COMPLETED"
+      | "FAILED"
+      | "NEEDS_REVIEW";
     coverageState: "ACTIVE" | "INACTIVE" | "UNKNOWN";
   } | null;
 }
@@ -41,13 +46,11 @@ export type IntakeReadiness =
   | { kind: "READY"; mode: "SYNTHETIC_MOCK"; summaryEnabled: boolean };
 
 const prefix = "/ehr/healthie/intake";
-const path = (clinic: string, suffix = "") => clinicPath(clinic, prefix + suffix);
+const path = (clinic: string, suffix = "") =>
+  clinicPath(clinic, prefix + suffix);
 
 export function intakeReadiness(clinic: string, signal?: AbortSignal) {
-  return apiRequest<IntakeReadiness>(
-    path(clinic),
-    signal ? { signal } : {},
-  );
+  return apiRequest<IntakeReadiness>(path(clinic), signal ? { signal } : {});
 }
 
 export function intakeStatus(
