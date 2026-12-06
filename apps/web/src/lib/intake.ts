@@ -43,7 +43,7 @@ export interface IntakeCapture {
 
 export type IntakeReadiness =
   | { kind: "UNAVAILABLE" }
-  | { kind: "READY"; mode: "SYNTHETIC_MOCK"; summaryEnabled: boolean };
+  | { kind: "READY"; mode: "SYNTHETIC_MOCK" | "STEDI_SANDBOX"; summaryEnabled: boolean };
 
 const prefix = "/ehr/healthie/intake";
 const path = (clinic: string, suffix = "") =>
