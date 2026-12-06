@@ -158,7 +158,7 @@ async function main() {
     password: "Synthetic-" + randomUUID(),
   };
   checkpoint = "disposable database startup";
-  await withApi(async (context) => {
+  async function scenario(context) {
     const client = createClient(context);
     const outsider = createClient(context);
     await client.register(login);
@@ -335,7 +335,11 @@ async function main() {
         owner.onApplicationShutdown(),
       ]);
     }
-  }, browserEnabled ? { appOrigin: webOrigin, port: 3001 } : {});
+  }
+  await withApi(
+    scenario,
+    browserEnabled ? { appOrigin: webOrigin, port: 3001 } : {},
+  );
   console.log("LIVE_HISTORICAL_LIFECYCLE_PASS");
 }
 
