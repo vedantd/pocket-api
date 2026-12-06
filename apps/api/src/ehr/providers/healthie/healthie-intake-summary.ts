@@ -43,7 +43,10 @@ export async function exportHealthieIntakeSummary(
   ) {
     return { kind: "REVIEW", reason: "SCOPE_UNCONFIRMED" } as const;
   }
-  const store = new HealthieIntakeSummaryStore(tenant, allowIntakeStediSandbox(env));
+  const store = new HealthieIntakeSummaryStore(
+    tenant,
+    allowIntakeStediSandbox(env),
+  );
   const reservation = await store.reserve(
     actor,
     org,
