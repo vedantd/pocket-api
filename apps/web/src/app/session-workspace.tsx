@@ -473,19 +473,13 @@ export function SessionWorkspace() {
   }
   return (
     <EntryFrame>
-      <div className="stack">
-        <p className="eyebrow">CLINIC ACCESS</p>
-        <h2>{clinic ? clinic.name : "Choose a clinic"}</h2>
-        <p className="small">Signed in as {session.actor.email}</p>
+      <div className="stack clinic-access">
+        <div className="entry-heading">
+          <p className="eyebrow">CLINIC ACCESS</p>
+          <h2>Choose a clinic</h2>
+          <p className="small">Signed in as {session.actor.email}</p>
+        </div>
         {feedback}
-        <button
-          className="secondary"
-          type="button"
-          disabled={busy}
-          onClick={() => setSecurityOpen(true)}
-        >
-          Account security
-        </button>
         {session.clinics.length > 0 && (
           <div className="ds-field">
             <span>Clinic</span>
@@ -509,6 +503,7 @@ export function SessionWorkspace() {
               NPI {clinic.npi} · {clinic.role}
             </span>
             <button
+              className="directory-primary"
               type="button"
               onClick={() =>
                 navigate({ clinicId: clinic.id, view: "verifications" })
@@ -519,7 +514,8 @@ export function SessionWorkspace() {
             </button>
           </div>
         )}
-        <form className="stack" onSubmit={joinClinic}>
+        <form className="stack entry-invitation" onSubmit={joinClinic}>
+          <h3>Have an invitation?</h3>
           <label>
             Invitation code
             <input
@@ -563,14 +559,24 @@ export function SessionWorkspace() {
             Create another clinic
           </button>
         )}
-        <button
-          className="secondary"
-          type="button"
-          disabled={busy}
-          onClick={signOut}
-        >
-          Sign out
-        </button>
+        <div className="entry-account-actions">
+          <button
+            className="secondary"
+            type="button"
+            disabled={busy}
+            onClick={() => setSecurityOpen(true)}
+          >
+            Account security
+          </button>
+          <button
+            className="secondary"
+            type="button"
+            disabled={busy}
+            onClick={signOut}
+          >
+            Sign out
+          </button>
+        </div>
       </div>
     </EntryFrame>
   );

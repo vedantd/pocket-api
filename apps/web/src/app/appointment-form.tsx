@@ -72,12 +72,14 @@ export function AppointmentForm({
   policies,
   onCreated,
   onLockChange,
+  showHeading = true,
 }: {
   clinic: Clinic;
   patient: Patient;
   policies: Policy[];
   onCreated?: (appointment: Appointment) => void;
   onLockChange?: (locked: boolean) => void;
+  showHeading?: boolean;
 }) {
   const pending = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -141,7 +143,7 @@ export function AppointmentForm({
   if (clinic.role === "viewer" || enabled.length === 0) return null;
   return (
     <section className="stack" aria-label="Schedule appointment">
-      <h3>Schedule appointment</h3>
+      {showHeading && <h3>Schedule appointment</h3>}
       {created ? (
         <>
           <output className="selection">

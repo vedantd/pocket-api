@@ -58,7 +58,7 @@ export function ActiveSessions() {
   }
 
   return (
-    <section className="stack" aria-label="Active sessions">
+    <section className="stack security-section" aria-label="Active sessions">
       <h3>Active sessions</h3>
       <p className="small">
         Review active sign-ins and sign out sessions you no longer use.
@@ -71,10 +71,17 @@ export function ActiveSessions() {
       {notice && <output>{notice}</output>}
       {sessions === null && !error && <p>Loading sessions…</p>}
       {sessions?.map((session) => (
-        <div key={session.id} className="selection">
-          <strong>
-            {session.current ? "Current session" : "Other session"}
-          </strong>
+        <div key={session.id} className="selection security-session">
+          <div className="security-method">
+            <strong>
+              {session.current ? "Current session" : "Other session"}
+            </strong>
+            {session.current && (
+              <span className="security-state" data-enabled="true">
+                This device
+              </span>
+            )}
+          </div>
           <span>Signed in {new Date(session.createdAt).toLocaleString()}</span>
           <span>Expires {new Date(session.expiresAt).toLocaleString()}</span>
           {!session.current && (
@@ -95,7 +102,7 @@ export function ActiveSessions() {
         </p>
       )}
       {target !== null && (
-        <div className="selection">
+        <div className="selection security-confirmation">
           <p>
             {target === "all"
               ? "Sign out all other sessions? This session will remain active."

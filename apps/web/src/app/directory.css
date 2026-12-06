@@ -115,14 +115,29 @@
   gap: 16px;
 }
 
-.clinical-actions > form,
 .clinical-actions > section {
   min-width: 0;
   max-width: none;
   padding: 16px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: var(--surface-subtle);
+  background: var(--surface);
+}
+
+.clinical-action-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 160px;
+}
+
+.clinical-action-card > button {
+  margin-top: auto;
+}
+
+.clinical-action-card p {
+  max-width: 42ch;
 }
 
 .policy-state {
@@ -219,4 +234,96 @@
   color: var(--success);
   border-radius: 8px;
   padding: 10px 14px;
+}
+
+.onboarding-panel {
+  border-color: var(--line);
+  max-width: 720px;
+}
+.policy-saved {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.patient-profile {
+  max-width: 1200px;
+  width: 100%;
+  margin-inline: auto;
+}
+.profile-tabs button:not(:disabled):hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.profile-tabs {
+  gap: 6px;
+}
+.profile-tabs button {
+  padding: 10px 14px;
+  border-radius: 6px 6px 0 0;
+  font-size: 14px;
+}
+.profile-tabs button[aria-current="page"] {
+  font-weight: 650;
+}
+
+.patient-history .worklist-title {
+  border-bottom: 1px solid var(--line);
+}
+.patient-history .worklist-title p {
+  margin-top: 4px;
+}
+
+.patient-overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  align-items: start;
+  gap: 16px;
+}
+.overview-facts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.overview-actions {
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.coverage-summary-list {
+  display: grid;
+  gap: 12px;
+}
+.coverage-summary-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.coverage-summary-row > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.coverage-summary .directory-actions {
+  margin-top: 4px;
+}
+@media (max-width: 1050px) {
+  .patient-overview-grid,
+  .overview-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Hover must never masquerade as the selected tab. */
+.profile-tabs button:not([aria-current]):not(:disabled):hover {
+  border-bottom-color: transparent;
+  background: var(--surface-subtle);
+  color: var(--ink);
+}
+.profile-tabs button[aria-current="page"] {
+  border-bottom-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
 }

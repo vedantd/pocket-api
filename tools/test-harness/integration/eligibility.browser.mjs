@@ -42,6 +42,34 @@ async function request(context, path, options = {}) {
   return response;
 }
 
+async function assertButtonContrast(button) {
+  await button.waitFor();
+  const ratio = () =>
+    button.evaluate(async (element) => {
+      await Promise.all(
+        element.getAnimations().map((animation) => animation.finished),
+      );
+      const style = getComputedStyle(element);
+      const luminance = (color) => {
+        const rgb = color
+          .match(/[0-9.]+/g)
+          .slice(0, 3)
+          .map(Number);
+        const linear = rgb.map((channel) => {
+          const s = channel / 255;
+          return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+        });
+        return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
+      };
+      const a = luminance(style.color);
+      const b = luminance(style.backgroundColor);
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    });
+  assert.ok((await ratio()) >= 4.5, "Primary action text contrast");
+  await button.hover();
+  assert.ok((await ratio()) >= 4.5, "Primary action hover text contrast");
+}
+
 async function isolatedContext(browser) {
   const context = await browser.newContext({
     viewport: { width: 1440, height: 900 },
@@ -79,7 +107,32 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
           otherPage.on("pageerror", () => {
             pageErrors++;
           });
+          const screenshotDir = resolve(
+            "test-results",
+            "workspace-screenshots",
+          );
+          await mkdir(screenshotDir, { recursive: true });
+          await page.goto(webOrigin);
+          await page.getByRole("heading", { name: "Sign in" }).waitFor();
+          await page.screenshot({
+            path: resolve(screenshotDir, "sign-in.png"),
+          });
           await register(page, api.mailbox);
+          await page.screenshot({
+            path: resolve(screenshotDir, "clinic-entry.png"),
+          });
+          await page.getByRole("button", { name: "Account security" }).click();
+          await page
+            .getByRole("heading", { name: "Sign-in methods" })
+            .waitFor();
+          await page
+            .getByRole("region", { name: "Active sessions" })
+            .getByText("Current session")
+            .waitFor();
+          await page.screenshot({
+            path: resolve(screenshotDir, "account-security.png"),
+          });
+          await page.getByRole("button", { name: "Back to clinics" }).click();
           await page.getByLabel("Clinic name").fill("Synthetic browser clinic");
           await page.getByLabel("Synthetic NPI").fill("1234567893");
           await page.getByRole("button", { name: "Create clinic" }).click();
@@ -160,11 +213,6 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
           );
           await detail.getByRole("button", { name: "Close result" }).click();
 
-          const screenshotDir = resolve(
-            "test-results",
-            "workspace-screenshots",
-          );
-          await mkdir(screenshotDir, { recursive: true });
           const searchBy = page.getByRole("combobox", { name: "Search by" });
           await searchBy.focus();
           await searchBy.press("Enter");
@@ -324,17 +372,12 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
           await page.screenshot({
             path: resolve(screenshotDir, "patient-create.png"),
           });
-          await editor.getByRole("button", { name: "Save patient" }).click();
-          await page
-            .getByText("Patient saved. Add insurance to continue.")
-            .waitFor();
-          await page
-            .getByRole("heading", { name: "Insurance policies" })
-            .waitFor();
-          await page
-            .getByRole("button", { name: "Add insurance", exact: true })
+          await editor
+            .getByRole("button", { name: "Save and continue" })
             .click();
           const insurance = page.getByRole("dialog", { name: "Add insurance" });
+          await insurance.waitFor();
+          assert.equal(await editor.count(), 0);
           const payerSelect = insurance.getByRole("combobox", {
             name: "Insurance payer",
           });
@@ -375,7 +418,19 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
           await insurance
             .getByRole("button", { name: "Cancel", exact: true })
             .click();
-          await page.getByText("No insurance policies recorded.").waitFor();
+          await page.getByText("No insurance policies yet").waitFor();
+          await page.getByRole("button", { name: "Skip for now" }).click();
+          await page.getByRole("button", { name: "Visits and checks" }).click();
+          await page
+            .getByRole("heading", { name: "Insurance required" })
+            .waitFor();
+          assert.equal(
+            await page
+              .getByRole("button", { name: "New verification" })
+              .count(),
+            0,
+          );
+          await page.getByRole("button", { name: "Manage insurance" }).click();
           await page
             .getByRole("button", { name: "Add insurance", exact: true })
             .click();
@@ -408,10 +463,29 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
             .getByRole("button", { name: "New verification", exact: true })
             .waitFor();
           assert.equal(await page.getByRole("dialog").count(), 0);
-
+          await assertButtonContrast(
+            page.getByRole("button", { name: "New verification", exact: true }),
+          );
+          await page
+            .getByRole("button", { name: "Schedule appointment", exact: true })
+            .click();
+          const patientBooking = page.getByRole("dialog", {
+            name: "Schedule a visit",
+          });
+          await patientBooking.waitFor();
+          await patientBooking
+            .getByRole("button", { name: "Close dialog" })
+            .click();
           assert.equal(await page.getByRole("dialog").count(), 0);
+          await page.screenshot({
+            path: resolve(screenshotDir, "patient-actions.png"),
+          });
+          await page
+            .getByRole("button", { name: "Verification history" })
+            .click();
+          await page.getByText("No verifications for this patient.").waitFor();
           assert.equal(
-            await page.getByRole("button", { name: "Save patient" }).count(),
+            await page.getByRole("button", { name: "Save changes" }).count(),
             0,
           );
           await page
@@ -420,6 +494,10 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
           await page
             .getByRole("heading", { name: "Patient information" })
             .waitFor();
+          await page
+            .getByText("Recorded policies, not verified coverage.")
+            .waitFor();
+          await page.getByText("On file", { exact: true }).waitFor();
           await page.screenshot({
             path: resolve(screenshotDir, "patient-profile.png"),
           });
@@ -435,13 +513,13 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
 
           await page.getByRole("button", { name: "Edit patient" }).click();
           await edit.getByLabel("First name").fill("Jordan Updated");
-          await edit.getByRole("button", { name: "Save patient" }).click();
+          await edit.getByRole("button", { name: "Save changes" }).click();
           await page.getByText("Patient details updated.").waitFor();
           await page
             .getByRole("heading", { name: "Jordan Updated Sample" })
             .waitFor();
           assert.equal(
-            await page.getByRole("button", { name: "Save patient" }).count(),
+            await page.getByRole("button", { name: "Save changes" }).count(),
             0,
           );
 
@@ -471,7 +549,7 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
             },
           });
           await edit.getByLabel("First name").fill("Local edit");
-          await edit.getByRole("button", { name: "Save patient" }).click();
+          await edit.getByRole("button", { name: "Save changes" }).click();
           await edit.getByRole("alert").waitFor();
           assert.equal(
             await edit.getByLabel("First name").inputValue(),
@@ -520,6 +598,11 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
           await page
             .getByRole("heading", { name: "No matching verifications" })
             .waitFor();
+          await page.getByRole("button", { name: "Clear filters" }).click();
+          await active.waitFor();
+          await assertButtonContrast(
+            page.getByRole("button", { name: "New check", exact: true }),
+          );
           await page
             .getByRole("button", { name: "New check", exact: true })
             .click();
@@ -582,6 +665,32 @@ test("CC-BROWSER-001: real registration, result semantics and tenant separation"
           await page
             .getByRole("button", { name: /Jordan Latest Sample.*Queued/ })
             .waitFor();
+
+          await page
+            .getByRole("navigation", { name: "Workspace", exact: true })
+            .getByRole("button", { name: "Patients", exact: true })
+            .click();
+          await page
+            .getByRole("button", { name: "Open Jordan Latest Sample" })
+            .click();
+          await page
+            .getByRole("button", { name: "Verification history", exact: true })
+            .click();
+          const history = page.getByRole("region", {
+            name: "Patient verification history",
+          });
+          const historyRows = history.getByRole("row");
+          await history.getByRole("button", { name: "Coverage" }).waitFor();
+          assert.equal(await historyRows.count(), 2);
+          await history.getByText("Queued", { exact: true }).waitFor();
+          await page.screenshot({
+            path: resolve(screenshotDir, "patient-history.png"),
+          });
+          await history.getByRole("button", { name: "Coverage" }).click();
+          await history
+            .getByRole("region", { name: "Verification detail" })
+            .waitFor();
+          await history.getByRole("button", { name: "Close result" }).click();
 
           await page
             .getByRole("navigation", { name: "Workspace", exact: true })

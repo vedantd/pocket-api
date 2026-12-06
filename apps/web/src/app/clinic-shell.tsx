@@ -77,6 +77,7 @@ export function ClinicShell({
   const settingsVisible = settingsOpen || settingsView;
 
   function navigate(next: WorkspaceView) {
+    if (next === activeView && !recordId) return;
     onNavigate(next);
   }
 
@@ -137,7 +138,7 @@ export function ClinicShell({
             <span className="nav-label">Requests</span>
           </button>
           {requestsVisible && (
-            <div className="nav-children">
+            <div className="nav-children request-children">
               {(["verifications", "eligibility", "benefits"] as const).map(
                 (item) => (
                   <button
@@ -192,7 +193,7 @@ export function ClinicShell({
             <span className="nav-label">Settings</span>
           </button>
           {settingsVisible && (
-            <div className="nav-children">
+            <div className="nav-children settings-children">
               {canAudit && (
                 <>
                   <button

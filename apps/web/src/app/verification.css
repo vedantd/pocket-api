@@ -82,3 +82,25 @@
   color: var(--muted);
   border: 1px solid var(--line);
 }
+
+.result-evidence-grid {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+}
+.result-identifiers {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  display: grid;
+  gap: 4px;
+}
+.result-benefits {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.result-benefits .table-scroll {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}

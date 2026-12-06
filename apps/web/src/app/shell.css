@@ -10,7 +10,7 @@
 .clinic-sidebar {
   gap: 12px;
   padding: 18px 12px;
-  background: var(--surface-subtle);
+  background: var(--surface);
 }
 
 .shell-brand {
@@ -63,13 +63,13 @@
 }
 
 .clinic-sidebar nav button[data-active="true"] {
-  background: var(--accent);
-  color: #fff;
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .clinic-sidebar nav button[data-active="true"]:hover {
-  background: var(--accent-hover);
-  color: #fff;
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .clinic-sidebar .nav-children {
@@ -100,7 +100,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 52px;
+  min-height: 58px;
   padding: 12px clamp(16px, 3vw, 32px);
   background: var(--surface);
   border-bottom: 1px solid var(--line);
@@ -148,8 +148,8 @@
 }
 
 .clinic-content .verification-workspace {
-  max-width: none;
-  gap: 22px;
+  max-width: 1440px;
+  gap: 24px;
 }
 
 .clinic-content .verification-workspace th {
@@ -265,5 +265,84 @@
 
   .clinic-shell[data-collapsed="true"] .clinic-picker {
     display: none;
+  }
+}
+
+.clinic-sidebar nav button:not(:disabled):hover {
+  background: var(--surface);
+  border-color: transparent;
+}
+.clinic-sidebar nav button[aria-current="page"]:not(:disabled):hover,
+.clinic-sidebar nav button[data-active="true"]:not(:disabled):hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.clinic-sidebar .account-email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.clinic-sidebar nav button[aria-current="page"] {
+  box-shadow: inset 3px 0 var(--accent);
+}
+.clinic-sidebar nav button[data-active="true"]:not([aria-current]) {
+  font-weight: 600;
+}
+.clinic-sidebar
+  nav
+  button:not(:disabled):not([aria-current]):not([data-active="true"]):hover {
+  background: var(--surface-subtle);
+}
+.workspace-breadcrumb {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+@media (max-width: 800px) {
+  .workspace-breadcrumb {
+    position: static;
+  }
+}
+
+@media (max-width: 800px) {
+  .clinic-sidebar nav {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 3px;
+  }
+  .clinic-sidebar nav > button {
+    grid-row: 1;
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+    min-height: 48px;
+    gap: 3px;
+    font-size: 10px;
+  }
+  .clinic-sidebar nav > button .navigation-icon {
+    flex: 0 0 18px;
+  }
+  .clinic-sidebar nav > .request-children {
+    grid-row: 2;
+  }
+  .clinic-sidebar nav > .settings-children {
+    grid-row: 3;
+  }
+  .clinic-sidebar .nav-children {
+    display: flex;
+    overflow-x: auto;
+    gap: 4px;
+    min-width: 0;
+  }
+  .clinic-sidebar .nav-children button {
+    width: auto;
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+  .clinic-shell[data-collapsed="true"] .clinic-sidebar nav {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .clinic-shell[data-collapsed="true"] .clinic-sidebar nav > button {
+    min-height: 36px;
   }
 }

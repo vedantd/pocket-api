@@ -89,3 +89,47 @@
     padding: 18px;
   }
 }
+
+.focused-dialog {
+  width: min(560px, calc(100vw - 32px));
+}
+.focused-dialog-header {
+  padding-bottom: 16px;
+}
+.focused-dialog-actions button {
+  min-width: 100px;
+}
+.focused-dialog fieldset > h3 {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 480px) {
+  .focused-dialog-actions button {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.stack fieldset.intake-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 16px;
+}
+.intake-fields > .intake-wide,
+.intake-fields > .intake-section-heading {
+  grid-column: 1 / -1;
+}
+.intake-fields > .intake-section-heading {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.intake-fields > .intake-section-heading:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+@media (max-width: 480px) {
+  .stack fieldset.intake-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

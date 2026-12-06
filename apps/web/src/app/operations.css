@@ -101,3 +101,27 @@
   font-size: 11px;
   overflow-wrap: anywhere;
 }
+
+.admin-context {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px;
+}
+.admin-context p {
+  margin-top: 4px;
+}
+.admin-worklist .worklist-title {
+  border-bottom: 1px solid var(--line);
+}
+.member-row-actions {
+  gap: 4px;
+}
+.member-row-actions > button {
+  white-space: nowrap;
+}
+.admin-worklist .audit-action {
+  font-size: 13px;
+  text-transform: none;
+}

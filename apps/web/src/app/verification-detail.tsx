@@ -63,7 +63,7 @@ function Result({ clinic, id }: { clinic: Clinic; id: string }) {
             historical and must not be used for the current records.
           </p>
         )}
-        <dl className="result-facts">
+        <dl className="result-facts result-evidence-grid">
           <div>
             <dt>Service date</dt>
             <dd>{detail.serviceDate}</dd>
@@ -105,13 +105,15 @@ function Result({ clinic, id }: { clinic: Clinic; id: string }) {
             {detail.failureCode.replaceAll("_", " ")}
           </p>
         )}
-        <p className="small">Check ID: {detail.id}</p>
-        {detail.parentId && (
-          <p className="small">Recheck of: {detail.parentId}</p>
-        )}
+        <div className="result-identifiers">
+          <p className="small">Check ID: {detail.id}</p>
+          {detail.parentId && (
+            <p className="small">Recheck of: {detail.parentId}</p>
+          )}
+        </div>
       </div>
       {detail.kind === "BENEFITS" && (
-        <>
+        <section className="result-benefits" aria-label="Benefits evidence">
           <h3>Benefits</h3>
           {!detail.benefits ? (
             <p>Benefits unavailable.</p>
@@ -152,7 +154,7 @@ function Result({ clinic, id }: { clinic: Clinic; id: string }) {
               </table>
             </div>
           )}
-        </>
+        </section>
       )}
       {detail.appointmentId &&
         detail.executionState !== "QUEUED" &&

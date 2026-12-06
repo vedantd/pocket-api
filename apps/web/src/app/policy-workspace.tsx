@@ -119,8 +119,9 @@ function PolicyForm({
       onClose={onCancel}
     >
       <form className="stack" onSubmit={submit}>
-        <fieldset disabled={busy}>
-          <div className="ds-field">
+        <fieldset disabled={busy} className="intake-fields">
+          <h3 className="intake-section-heading">Policy details</h3>
+          <div className="ds-field intake-wide">
             <span>Insurance payer</span>
             <SelectField
               label="Insurance payer"
@@ -146,14 +147,14 @@ function PolicyForm({
                 Payer ID
                 <input name="payerId" maxLength={80} required />
               </label>
-              <p className="small">
+              <p className="small intake-wide">
                 Insurance can be recorded, but this payer is not enabled for
                 external verification.
               </p>
             </>
           )}
           {payer === "mock" ? (
-            <div className="ds-field">
+            <div className="ds-field intake-wide">
               <span>Member ID</span>
               <SelectField
                 label="Member ID"
@@ -168,7 +169,7 @@ function PolicyForm({
               />
             </div>
           ) : (
-            <label>
+            <label className="intake-wide">
               Member ID
               <input
                 key={payer}
@@ -180,7 +181,7 @@ function PolicyForm({
             </label>
           )}
           {payer === "uhc" && (
-            <p className="small">
+            <p className="small intake-wide">
               Stedi sandbox requires John Doe, born Jan 1, 1970, member ID
               UHC202649 and clinic NPI 1999999984. Leave group number blank.
               Dependent and benefit checks are not supported for this payer yet.
@@ -205,7 +206,8 @@ function PolicyForm({
               ]}
             />
           </div>
-          <div className="ds-field">
+          <h3 className="intake-section-heading">Policyholder</h3>
+          <div className="ds-field intake-wide">
             <span>Patient relationship to policyholder</span>
             <SelectField
               label="Patient relationship to policyholder"
@@ -222,7 +224,9 @@ function PolicyForm({
           </div>
           {relationship !== "self" && (
             <>
-              <h3>Policyholder information</h3>
+              <p className="small intake-wide">
+                Enter the subscriber details exactly as recorded by the payer.
+              </p>
               <label>
                 Policyholder first name
                 <input name="subscriberFirstName" maxLength={100} required />
@@ -318,7 +322,10 @@ function PolicyPage({
     <>
       {error && <p role="alert">{error}</p>}
       {page.policies.length === 0 ? (
-        <p>No insurance policies recorded.</p>
+        <div className="verification-empty">
+          <h3>No insurance policies yet</h3>
+          <p>Insurance added to this patient will appear here.</p>
+        </div>
       ) : (
         <div className="table-scroll">
           <table>
@@ -411,15 +418,19 @@ export function PolicyWorkspace({
   patientId,
   onChanged,
   onVerify,
+  onboarding,
+  onFinishOnboarding,
 }: {
   clinic: Clinic;
   patientId: string;
   onChanged: () => void;
   onVerify: () => void;
+  onboarding: boolean;
+  onFinishOnboarding: () => void;
 }) {
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [revision, setRevision] = useState(0);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(onboarding && clinic.role !== "viewer");
   const [saved, setSaved] = useState(false);
   const cursor = cursors.at(-1) ?? null;
 
@@ -431,6 +442,28 @@ export function PolicyWorkspace({
 
   return (
     <section className="stack record-section" aria-label="Insurance policies">
+      {onboarding && clinic.role !== "viewer" && (
+        <div className="worklist-card patient-panel onboarding-panel">
+          <p className="eyebrow">STEP 2 OF 2</p>
+          <h3>Add insurance coverage</h3>
+          <p className="small">
+            The patient record is saved. Add a policy now to prepare a coverage
+            check, or return to insurance later.
+          </p>
+          <div className="directory-actions">
+            <button
+              type="button"
+              className="directory-primary"
+              onClick={() => setAdding(true)}
+            >
+              Add insurance
+            </button>
+            <button type="button" onClick={onFinishOnboarding}>
+              Skip for now
+            </button>
+          </div>
+        </div>
+      )}
       <div className="directory-heading">
         <div>
           <h3>Insurance policies</h3>
@@ -440,7 +473,7 @@ export function PolicyWorkspace({
           <button className="secondary" type="button" onClick={refresh}>
             Refresh policies
           </button>
-          {clinic.role !== "viewer" && (
+          {clinic.role !== "viewer" && !onboarding && (
             <button
               className="directory-primary"
               type="button"
@@ -452,9 +485,13 @@ export function PolicyWorkspace({
         </div>
       </div>
       {saved && (
-        <div className="profile-notice">
+        <div className="profile-notice policy-saved">
           <output>Insurance saved.</output>
-          <button type="button" onClick={onVerify}>
+          <button
+            type="button"
+            className="directory-primary"
+            onClick={onVerify}
+          >
             Continue to verification
           </button>
         </div>
@@ -470,6 +507,7 @@ export function PolicyWorkspace({
           onSaved={() => {
             setAdding(false);
             setSaved(true);
+            onFinishOnboarding();
             refresh();
           }}
         />

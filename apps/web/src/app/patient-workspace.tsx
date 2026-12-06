@@ -13,6 +13,8 @@ import {
 import type { Patient, PatientInput, PatientPage } from "../lib/patients";
 import { FocusedDialog } from "./focused-dialog";
 import { PatientChecks } from "./patient-checks";
+import { PatientCoverageSummary } from "./patient-coverage-summary";
+import { PatientVerificationHistory } from "./patient-verification-history";
 import { PolicyWorkspace } from "./policy-workspace";
 import "./workspace.css";
 import "./patient.css";
@@ -81,12 +83,16 @@ function PatientForm({
   return (
     <FocusedDialog
       title={patient ? "Edit patient" : "Add patient"}
-      description="Use synthetic patient information only."
+      description={
+        patient
+          ? "Update the patient’s synthetic demographic information."
+          : "Step 1 of 2 · Patient details. Use synthetic information only."
+      }
       busy={busy}
       onClose={onCancel}
     >
       <form className="stack" onSubmit={submit}>
-        <fieldset disabled={busy}>
+        <fieldset disabled={busy} className="intake-fields">
           <label>
             First name
             <input
@@ -128,7 +134,11 @@ function PatientForm({
             </button>
           ) : (
             <button type="submit" disabled={busy || blocked}>
-              {busy ? "Saving…" : "Save patient"}
+              {busy
+                ? "Saving…"
+                : patient
+                  ? "Save changes"
+                  : "Save and continue"}
             </button>
           )}
         </footer>
@@ -142,22 +152,25 @@ function PatientDetails({
   id,
   initialTab,
   onSaved,
+  onFinishOnboarding,
   onClose,
 }: {
   clinic: Clinic;
   id: string;
   initialTab: "overview" | "insurance";
   onSaved: () => void;
+  onFinishOnboarding: () => void;
   onClose: () => void;
 }) {
   const [patient, setPatient] = useState<Patient | null>(null);
   const [policyRevision, setPolicyRevision] = useState(0);
   const [failed, setFailed] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [tab, setTab] = useState<"overview" | "insurance" | "actions">(
-    initialTab,
-  );
+  const [tab, setTab] = useState<
+    "overview" | "insurance" | "actions" | "history"
+  >(initialTab);
   const [notice, setNotice] = useState("");
+  const [onboarding, setOnboarding] = useState(initialTab === "insurance");
   const [reload, setReload] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
 
@@ -188,7 +201,9 @@ function PatientDetails({
         </button>
       </div>
       <h2 tabIndex={-1} ref={heading}>
-        Patient record
+        {patient
+          ? `${patient.firstName} ${patient.lastName}`
+          : "Patient record"}
       </h2>
       {failed ? (
         <div role="alert" className="stack">
@@ -205,9 +220,7 @@ function PatientDetails({
               {patient.lastName.slice(0, 1)}
             </span>
             <div className="profile-name">
-              <h3>
-                {patient.firstName} {patient.lastName}
-              </h3>
+              <h3>Patient details</h3>
               <p className="small">
                 Date of birth: {formatDob(patient.dateOfBirth)}
               </p>
@@ -252,57 +265,97 @@ function PatientDetails({
                 ["overview", "Overview"],
                 ["insurance", "Insurance"],
                 ["actions", "Visits and checks"],
+                ["history", "Verification history"],
               ] as const
             ).map(([value, label]) => (
               <button
                 key={value}
                 type="button"
                 aria-current={tab === value ? "page" : undefined}
-                onClick={() => setTab(value)}
+                onClick={() => {
+                  if (value !== "insurance") {
+                    setOnboarding(false);
+                    onFinishOnboarding();
+                  }
+                  setTab(value);
+                }}
               >
                 {label}
               </button>
             ))}
           </nav>
           {tab === "overview" && (
-            <section className="worklist-card patient-panel">
-              <h3>Patient information</h3>
-              <dl className="profile-facts">
+            <div className="patient-overview-grid">
+              <section className="worklist-card patient-panel">
+                <h3>Patient information</h3>
+                <dl className="profile-facts overview-facts">
+                  <div>
+                    <dt>First name</dt>
+                    <dd>{patient.firstName}</dd>
+                  </div>
+                  <div>
+                    <dt>Last name</dt>
+                    <dd>{patient.lastName}</dd>
+                  </div>
+                  <div>
+                    <dt>Date of birth</dt>
+                    <dd>{formatDob(patient.dateOfBirth)}</dd>
+                  </div>
+                </dl>
+              </section>
+              <PatientCoverageSummary
+                key={patient.id + ":" + policyRevision}
+                clinic={clinic}
+                patientId={patient.id}
+                onInsurance={() => setTab("insurance")}
+              />
+              <section className="worklist-card patient-panel overview-actions">
                 <div>
-                  <dt>First name</dt>
-                  <dd>{patient.firstName}</dd>
+                  <h3>Clinical activity</h3>
+                  <p className="small">
+                    Review previous checks or start work for an upcoming visit.
+                  </p>
                 </div>
-                <div>
-                  <dt>Last name</dt>
-                  <dd>{patient.lastName}</dd>
-                </div>
-                <div>
-                  <dt>Date of birth</dt>
-                  <dd>{formatDob(patient.dateOfBirth)}</dd>
-                </div>
-              </dl>
-              <div className="directory-actions">
-                <button type="button" onClick={() => setTab("insurance")}>
-                  View insurance
-                </button>
-                {clinic.role !== "viewer" && (
-                  <button
-                    type="button"
-                    className="directory-primary"
-                    onClick={() => setTab("actions")}
-                  >
-                    Verify or schedule
+                <div className="directory-actions">
+                  <button type="button" onClick={() => setTab("history")}>
+                    View verification history
                   </button>
-                )}
-              </div>
-            </section>
+                  {clinic.role !== "viewer" && (
+                    <button
+                      type="button"
+                      className="directory-primary"
+                      onClick={() => setTab("actions")}
+                    >
+                      Verify or schedule
+                    </button>
+                  )}
+                </div>
+              </section>
+            </div>
           )}
           {tab === "insurance" && (
             <PolicyWorkspace
               clinic={clinic}
               patientId={patient.id}
-              onChanged={() => setPolicyRevision((value) => value + 1)}
-              onVerify={() => setTab("actions")}
+              onboarding={onboarding}
+              onFinishOnboarding={() => {
+                setOnboarding(false);
+                onFinishOnboarding();
+              }}
+              onChanged={() => {
+                setPolicyRevision((value) => value + 1);
+                onSaved();
+              }}
+              onVerify={() => {
+                setOnboarding(false);
+                setTab("actions");
+              }}
+            />
+          )}
+          {tab === "history" && (
+            <PatientVerificationHistory
+              clinic={clinic}
+              patientId={patient.id}
             />
           )}
           {tab === "actions" && (
@@ -310,6 +363,7 @@ function PatientDetails({
               clinic={clinic}
               patient={patient}
               revision={policyRevision}
+              onInsurance={() => setTab("insurance")}
             />
           )}
         </>
@@ -362,7 +416,10 @@ function PatientList({
         <span>{page.patients.length} on this page</span>
       </div>
       {page.patients.length === 0 ? (
-        <p className="workspace-message">No matching patients.</p>
+        <div className="verification-empty">
+          <h3>No matching patients</h3>
+          <p>Try another name or add a patient if permitted.</p>
+        </div>
       ) : (
         <div className="table-scroll">
           <table>
@@ -432,10 +489,7 @@ export function PatientWorkspace({
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [revision, setRevision] = useState(0);
   const [adding, setAdding] = useState(false);
-  const [initialTab, setInitialTab] = useState<"overview" | "insurance">(
-    "overview",
-  );
-  const [notice, setNotice] = useState("");
+  const [onboardingId, setOnboardingId] = useState<string | null>(null);
   const cursor = cursors.at(-1) ?? null;
 
   function refresh() {
@@ -445,16 +499,16 @@ export function PatientWorkspace({
   if (selected) {
     return (
       <div className="verification-workspace">
-        {notice && <output className="profile-notice">{notice}</output>}
         <PatientDetails
           key={clinic.id + ":" + selected}
           clinic={clinic}
           id={selected}
-          initialTab={initialTab}
+          initialTab={selected === onboardingId ? "insurance" : "overview"}
           onSaved={refresh}
+          onFinishOnboarding={() => setOnboardingId(null)}
           onClose={() => {
             onSelect(null);
-            setNotice("");
+            setOnboardingId(null);
           }}
         />
       </div>
@@ -512,8 +566,7 @@ export function PatientWorkspace({
           onSave={async (input) => {
             const patient = await createPatient(clinic.id, input);
             setAdding(false);
-            setInitialTab("insurance");
-            setNotice("Patient saved. Add insurance to continue.");
+            setOnboardingId(patient.id);
             onSelect(patient.id);
             setCursors([null]);
             refresh();
@@ -534,8 +587,7 @@ export function PatientWorkspace({
         selected={selected}
         select={(id) => {
           setAdding(false);
-          setInitialTab("overview");
-          setNotice("");
+          setOnboardingId(null);
           onSelect(id);
         }}
       />

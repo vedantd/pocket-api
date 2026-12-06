@@ -91,7 +91,11 @@ function WorklistResults({
 
   if (result.state === "loading") {
     return (
-      <output className="workspace-message">Loading verifications…</output>
+      <div className="worklist-card workspace-loading" aria-busy="true">
+        <output>Loading verifications…</output>
+        <div className="loading-placeholder" aria-hidden="true" />
+        <div className="loading-placeholder" aria-hidden="true" />
+      </div>
     );
   }
   if (result.state === "error") {
@@ -246,6 +250,7 @@ export function VerificationWorkspace({
   const [creating, setCreating] = useState(false);
 
   function changeStatus(status: ExecutionState | undefined) {
+    if (query.filters.executionState === status) return;
     setQuery((current) => {
       const filters = { ...current.filters };
       if (status) filters.executionState = status;
@@ -253,6 +258,18 @@ export function VerificationWorkspace({
       return { ...current, filters };
     });
     setCursors([null]);
+    setRevision((value) => value + 1);
+    onSelect(null);
+  }
+
+  function clearFilters() {
+    setQuery({
+      filters: initialKind ? { kind: initialKind } : {},
+      search: null,
+    });
+    setCursors([null]);
+    setFilterReset((value) => value + 1);
+    setRevision((value) => value + 1);
     onSelect(null);
   }
 
@@ -365,7 +382,7 @@ export function VerificationWorkspace({
             <SelectField
               label="Type"
               name="kind"
-              defaultValue="ALL"
+              defaultValue={query.filters.kind ?? "ALL"}
               options={[
                 { value: "ALL", label: "All checks" },
                 { value: "COVERAGE", label: "Coverage" },
@@ -374,6 +391,9 @@ export function VerificationWorkspace({
             />
           </div>
         )}
+        <button type="button" onClick={clearFilters}>
+          Clear filters
+        </button>
         <button type="submit">Apply filters</button>
       </form>
       {creating && clinic.role !== "viewer" && (

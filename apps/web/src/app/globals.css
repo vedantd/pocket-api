@@ -1,11 +1,11 @@
 :root {
   color-scheme: light;
-  --ink: #24242b;
-  --muted: #62636d;
-  --canvas: #f7f7f8;
+  --ink: #202437;
+  --muted: #606879;
+  --canvas: #f8f9fc;
   --surface: #ffffff;
-  --surface-subtle: #f5f5f7;
-  --line: #e4e4e8;
+  --surface-subtle: #f1f3f8;
+  --line: #e0e4eb;
   --accent: #5146a5;
   --accent-hover: #42388f;
   --accent-soft: #f0eefb;
@@ -23,7 +23,7 @@
   --control-line: #c8c8d0;
   --radius: 8px;
   --radius-card: 12px;
-  --control-height: 38px;
+  --control-height: 40px;
   --control-shadow: 0 1px 2px #24242b0a;
   --shadow-card: 0 1px 3px #24242b08;
   --shadow-dialog: 0 24px 64px #24242b26, 0 4px 16px #24242b0d;
@@ -90,15 +90,20 @@ button {
   font-size: 13px;
   line-height: 1.4;
   cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    box-shadow 140ms ease;
 }
 
-button:not(:disabled):hover {
+button:where(:not(:disabled):hover) {
   border-color: #b7b7c2;
   background: var(--surface-subtle);
 }
 
 button:disabled {
-  opacity: 0.55;
+  opacity: 0.65;
   cursor: not-allowed;
 }
 
@@ -121,7 +126,7 @@ input::placeholder {
 
 :is(button, input, select, a):focus-visible {
   outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 
 .eyebrow {
@@ -543,4 +548,218 @@ input::placeholder {
   height: 1px;
   background: var(--line);
   flex: 1;
+}
+
+/* Shared interaction variants: the base hover must not override component colors. */
+button.directory-primary:not(:disabled):hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: #fff;
+}
+button.directory-primary:disabled {
+  background: var(--accent-soft);
+  border-color: var(--line);
+  color: var(--accent);
+  opacity: 1;
+}
+.stack button.secondary:not(:disabled):hover {
+  background: var(--accent-soft);
+  border-color: var(--line);
+  color: var(--accent);
+}
+@media (prefers-reduced-motion: reduce) {
+  button {
+    transition: none;
+  }
+}
+
+/* Primary actions also appear on the entry screen, outside the directory. */
+button.directory-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+/* Entry is a distinct product surface, not another workspace card. */
+.entry {
+  max-width: none;
+  min-height: 100svh;
+  grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
+  align-items: stretch;
+  gap: clamp(24px, 5vw, 80px);
+  padding: 20px;
+  background: var(--surface);
+}
+.entry .intro {
+  align-content: center;
+  gap: 32px;
+  padding: clamp(32px, 5vw, 88px);
+  border-radius: 20px;
+  background: #24243f;
+  color: #fff;
+}
+.entry .intro .brand {
+  margin-bottom: 8px;
+}
+.entry .intro .brand-mark {
+  background: #7468c8;
+  box-shadow: none;
+}
+.entry-message {
+  display: grid;
+  gap: 16px;
+}
+.entry .intro .eyebrow {
+  color: #c7bfff;
+}
+.entry .intro h1 {
+  max-width: 15ch;
+}
+.entry .intro-copy {
+  color: #dbdbea;
+  max-width: 43ch;
+}
+.entry .entry-workflow {
+  max-width: 500px;
+  padding: 6px 20px;
+  background: #ffffff0a;
+  border-color: #ffffff24;
+  box-shadow: none;
+}
+.entry .entry-workflow > div + div {
+  border-color: #ffffff24;
+}
+.entry .entry-workflow strong {
+  font-size: 14px;
+}
+.entry .entry-workflow p {
+  color: #dbdbea;
+  font-size: 13px;
+}
+.entry .workflow-index {
+  background: #ffffff14;
+  color: #ddd7ff;
+}
+.entry .environment {
+  color: #d0cfe2;
+  margin-top: 0;
+}
+.entry-access {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 24px;
+  padding: clamp(16px, 3vw, 48px);
+  min-width: 0;
+}
+.entry .entry-panel {
+  width: min(100%, 440px);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.entry-panel .stack {
+  gap: 16px;
+}
+.entry-panel h2 {
+  font-size: 30px;
+}
+.entry-heading {
+  display: grid;
+  gap: 8px;
+}
+.entry-access-note {
+  color: var(--muted);
+  font-size: 12px;
+}
+.entry-invitation,
+.entry-account-actions {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.entry-account-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.entry-account-actions button.secondary {
+  border-color: transparent;
+  box-shadow: none;
+}
+@media (max-width: 800px) {
+  .entry {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    padding: 12px;
+  }
+  .entry .intro {
+    padding: 24px;
+    gap: 18px;
+  }
+  .entry .intro h1 {
+    font-size: clamp(30px, 6vw, 44px);
+    max-width: 22ch;
+  }
+  .entry .intro .brand {
+    margin-bottom: 0;
+  }
+  .entry .intro .environment {
+    display: block;
+  }
+  .entry-access {
+    padding: 16px 12px;
+  }
+}
+
+input:not([type="checkbox"], [type="radio"], [type="hidden"]):focus,
+select:focus {
+  border-color: var(--focus);
+}
+button:disabled:not(.directory-primary) {
+  cursor: not-allowed;
+}
+
+.entry[data-mode="account"] .entry-workflow {
+  display: none;
+}
+.entry[data-mode="account"] .entry-panel {
+  width: min(100%, 560px);
+}
+.security-section {
+  display: grid;
+  gap: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: 16px;
+}
+.security-method {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.security-section > .security-method {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.security-state {
+  border-radius: 999px;
+  padding: 4px 9px;
+  font-size: 12px;
+  background: var(--neutral-status-soft);
+  color: var(--neutral-status);
+}
+.security-state[data-enabled="true"] {
+  color: var(--success);
+  background: var(--success-soft);
+}
+.security-session {
+  background: var(--surface);
+  gap: 8px;
+}
+.security-confirmation {
+  background: var(--review-soft);
 }
