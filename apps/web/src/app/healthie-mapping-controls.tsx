@@ -138,8 +138,13 @@ export function HealthieMappingControls({
     !!appointmentType &&
     !!serviceType &&
     !!timeZone.trim();
-  const cigna = preview?.payer.externalPlanId === "528" && preview.payer.sourcePayerId === "62308";
-  const mismatchedCigna = !cigna && (preview?.payer.externalPlanId === "528" || preview?.payer.sourcePayerId === "62308");
+  const cigna =
+    preview?.payer.externalPlanId === "528" &&
+    preview.payer.sourcePayerId === "62308";
+  const mismatchedCigna =
+    !cigna &&
+    (preview?.payer.externalPlanId === "528" ||
+      preview?.payer.sourcePayerId === "62308");
 
   return (
     <div className="integration-details">
@@ -187,7 +192,14 @@ export function HealthieMappingControls({
                 options={[
                   { value: "mock", label: "Mock coverage" },
                   ...(stediEnabled && !mismatchedCigna
-                    ? [{ value: "stedi", label: cigna ? "Stedi Cigna sandbox (62308)" : "Stedi UHC sandbox (87726)" }]
+                    ? [
+                        {
+                          value: "stedi",
+                          label: cigna
+                            ? "Stedi Cigna sandbox (62308)"
+                            : "Stedi UHC sandbox (87726)",
+                        },
+                      ]
                     : []),
                 ]}
               />
