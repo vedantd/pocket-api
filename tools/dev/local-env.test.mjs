@@ -204,7 +204,10 @@ test("local checkpoint defaults to a Healthie-only isolated preflight", () => {
   assert.equal(healthie.env.HEALTHIE_STEDI_SERVICE_DATE, "2026-12-10");
   assert.equal(Object.hasOwn(healthie.env, "STEDI_API_KEY"), false);
   assert.equal(Object.hasOwn(healthie.env, "GOOGLE_CLIENT_SECRET"), false);
-  assert.equal(Object.hasOwn(healthie.env, "HEALTHIE_AUTHORIZATION_SHARD"), false);
+  assert.equal(
+    Object.hasOwn(healthie.env, "HEALTHIE_AUTHORIZATION_SHARD"),
+    false,
+  );
 });
 
 test("live Stedi requires opt-in and receives only its own credentials", () => {
@@ -251,5 +254,8 @@ test("failed preflight never spends a Stedi request", () => {
     false,
   );
   assert.deepEqual(seen, [steps[0].name]);
-  assert.equal(runSandboxAcceptance(steps, () => true), true);
+  assert.equal(
+    runSandboxAcceptance(steps, () => true),
+    true,
+  );
 });
