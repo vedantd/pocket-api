@@ -60,7 +60,7 @@ test("CC-HEALTHIE-STEDI-001: mapped clinical sync reaches real worker and tenant
             [clinic.id],
           );
           const connectionId = connection.rows[0].id;
-          const externalOrganizationId = "synthetic-staging";
+          const externalOrganizationId = "451652";
           const credentialReference = randomUUID();
           await c.query(
             `INSERT INTO app.ehr_connection_configurations
@@ -449,6 +449,162 @@ test("CC-HEALTHIE-STEDI-001: mapped clinical sync reaches real worker and tenant
       assert.equal(historical.contextCurrent, false);
       assert.equal(historical.coverageState, "ACTIVE");
       assert.equal(historical.evidence.provider, "STEDI");
+      // Separate source records exercise the exact historical Cigna fixture
+      // with a current import clock. No real network calls are made.
+      const james = {
+        externalId: "6919459",
+        active: true,
+        firstName: "James",
+        lastName: "Jones",
+        dateOfBirth: "1991-02-02",
+      };
+      const cignaPolicy = {
+        ...policy,
+        externalId: "458640",
+        externalPatientId: james.externalId,
+        externalPlanId: "528",
+        sourcePayerId: "62308",
+        sourcePayerName: "CIGNA",
+        memberId: "23456789100",
+        subscriberFirstName: james.firstName,
+        subscriberLastName: james.lastName,
+        subscriberDateOfBirth: james.dateOfBirth,
+      };
+      const cignaVisit = {
+        ...appointment,
+        externalId: "4319313",
+        externalPatientId: james.externalId,
+        externalTypeId: "802549",
+        scheduledAt: "2024-06-17T16:00:00Z",
+        sourceStatus: "Scheduled",
+      };
+      assert.deepEqual(
+        await confirmHealthieMapping(
+          tenant,
+          actor.userId,
+          clinic.id,
+          scope,
+          {
+            kind: "BATCH",
+            patient: james,
+            policies: [cignaPolicy],
+            appointments: [cignaVisit],
+          },
+          {
+            externalPlanId: "528",
+            sourcePayerId: "62308",
+            eligibilityProvider: "stedi",
+            payerId: "62308",
+            payerName: "Synthetic Cigna",
+            externalAppointmentTypeId: "802549",
+            serviceType: "PT",
+            timeZone: "America/New_York",
+          },
+        ),
+        { kind: "CONFIRMED" },
+      );
+      const syncCigna = () =>
+        syncHealthieSandbox(
+          tenant,
+          actor.userId,
+          clinic.id,
+          {
+            connectionId: scope.connectionId,
+            start: "2024-06-10T00:00:00Z",
+            end: "2024-06-24T00:00:00Z",
+          },
+          { ...env, HEALTHIE_SYNTHETIC_PATIENT_ID: james.externalId },
+          async () => ({ apiKey: "synthetic" }),
+          verifications,
+          new Date("2026-12-05T12:00:00Z"),
+          {
+            patient: async () => ({
+              kind: "READ",
+              patient: james,
+              policies: [cignaPolicy],
+            }),
+            appointments: async () => ({
+              kind: "PAGE",
+              appointments: [cignaVisit],
+              nextCursor: null,
+            }),
+          },
+        );
+      assert.deepEqual(await syncCigna(), {
+        kind: "COMPLETE",
+        total: 1,
+        imported: 1,
+        created: 1,
+        review: 0,
+      });
+      const cignaJobs = await owner.query(
+        `SELECT id FROM app.verifications
+          WHERE organization_id = $1 AND execution_state = 'QUEUED'`,
+        [clinic.id],
+      );
+      assert.equal(cignaJobs.rowCount, 1);
+      const cignaId = cignaJobs.rows[0].id;
+      let cignaCalls = 0;
+      const cignaReference = "ec_" + randomUUID();
+      const cignaSelection = selectCoverageProvider(
+        {
+          ...env,
+          STEDI_API_KEY: "test_synthetic.key",
+          WORKER_DATABASE_URL: context.database.workerUrl,
+        },
+        async (_url, options) => {
+          cignaCalls++;
+          const request = JSON.parse(options.body);
+          assert.equal(request.payerId, "62308");
+          assert.equal(request.subscriber.memberId, "23456789100");
+          assert.equal(request.encounter.dates.service.start, "2024-06-17");
+          return Response.json({
+            id: cignaReference,
+            payerId: request.payerId,
+            subscriber: {
+              ...request.subscriber,
+              dates: {
+                plan: { start: "2024-01-01", end: "2024-12-31" },
+                eligibility: { start: "2023-01-01" },
+              },
+            },
+            plans: [
+              {
+                benefits: {
+                  statuses: [
+                    {
+                      status: "ACTIVE_COVERAGE",
+                      service: { system: "STC", value: "30" },
+                    },
+                  ],
+                },
+              },
+            ],
+          });
+        },
+      );
+      assert.equal(
+        await processNextCoverage(worker, cignaSelection),
+        "COMPLETED",
+      );
+      const cignaPath = base + "/verifications/" + cignaId;
+      const cignaDetail = await (await client.request(cignaPath)).json();
+      assert.equal(cignaDetail.serviceDate, "2024-06-17");
+      assert.equal(cignaDetail.coverageState, "ACTIVE");
+      assert.equal(cignaDetail.evidence.provider, "STEDI");
+      assert.equal(cignaDetail.contextCurrent, true);
+      assert.deepEqual(await syncCigna(), {
+        kind: "COMPLETE",
+        total: 1,
+        imported: 1,
+        created: 0,
+        review: 0,
+      });
+      assert.equal(await processNextCoverage(worker, cignaSelection), "IDLE");
+      assert.equal(cignaCalls, 1);
+      assert.deepEqual(await (await client.request(cignaPath)).json(), cignaDetail);
+      await outsider.request(cignaPath, { expected: 403 });
+
     } finally {
       await Promise.all([
         api.onApplicationShutdown(),
