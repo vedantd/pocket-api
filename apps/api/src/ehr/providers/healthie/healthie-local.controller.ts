@@ -89,10 +89,10 @@ export class HealthieLocalController {
   @RequirePermission("organization:manage")
   sync(@Req() req: TenantRequest, @Body() body: unknown) {
     if (!req.actor || !req.tenant) throw new UnauthorizedException();
-    assertEmptyBody(body);
     return this.synchronization.sync(
       req.actor.userId,
       req.tenant.organizationId,
+      parseSyncWindow(body),
     );
   }
 }
@@ -107,4 +107,36 @@ function assertEmptyBody(body: unknown): void {
   ) {
     throw new BadRequestException();
   }
+}
+
+function parseSyncWindow(
+  body: unknown,
+): { start: string; end: string } | undefined {
+  if (
+    body === undefined ||
+    (body !== null &&
+      typeof body === "object" &&
+      !Array.isArray(body) &&
+      Object.keys(body).length === 0)
+  ) {
+    return undefined;
+  }
+  if (
+    body === null ||
+    typeof body !== "object" ||
+    Array.isArray(body) ||
+    Object.keys(body).length !== 2
+  ) {
+    throw new BadRequestException();
+  }
+  const value = body as Record<string, unknown>;
+  if (
+    typeof value.start !== "string" ||
+    typeof value.end !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(value.start) ||
+    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(value.end)
+  ) {
+    throw new BadRequestException();
+  }
+  return { start: value.start, end: value.end };
 }
