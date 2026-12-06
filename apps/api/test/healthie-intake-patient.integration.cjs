@@ -45,7 +45,12 @@ test("patient write is reserved once and reconciled across restarts", async (t) 
   await admin.query(
     `INSERT INTO app.users (id,email,password_hash,email_verified_at)
      VALUES ($1,$2,'synthetic',now()),($3,$4,'synthetic',now())`,
-    [actor, actor + "@example.invalid", outsider, outsider + "@example.invalid"],
+    [
+      actor,
+      actor + "@example.invalid",
+      outsider,
+      outsider + "@example.invalid",
+    ],
   );
   await admin.query(
     `INSERT INTO app.organizations (id,name,npi,created_by)
@@ -67,7 +72,12 @@ test("patient write is reserved once and reconciled across restarts", async (t) 
      (organization_id,connection_id,provider,environment,
       external_organization_id,credential_reference)
      VALUES ($1,$2,'healthie','sandbox',$3,$4)`,
-    [org, scope.connectionId, scope.externalOrganizationId, scope.credentialReference],
+    [
+      org,
+      scope.connectionId,
+      scope.externalOrganizationId,
+      scope.credentialReference,
+    ],
   );
 
   const tenant = new TenantDatabase(db);
@@ -97,7 +107,10 @@ test("patient write is reserved once and reconciled across restarts", async (t) 
   // A new store has no in-memory knowledge of the initial reservation.
   const restarted = new HealthieIntakePatientStore(new TenantDatabase(db));
   await restarted.markReview(actor, org, scope, operationId);
-  assert.deepEqual(await restarted.reserve(actor, org, scope, patientId), replay);
+  assert.deepEqual(
+    await restarted.reserve(actor, org, scope, patientId),
+    replay,
+  );
   assert.equal(
     await restarted.confirm(actor, org, scope, operationId, "patient-1"),
     true,
@@ -121,8 +134,11 @@ test("patient write is reserved once and reconciled across restarts", async (t) 
     (error) => error.getStatus() === 404,
   );
   assert.equal(
-    (await db.query("SELECT operation_id FROM app.ehr_intake_patient_dispatches"))
-      .rowCount,
+    (
+      await db.query(
+        "SELECT operation_id FROM app.ehr_intake_patient_dispatches",
+      )
+    ).rowCount,
     0,
   );
 
@@ -134,7 +150,13 @@ test("patient write is reserved once and reconciled across restarts", async (t) 
     [org, changed],
   );
   assert.equal(
-    await store.confirm(actor, org, scope, pending.input.operationId, "patient-3"),
+    await store.confirm(
+      actor,
+      org,
+      scope,
+      pending.input.operationId,
+      "patient-3",
+    ),
     false,
   );
   assert.equal(
