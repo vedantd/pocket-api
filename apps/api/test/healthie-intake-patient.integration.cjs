@@ -515,4 +515,106 @@ test("patient write is reserved once and reconciled across restarts", async (t) 
     [org, policyId],
   );
   await assert.rejects(reservePolicy(), (error) => error.getStatus() === 409);
+
+  // Stedi intake uses the exact published UHC subscriber and mapped plan.
+  // No provider network call is made by this database test.
+  await admin.query(
+    "UPDATE app.organizations SET npi = '1999999984' WHERE id = $1",
+    [org],
+  );
+  const stediPatientId = randomUUID();
+  const stediPolicyId = randomUUID();
+  const stediAppointmentId = randomUUID();
+  await admin.query(
+    `INSERT INTO app.patients
+       (organization_id,id,first_name,last_name,date_of_birth)
+     VALUES ($1,$2,'Jane','Doe','1971-01-01')`,
+    [org, stediPatientId],
+  );
+  await admin.query(
+    `INSERT INTO app.insurance_policies
+       (organization_id,id,patient_id,payer_id,payer_name,member_id,relationship,priority)
+     VALUES ($1,$2,$3,'87726','UnitedHealthcare','UHC123456','self',1)`,
+    [org, stediPolicyId, stediPatientId],
+  );
+  await assert.rejects(
+    store.reserve(actor, org, scope, stediPatientId),
+    (error) => error.getStatus() === 409,
+  );
+  const stediPatientStore = new HealthieIntakePatientStore(tenant, true);
+  const stediPatient = await stediPatientStore.reserve(
+    actor,
+    org,
+    scope,
+    stediPatientId,
+  );
+  assert.equal(stediPatient.kind, "DISPATCH");
+  assert.equal(stediPatient.input.lastName, "Doe");
+  assert.equal(
+    await stediPatientStore.confirm(
+      actor,
+      org,
+      scope,
+      stediPatient.input.operationId,
+      "stedi-patient",
+    ),
+    true,
+  );
+  await admin.query(
+    `INSERT INTO app.ehr_payer_mappings
+       (organization_id,connection_id,external_plan_id,external_payer_id,
+        eligibility_provider,eligibility_payer_id,payer_name)
+     VALUES ($1,$2,'stedi-plan','87726','stedi','87726','UnitedHealthcare')`,
+    [org, scope.connectionId],
+  );
+  const stediPolicyStore = new HealthieIntakePolicyStore(tenant, true);
+  const stediPolicy = await stediPolicyStore.reserve(
+    actor,
+    org,
+    scope,
+    stediPatientId,
+    stediPolicyId,
+    "stedi-plan",
+  );
+  assert.equal(stediPolicy.kind, "DISPATCH");
+  assert.equal(stediPolicy.input.patient.lastName, "Doe");
+  assert.equal(stediPolicy.input.memberId, "UHC123456");
+  assert.equal(
+    await stediPolicyStore.confirm(
+      actor,
+      org,
+      scope,
+      stediPolicy.operationId,
+      "stedi-policy",
+    ),
+    true,
+  );
+  await admin.query(
+    `INSERT INTO app.appointments
+       (organization_id,id,patient_id,policy_id,scheduled_at,time_zone,service_date,service_type)
+     VALUES ($1,$2,$3,$4,$5::timestamptz,'America/New_York',
+       ($5::timestamptz AT TIME ZONE 'America/New_York')::date,'PT')`,
+    [org, stediAppointmentId, stediPatientId, stediPolicyId, startsAt],
+  );
+  const queueStedi = (allowed) =>
+    tenant.run(actor, org, "eligibility:submit", (client) =>
+      new VerificationsService(tenant).submitHealthieIntakeCoverageInTransaction(
+        client,
+        actor,
+        org,
+        scope.connectionId,
+        stediAppointmentId,
+        allowed,
+      ),
+    );
+  await assert.rejects(queueStedi(false), (error) => error.getStatus() === 409);
+  const stediChecks = await Promise.all([queueStedi(true), queueStedi(true)]);
+  assert.equal(stediChecks[0].id, stediChecks[1].id);
+  assert.equal(stediChecks[0].executionState, "QUEUED");
+  const snapshot = await admin.query(
+    "SELECT snapshot FROM app.verification_inputs WHERE organization_id = $1 AND verification_id = $2",
+    [org, stediChecks[0].id],
+  );
+  assert.equal(snapshot.rows[0].snapshot.patient.lastName, "Doe");
+  assert.equal(snapshot.rows[0].snapshot.policy.payerId, "87726");
 });
