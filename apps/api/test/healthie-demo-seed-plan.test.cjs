@@ -80,9 +80,7 @@ test("seed preflight rejects nonempty or nonisolated groups before any write", a
 });
 
 test("seed executor refuses nonattested writes and never retries an ambiguous mutation", async () => {
-  const future = new Date(Date.now() + 3 * 86400000)
-    .toISOString()
-    .slice(0, 10);
+  const future = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
   const env = {
     NODE_ENV: "development",
     HEALTHIE_API_KEY: "synthetic",
