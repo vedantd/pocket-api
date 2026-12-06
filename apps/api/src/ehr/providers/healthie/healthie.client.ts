@@ -927,7 +927,8 @@ export async function verifyEmptyHealthieDemoGroup(
     current.organization_id === scope.organizationId &&
     group?.id === scope.groupId &&
     group.name === "ClearCheck Synthetic Demo" &&
-    owner?.organization_id === scope.organizationId &&
+    owner?.id === scope.providerId &&
+    owner.organization_id === scope.organizationId &&
     Array.isArray(group.user_ids) &&
     group.user_ids.length === 0 &&
     group.users_count === 0 &&
@@ -1151,8 +1152,10 @@ export async function executeHealthieDemoSeed(
         identifier(appointmentId) &&
         value.id === appointmentId &&
         value.organization_id === scope.organizationId &&
-        value.user_id === patientId &&
-        value.appointment_type_id === visit.appointment_type_id &&
+        Number.isSafeInteger(value.user_id) &&
+        String(value.user_id) === patientId &&
+        Number.isSafeInteger(value.appointment_type_id) &&
+        String(value.appointment_type_id) === visit.appointment_type_id &&
         value.is_group === false;
       if (!matchesVisit(appointment))
         throw new Error("Visit scope not confirmed");
