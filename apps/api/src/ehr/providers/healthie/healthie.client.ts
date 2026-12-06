@@ -740,3 +740,70 @@ export async function readHealthieDemoRoster(
   }
   return { kind: "REVIEW", reason: "ROSTER_LIMIT" };
 }
+
+const seedGroupDiscoveryQuery = `query ClearCheckSeedGroupDiscovery {
+  currentUser { id organization_id }
+  userGroups(keywords: "ClearCheck Synthetic Demo", first: 10) {
+    nodes { id name users_count onboarding_flow_id recurring_forms_count
+      user { id organization_id } }
+    page_info { has_next_page }
+  }
+}`;
+
+// Discover only the dedicated group name, without patient demographics or
+// arbitrary search terms. Treat ambiguity or pagination as a hard stop.
+export async function discoverHealthieSeedGroup(
+  config: HealthieSandboxConfig,
+  expectedOrganizationId: string,
+  transport: typeof fetch = fetch,
+) {
+  if (!identifier(expectedOrganizationId)) {
+    return { kind: "REVIEW", reason: "SCOPE_MISMATCH" } as const;
+  }
+  const result = await executeRead(
+    config,
+    seedGroupDiscoveryQuery,
+    {},
+    transport,
+  );
+  if (result.kind !== "DATA") return result;
+  const current = object(result.data.currentUser);
+  const groups = object(result.data.userGroups);
+  const page = object(groups?.page_info);
+  if (
+    current?.organization_id !== expectedOrganizationId ||
+    !identifier(current.id) ||
+    !Array.isArray(groups?.nodes) ||
+    groups.nodes.length > 10 ||
+    page?.has_next_page !== false
+  ) {
+    return { kind: "REVIEW", reason: "INVALID_RESPONSE" } as const;
+  }
+  const matching = groups.nodes
+    .map(object)
+    .filter((group) => group?.name === "ClearCheck Synthetic Demo");
+  if (matching.length === 0) {
+    return { kind: "GROUP_MISSING" } as const;
+  }
+  const group = matching[0];
+  const owner = object(group?.user);
+  if (
+    matching.length !== 1 ||
+    !identifier(group?.id) ||
+    owner?.id !== current.id ||
+    owner.organization_id !== expectedOrganizationId ||
+    typeof group.users_count !== "number" ||
+    !Number.isSafeInteger(group.users_count) ||
+    group.users_count < 0
+  ) {
+    return { kind: "REVIEW", reason: "SCOPE_MISMATCH" } as const;
+  }
+  return {
+    kind: "GROUP_FOUND",
+    groupId: group.id,
+    providerId: current.id,
+    empty: group.users_count === 0,
+    onboardingDisabled: group.onboarding_flow_id === null,
+    recurringFormsDisabled: group.recurring_forms_count === 0,
+  } as const;
+}
