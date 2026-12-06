@@ -194,7 +194,10 @@ export class GoogleAuthController {
         res.redirect(303, this.config.appOrigin + "/?auth=google-link-ready");
         return;
       }
-      const userId = await this.identities.resolveGoogle(identity);
+      const userId = await this.identities.resolveGoogle(
+        identity,
+        this.config.reviewerEmails !== undefined,
+      );
       const { token } = await this.sessions.issue(userId);
       res.cookie(sessionCookieName(this.config), token, {
         ...cookieOptions(this.config),
