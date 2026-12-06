@@ -17,6 +17,10 @@ const {
   HealthieIntakeBookingStore,
 } = require("../dist/ehr/providers/healthie/healthie-intake-booking-store");
 
+const {
+  VerificationsService,
+} = require("../dist/verifications/verifications.service");
+
 const url = process.env.TEST_DATABASE_URL;
 if (!url) throw new Error("TEST_DATABASE_URL is required");
 
@@ -267,6 +271,42 @@ test("patient write is reserved once and reconciled across restarts", async (t) 
      VALUES ($1,$2,$3,$4,$5::timestamptz,'America/New_York',
         ($5::timestamptz AT TIME ZONE 'America/New_York')::date,'PT')`,
     [org, appointmentId, patientId, policyId, startsAt],
+  );
+  // Intake coverage is queued before any outbound appointment booking.
+  await admin.query(
+    `INSERT INTO app.clinic_locations (organization_id,id,name,is_default)
+     VALUES ($1,$1,'Main location',true) ON CONFLICT DO NOTHING`,
+    [org],
+  );
+  const verification = new VerificationsService(tenant);
+  const submit = (who = actor, connection = scope.connectionId) =>
+    tenant.run(who, org, "eligibility:submit", (client) =>
+      verification.submitHealthieIntakeCoverageInTransaction(
+        client,
+        who,
+        org,
+        connection,
+        appointmentId,
+      ),
+    );
+  await assert.rejects(submit(outsider), (error) => error.getStatus() === 403);
+  await assert.rejects(
+    submit(actor, randomUUID()),
+    (error) => error.getStatus() === 409,
+  );
+  const checks = await Promise.all([submit(), submit()]);
+  assert.equal(checks[0].id, checks[1].id);
+  assert.equal(checks[0].executionState, "QUEUED");
+  assert.equal(checks[0].coverageState, "UNKNOWN");
+  assert.equal(
+    (
+      await admin.query(
+        `SELECT id FROM app.verifications
+         WHERE organization_id = $1 AND appointment_id = $2`,
+        [org, appointmentId],
+      )
+    ).rowCount,
+    1,
   );
   const reserveBooking = (revision = 1, duration = 45, who = actor) =>
     bookingStore.reserve(
