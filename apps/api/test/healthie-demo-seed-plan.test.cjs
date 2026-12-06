@@ -5,6 +5,7 @@ const {
 } = require("../dist/ehr/providers/healthie/healthie-demo-seed-plan");
 const {
   verifyEmptyHealthieDemoGroup,
+  executeHealthieDemoSeed,
 } = require("../dist/ehr/providers/healthie/healthie.client");
 
 test("seed manifest is deterministic, synthetic and non-overlapping", () => {
@@ -76,4 +77,83 @@ test("seed preflight rejects nonempty or nonisolated groups before any write", a
     assert.equal(await check(override), false);
   }
   assert.equal(await check({}, "foreign"), false);
+});
+
+test("seed executor refuses nonattested writes and never retries an ambiguous mutation", async () => {
+  const future = new Date(Date.now() + 3 * 86400000)
+    .toISOString()
+    .slice(0, 10);
+  const env = {
+    NODE_ENV: "development",
+    HEALTHIE_API_KEY: "synthetic",
+    HEALTHIE_SANDBOX_CONFIRMED: "true",
+    HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED: "true",
+    HEALTHIE_DEMO_COHORT_CONFIRMED: "true",
+    HEALTHIE_DEMO_SEED_EXECUTE: "true",
+    HEALTHIE_DEMO_NOTIFICATIONS_ISOLATED: "true",
+    HEALTHIE_STEDI_SANDBOX_QUEUE_ENABLED: "false",
+    COVERAGE_PROVIDER: "mock",
+    HEALTHIE_SYNTHETIC_ORGANIZATION_ID: "1",
+    HEALTHIE_DEMO_GROUP_ID: "2",
+    HEALTHIE_DEMO_SEED_PROVIDER_ID: "3",
+    HEALTHIE_DEMO_APPOINTMENT_TYPE_ID: "4",
+    HEALTHIE_DEMO_SEED_PLAN_A: "5",
+    HEALTHIE_DEMO_SEED_PLAN_B: "6",
+    HEALTHIE_DEMO_SEED_START_DAY: future,
+  };
+  for (const override of [
+    { HEALTHIE_DEMO_SEED_EXECUTE: "false" },
+    { HEALTHIE_DEMO_NOTIFICATIONS_ISOLATED: "false" },
+    { HEALTHIE_SANDBOX_CONFIRMED: "false" },
+    { NODE_ENV: "production" },
+    { COVERAGE_PROVIDER: "stedi-sandbox" },
+  ]) {
+    await assert.rejects(
+      executeHealthieDemoSeed({ ...env, ...override }, async () => {
+        assert.fail("Unapproved seed must not reach transport");
+      }),
+    );
+  }
+  let writes = 0;
+  const currentUser = { id: "3", organization_id: "1" };
+  const transport = async (url, request) => {
+    assert.equal(url, "https://staging-api.gethealthie.com/graphql");
+    const { query, variables } = JSON.parse(request.body);
+    if (query.includes("ClearCheckSeedGroup")) {
+      return Response.json({
+        data: {
+          currentUser,
+          userGroup: {
+            id: "2",
+            name: "ClearCheck Synthetic Demo",
+            user_ids: [],
+            users_count: 0,
+            onboarding_flow_id: null,
+            recurring_forms_count: 0,
+            user: currentUser,
+          },
+        },
+      });
+    }
+    if (query.includes("ClearCheckDemoRoster")) {
+      return Response.json({
+        data: {
+          currentUser,
+          users: { nodes: [], page_info: { has_next_page: false } },
+        },
+      });
+    }
+    if (query.includes("ClearCheckConnection")) {
+      return Response.json({ data: { currentUser } });
+    }
+    assert.match(query, /^mutation ClearCheckCreateSeedPatient/);
+    writes++;
+    assert.equal(variables.input.skipped_email, true);
+    assert.equal(variables.input.dont_send_welcome, true);
+    assert.equal(Object.hasOwn(variables.input, "email"), false);
+    assert.equal(Object.hasOwn(variables.input, "phone_number"), false);
+    throw new Error("Connection lost after dispatch");
+  };
+  await assert.rejects(executeHealthieDemoSeed(env, transport), /reconcile/);
+  assert.equal(writes, 1);
 });
