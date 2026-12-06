@@ -27,7 +27,9 @@ export function planSandboxAcceptance(processEnv, fileEnv, liveStedi = false) {
   }
   const serviceDate = required("HEALTHIE_STEDI_SERVICE_DATE");
   if (fixture === "cigna" && serviceDate !== "2024-06-17") {
-    throw new ConfigurationError("Cigna requires its approved historical service date");
+    throw new ConfigurationError(
+      "Cigna requires its approved historical service date",
+    );
   }
   const timeZone = required("HEALTHIE_STEDI_TIME_ZONE");
   const organization = required("HEALTHIE_SYNTHETIC_ORGANIZATION_ID");
@@ -38,7 +40,9 @@ export function planSandboxAcceptance(processEnv, fileEnv, liveStedi = false) {
       patient !== "6919459" ||
       timeZone !== "America/New_York")
   ) {
-    throw new ConfigurationError("Cigna requires its approved Healthie fixture and time zone");
+    throw new ConfigurationError(
+      "Cigna requires its approved Healthie fixture and time zone",
+    );
   }
   const shard = value("HEALTHIE_AUTHORIZATION_SHARD");
   const healthie = {
