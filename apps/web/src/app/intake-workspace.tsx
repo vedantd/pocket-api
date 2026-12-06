@@ -281,7 +281,9 @@ export function IntakeWorkspace({
                         <span className="intake-step-dot" aria-hidden="true" />
                         <div>
                           <strong>{label}</strong>
-                          <p className="small">{stageLabel(state ?? "NOT_STARTED")}</p>
+                          <p className="small">
+                            {stageLabel(state ?? "NOT_STARTED")}
+                          </p>
                         </div>
                       </li>
                     ))}
