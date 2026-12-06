@@ -35,3 +35,22 @@ jobs:
             unset HEALTHIE_AUTHORIZATION_SHARD
           fi
           node apps/api/dist/ehr/providers/healthie/healthie-probe.cli.js
+      - name: Verify approved synthetic clinical fixture (read only)
+        env:
+          NODE_ENV: development
+          HEALTHIE_SANDBOX_CONFIRMED: 'true'
+          HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED: 'true'
+          HEALTHIE_SYNTHETIC_ORGANIZATION_ID: '451652'
+          HEALTHIE_SYNTHETIC_PATIENT_ID: '6919459'
+          HEALTHIE_STEDI_ACCEPTANCE: 'true'
+          HEALTHIE_STEDI_SERVICE_DATE: '2024-06-17'
+          HEALTHIE_STEDI_TIME_ZONE: America/New_York
+          STEDI_SANDBOX_FIXTURE: cigna
+          HEALTHIE_API_KEY: ${{ secrets.HEALTHIE_API_KEY }}
+          HEALTHIE_AUTHORIZATION_SHARD: ${{ secrets.HEALTHIE_AUTHORIZATION_SHARD }}
+        run: |
+          if [ -z "$HEALTHIE_AUTHORIZATION_SHARD" ]; then
+            unset HEALTHIE_AUTHORIZATION_SHARD
+          fi
+          node apps/api/dist/ehr/providers/healthie/healthie-read-check.cli.js \
+            451652 6919459 2024-06-10T00:00:00Z 2024-06-24T00:00:00Z
