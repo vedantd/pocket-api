@@ -67,7 +67,7 @@ jobs:
             unset HEALTHIE_AUTHORIZATION_SHARD
           fi
           node apps/api/dist/ehr/providers/healthie/healthie-seed-discovery.cli.js
-      - name: Prepare empty synthetic group if absent
+      - name: Prepare or reconcile dedicated synthetic group
         env:
           NODE_ENV: development
           HEALTHIE_SANDBOX_CONFIRMED: 'true'
