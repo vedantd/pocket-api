@@ -164,7 +164,10 @@ export class HealthieIntakeBookingStore {
       // as reservation. A completed unrelated or stale check cannot book.
       const hex = createHash("sha256")
         .update(
-          "healthie-intake-coverage-v1:" + scope.connectionId + ":" + appointmentId,
+          "healthie-intake-coverage-v1:" +
+            scope.connectionId +
+            ":" +
+            appointmentId,
         )
         .digest("hex");
       const key =
