@@ -1,0 +1,75 @@
+name: Consolidated offline release validation
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - '.github/workflows/consolidated-release.yml'
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Verify invocation scope
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          REPOSITORY: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$REPOSITORY" == vedantd/pocket-api ]]
+          [[ "$EVENT" == pull_request || ( "$EVENT" == workflow_dispatch && "$REF" == refs/heads/main ) ]]
+          [[ "$SHA" =~ ^[a-f0-9]{40}$ ]]
+          printf 'Offline candidate: %s (%s)\n' "$SHA" "$REF"
+  quality:
+    needs: candidate
+    uses: ./.github/workflows/quality.yml
+  harness:
+    needs: candidate
+    uses: ./.github/workflows/harness.yml
+  containers:
+    needs: candidate
+    uses: ./.github/workflows/containers.yml
+  kubernetes:
+    needs: candidate
+    uses: ./.github/workflows/kubernetes.yml
+  terraform:
+    needs: candidate
+    uses: ./.github/workflows/terraform.yml
+  dependency-audit:
+    needs: candidate
+    uses: ./.github/workflows/dependency-audit.yml
+  cloud-render:
+    needs: candidate
+    uses: ./.github/workflows/cloud-render.yml
+  aws-preflight:
+    needs: candidate
+    uses: ./.github/workflows/aws-preflight.yml
+  aws-db-bootstrap:
+    needs: candidate
+    uses: ./.github/workflows/aws-db-bootstrap.yml
+  aws-rollout-verification:
+    needs: candidate
+    uses: ./.github/workflows/aws-rollout-verification.yml
+  evidence:
+    if: always()
+    needs: [candidate, quality, harness, containers, kubernetes, terraform, dependency-audit, cloud-render, aws-preflight, aws-db-bootstrap, aws-rollout-verification]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require every gate and report exact candidate
+        env:
+          SHA: ${{ github.sha }}
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          {
+            printf '## Offline release validation\n\nCandidate: `%s`\n\n' "$SHA"
+            printf '| Gate | Result |\n| --- | --- |\n'
+            jq -r 'to_entries[] | "| \(.key) | \(.value.result) |"' <<< "$RESULTS"
+            printf '\nNo AWS provisioning, publishing or authenticated provider acceptance is performed.\n'
+          } >> "$GITHUB_STEP_SUMMARY"
+          jq -e 'length == 11 and all(.[]; .result == "success")' <<< "$RESULTS" >/dev/null

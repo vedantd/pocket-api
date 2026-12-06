@@ -1,5 +1,6 @@
 name: Release dependency audit
 on:
+  workflow_call:
   pull_request:
     paths:
       - 'package.json'

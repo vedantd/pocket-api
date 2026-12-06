@@ -1,5 +1,6 @@
 name: Quality gates
 on:
+  workflow_call:
   push:
     branches: ['main']
   pull_request:
@@ -38,6 +39,7 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: npm ci
+      - run: npm run test:local-env
       - run: node --experimental-strip-types --test apps/web/test/*.test.cjs
       - run: npm run lint -- --diagnostic-level=error --max-diagnostics=none
       - run: npm run format:check

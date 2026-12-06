@@ -1,12 +1,13 @@
 name: Kubernetes quality
 on:
+  workflow_call:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths: ['infra/kubernetes/**', 'apps/**', 'package*.json', '.npmrc', '.dockerignore', 'tsconfig.base.json', '.github/workflows/kubernetes.yml']
 permissions:
   contents: read
 concurrency:
-  group: kubernetes-${{ github.event.pull_request.number }}
+  group: kubernetes-${{ github.workflow }}-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 jobs:
   local-cluster:
