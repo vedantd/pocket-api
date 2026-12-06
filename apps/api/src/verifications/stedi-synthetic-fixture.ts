@@ -29,3 +29,18 @@ export function matchesStediSyntheticIdentity(
     patient.dateOfBirth === f.dateOfBirth
   );
 }
+
+/** Same published test identity, deliberately mapped to the local mock payer. */
+export function matchesHealthieMockSyntheticIdentity(
+  patient: Person | undefined,
+  policy: { payerId: string; memberId: string; relationship: string },
+): boolean {
+  return (
+    policy.payerId === "MOCK" &&
+    patient !== undefined &&
+    matchesStediSyntheticIdentity(patient, {
+      ...policy,
+      payerId: STEDI_SANDBOX_FIXTURE.payerId,
+    })
+  );
+}
