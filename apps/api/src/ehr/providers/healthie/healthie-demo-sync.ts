@@ -133,11 +133,13 @@ export async function syncHealthieDemoCohort(
       }
       if (!batch.appointments.length) continue;
       const candidates = healthieMappingCandidates(batch);
-      const primary = batch.policies.filter((p) => p.sourcePriority === "primary");
+      const primary = batch.policies.filter(
+        (p) => p.sourcePriority === "primary",
+      );
       if (
         candidates.kind !== "CANDIDATES" ||
         primary.length !== 1 ||
-        !mockMembers.has(primary[0].memberId ?? "")
+        !mockMembers.has(primary[0]?.memberId ?? "")
       ) {
         markReview("COVERAGE_UNSUPPORTED", batch.appointments.length);
         continue;
