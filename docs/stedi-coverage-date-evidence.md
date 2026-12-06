@@ -43,3 +43,39 @@ References:
 https://www.stedi.com/docs/healthcare/eligibility-active-coverage-benefits
 https://www.stedi.com/docs/healthcare/eligibility-views
 https://www.stedi.com/docs/healthcare/api-reference/mock-requests-eligibility-checks
+
+## Status-specific service interval
+
+Stedi's eligibility response guide, updated November 9, 2026, also documents
+a bounded `plans[].benefits.statuses[].dates.service` interval on the selected
+service status. This is distinct from the subscriber-level service-date
+echo. Treat its bounds as additional evidence for that status. The current
+conservative policy still refuses contradictory plan/benefit/service dates,
+malformed intervals, and inactive coverage without an echo. An isolated
+start or end must not create a complete period. The existing UHC start-only
+response remains uncertain.
+
+Source:
+https://www.stedi.com/blog/what-you-can-reliably-get-from-a-271-eligibility-response
+
+## Closing the authenticated positive checkpoint
+
+Ask Stedi support for a published, subscriber-only medical STC 30 test-mode
+fixture for the 2026-06-01 JSON endpoint with a complete coverage interval
+containing an approved service date (or a matching service-date echo). The
+public mock request catalog lists candidate payers but does not establish
+their returned date ranges. Do not assume that changing a request's date
+will change the canned coverage interval.
+
+Before widening the sandbox identity allowlist, obtain the exact documented
+synthetic demographics, payer ID, and applicable service date. Confirm the
+response shape independently with a single authorized test-mode checkpoint.
+Only then add a narrowly scoped fixture and its matching Healthie synthetic
+patient, policy and appointment in an isolated clinic. Preserve immutable
+mappings, prior accepted mock imports and the negative UHC regression.
+Do not send real patient information, use production keys, or blindly retry.
+
+Acceptance: one authenticated dated STC 30 result with matching identity,
+valid explicit date evidence and ACTIVE status, followed by a tenant-bound
+Healthie import, queue dispatch, persisted STEDI evidence, replay without
+duplicates and audit/UI confirmation. Offline tests are not live acceptance.
