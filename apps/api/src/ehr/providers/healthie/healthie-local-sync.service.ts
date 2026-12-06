@@ -6,6 +6,7 @@ import { HealthieOperationStore } from "./healthie-operation-store";
 import {
   confirmObservedHealthieMapping,
   healthieMappingCandidates,
+  stediMappingTarget,
 } from "./healthie-mapping-confirmation";
 import { collectHealthieSandboxBatch } from "./healthie-read-check";
 import { approvedHealthieFixture } from "./healthie-approved-fixture";
@@ -160,6 +161,10 @@ export class HealthieLocalSyncService {
     }
     const { token, candidates } = operation;
     try {
+      const target = selection.eligibilityProvider === "mock"
+        ? { payerId: "MOCK", payerName: "Synthetic payer" }
+        : stediMappingTarget(candidates.payer);
+      if (!target) return { kind: "REVIEW" } as const;
       return await confirmObservedHealthieMapping(
         this.tenant,
         actorId,
@@ -169,11 +174,7 @@ export class HealthieLocalSyncService {
         {
           ...candidates.payer,
           eligibilityProvider: selection.eligibilityProvider,
-          payerId: selection.eligibilityProvider === "mock" ? "MOCK" : "87726",
-          payerName:
-            selection.eligibilityProvider === "mock"
-              ? "Synthetic payer"
-              : "Synthetic UHC",
+          ...target,
           externalAppointmentTypeId: selection.externalAppointmentTypeId,
           serviceType: selection.serviceType,
           timeZone: selection.timeZone,
