@@ -969,6 +969,7 @@ export async function executeHealthieDemoSeed(
       throw new Error("Seed policy not confirmed");
     }
     counts.policies++;
+    const visitIds = new Set<string>();
     for (const visit of item.appointments) {
       const appointment = await mutate(
         createSeedVisit,
@@ -1019,8 +1020,45 @@ export async function executeHealthieDemoSeed(
           throw new Error("Visit confirmation not verified");
         }
       }
-      counts.appointments++;
+      if (!identifier(appointmentId) || visitIds.has(appointmentId)) {
+        throw new Error("Duplicate or invalid appointment identity");
+      }
+      visitIds.add(appointmentId);
     }
+    const end = new Date(Date.parse(start) + 7 * 86400000)
+      .toISOString()
+      .replace(".000Z", "Z");
+    const visits = await readHealthiePatientAppointmentPage(
+      config,
+      { ...clinical, start: start + "T00:00:00Z", end, after: null },
+      transport,
+    );
+    if (
+      visits.kind !== "PAGE" ||
+      visits.appointments.length !== visitIds.size ||
+      visits.appointments.some(
+        (visit) =>
+          !visitIds.has(visit.externalId) ||
+          visit.providerConfirmed !== true ||
+          visit.clientConfirmed !== true ||
+          visit.externalTypeId !== env.HEALTHIE_DEMO_APPOINTMENT_TYPE_ID,
+      )
+    ) {
+      throw new Error("Seed appointment read-back failed; reconcile");
+    }
+    counts.appointments += visits.appointments.length;
+  }
+  const finalRoster = await readHealthieDemoRoster(
+    config,
+    { expectedOrganizationId: scope.organizationId, groupId: scope.groupId },
+    transport,
+  );
+  if (
+    finalRoster.kind !== "ROSTER" ||
+    finalRoster.patientIds.length !== ids.size ||
+    finalRoster.patientIds.some((id) => !ids.has(id))
+  ) {
+    throw new Error("Final seed roster not confirmed");
   }
   return counts;
 }
