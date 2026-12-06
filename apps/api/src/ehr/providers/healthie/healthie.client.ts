@@ -1916,3 +1916,348 @@ export async function dispatchHealthieIntakePolicyOnce(
     ? { kind: "REVIEW", reason: "WRITE_UNCONFIRMED" }
     : after;
 }
+
+export interface HealthieIntakeSlot {
+  startsAt: string;
+  durationMinutes: number;
+}
+
+type IntakeAvailability =
+  | { kind: "SLOTS"; slots: HealthieIntakeSlot[] }
+  | { kind: "REVIEW"; reason: string };
+
+const intakeAvailabilityQuery = `query ClearCheckIntakeAvailability(
+  $provider: ID!, $type: ID!, $start: ISO8601DateTime!, $end: ISO8601DateTime!
+) {
+  currentUser { id organization_id }
+  availableSlotsForRange(
+    provider_id: $provider, appt_type_id: $type,
+    start_date: $start, end_date: $end, org_level: false,
+    outside_factors: true, timezone: "America/New_York",
+    contact_type: "In Person"
+  ) {
+    user_id date length appointment_id is_fully_booked
+  }
+}`;
+
+function validIntakeWindow(start: string, end: string, now: number): boolean {
+  return (
+    validInstant(start) &&
+    validInstant(end) &&
+    Date.parse(start) >= now &&
+    Date.parse(end) > Date.parse(start) &&
+    Date.parse(end) - Date.parse(start) <= 86400000 &&
+    Date.parse(end) <= now + 31 * 86400000
+  );
+}
+
+// Read-only configuration check; never create or modify an appointment type
+// as an implicit side effect of viewing slots or making a booking.
+async function intakeBookingTypeReady(
+  scope: IntakeScope,
+  typeId: string,
+  transport: typeof fetch,
+): Promise<boolean> {
+  const result = await executeDocument(
+    scope.config,
+    demoTypeDetailQuery,
+    { type: typeId },
+    transport,
+  );
+  if (result.kind !== "DATA") return false;
+  const current = object(result.data.currentUser);
+  const types = current?.appointment_types;
+  const type =
+    Array.isArray(types) && types.length === 1 ? object(types[0]) : undefined;
+  const settings = object(type?.appointment_setting);
+  return (
+    current?.id === scope.providerId &&
+    current.organization_id === scope.organizationId &&
+    type?.id === typeId &&
+    type.name === demoTypeName &&
+    type.is_group === false &&
+    type.clients_can_book === false &&
+    type.insurance_billing_enabled === false &&
+    type.has_specific_appointment_settings === true &&
+    Array.isArray(type.available_contact_types) &&
+    type.available_contact_types.some(
+      (value) => value === "In Person" || value === "In-Person",
+    ) &&
+    type.bookable_by_groups === true &&
+    type.bookable_without_group === false &&
+    Array.isArray(type.bookable_groups) &&
+    type.bookable_groups.length === 1 &&
+    object(type.bookable_groups[0])?.id === scope.groupId &&
+    [
+      type.form_requests_before_appointment,
+      type.form_requests_after_appointment,
+      type.form_requests_after_appointment_booking,
+    ].every((forms) => Array.isArray(forms) && forms.length === 0) &&
+    !!settings &&
+    Object.entries(demoTypeSettings).every(
+      ([key, value]) => settings[key] === value,
+    )
+  );
+}
+
+async function readIntakeAvailability(
+  scope: IntakeScope,
+  typeId: string,
+  start: string,
+  end: string,
+  transport: typeof fetch,
+): Promise<IntakeAvailability> {
+  const result = await executeDocument(
+    scope.config,
+    intakeAvailabilityQuery,
+    { provider: scope.providerId, type: typeId, start, end },
+    transport,
+  );
+  if (result.kind !== "DATA") return result;
+  const current = object(result.data.currentUser);
+  const rows = result.data.availableSlotsForRange;
+  if (
+    current?.id !== scope.providerId ||
+    current.organization_id !== scope.organizationId ||
+    !Array.isArray(rows) ||
+    rows.length > 200
+  ) {
+    return { kind: "REVIEW", reason: "SLOTS_UNCONFIRMED" };
+  }
+  const slots: HealthieIntakeSlot[] = [];
+  const seen = new Set<string>();
+  for (const value of rows) {
+    const row = object(value);
+    if (
+      row?.user_id !== scope.providerId ||
+      !validInstant(row.date) ||
+      typeof row.length !== "number" ||
+      !Number.isInteger(row.length) ||
+      row.length < 1 ||
+      row.length > 180 ||
+      typeof row.is_fully_booked !== "boolean" ||
+      !(row.appointment_id === null || identifier(row.appointment_id))
+    ) {
+      return { kind: "REVIEW", reason: "SLOTS_UNCONFIRMED" };
+    }
+    if (
+      row.is_fully_booked ||
+      row.appointment_id !== null ||
+      Date.parse(row.date) < Date.parse(start) ||
+      Date.parse(row.date) + row.length * 60000 > Date.parse(end)
+    ) {
+      continue;
+    }
+    const startsAt = new Date(row.date).toISOString();
+    if (seen.has(startsAt)) {
+      return { kind: "REVIEW", reason: "SLOTS_UNCONFIRMED" };
+    }
+    seen.add(startsAt);
+    slots.push({ startsAt, durationMinutes: row.length });
+  }
+  return {
+    kind: "SLOTS",
+    slots: slots.sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
+  };
+}
+
+export async function listHealthieIntakeSlots(
+  env: NodeJS.ProcessEnv,
+  start: string,
+  end: string,
+  transport: typeof fetch = fetch,
+): Promise<IntakeAvailability> {
+  const typeId = env.HEALTHIE_DEMO_APPOINTMENT_TYPE_ID;
+  if (!identifier(typeId) || !validIntakeWindow(start, end, Date.now())) {
+    return { kind: "REVIEW", reason: "INVALID_INPUT" };
+  }
+  const scope = await intakeScope(env, transport);
+  if (!scope || !(await intakeBookingTypeReady(scope, typeId, transport))) {
+    return { kind: "REVIEW", reason: "SCOPE_UNCONFIRMED" };
+  }
+  return readIntakeAvailability(scope, typeId, start, end, transport);
+}
+
+export interface HealthieIntakeBookingInput {
+  operationId: string;
+  policy: HealthieIntakePolicyInput;
+  externalPolicyId: string;
+  startsAt: string;
+  durationMinutes: number;
+}
+
+type IntakeBookingResult =
+  | { kind: "CONFIRMED"; externalAppointmentId: string }
+  | { kind: "ABSENT" }
+  | { kind: "REVIEW"; reason: string };
+
+const intakeBookingReadQuery = `query ClearCheckIntakeBookingRead($patient: ID!) {
+  currentUser { id organization_id }
+  user(id: $patient, or_current_user: false, clear_notifs: false) {
+    id organization_id is_patient user_group_id
+    appointments {
+      id organization_id user_id other_party_id appointment_type_id
+      date length notes deleted_at is_group pm_status(check_for_client_cancel: true)
+    }
+  }
+}`;
+
+function validIntakeBooking(
+  env: NodeJS.ProcessEnv,
+  input: HealthieIntakeBookingInput,
+): boolean {
+  return (
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(
+      input.operationId,
+    ) &&
+    validIntakePolicy(env, input.policy) &&
+    identifier(input.externalPolicyId) &&
+    validInstant(input.startsAt) &&
+    Number.isInteger(input.durationMinutes) &&
+    input.durationMinutes >= 1 &&
+    input.durationMinutes <= 180
+  );
+}
+
+async function readIntakeBooking(
+  scope: IntakeScope,
+  typeId: string,
+  input: HealthieIntakeBookingInput,
+  transport: typeof fetch,
+): Promise<IntakeBookingResult> {
+  const policy = await readIntakePolicy(scope, input.policy, transport);
+  if (
+    policy.kind !== "CONFIRMED" ||
+    policy.externalPolicyId !== input.externalPolicyId
+  ) {
+    return { kind: "REVIEW", reason: "POLICY_UNCONFIRMED" };
+  }
+  const result = await executeDocument(
+    scope.config,
+    intakeBookingReadQuery,
+    { patient: input.policy.externalPatientId },
+    transport,
+  );
+  if (result.kind !== "DATA") return result;
+  const current = object(result.data.currentUser);
+  const patient = object(result.data.user);
+  if (
+    current?.id !== scope.providerId ||
+    current.organization_id !== scope.organizationId ||
+    patient?.id !== input.policy.externalPatientId ||
+    patient.organization_id !== scope.organizationId ||
+    patient.user_group_id !== scope.groupId ||
+    patient.is_patient !== true ||
+    !Array.isArray(patient.appointments) ||
+    patient.appointments.length > 1
+  ) {
+    return { kind: "REVIEW", reason: "APPOINTMENT_CONFLICT" };
+  }
+  if (patient.appointments.length === 0) return { kind: "ABSENT" };
+  const appointment = object(patient.appointments[0]);
+  if (
+    !identifier(appointment?.id) ||
+    appointment.organization_id !== scope.organizationId ||
+    !Number.isSafeInteger(appointment.user_id) ||
+    String(appointment.user_id) !== input.policy.externalPatientId ||
+    !Number.isSafeInteger(appointment.other_party_id) ||
+    String(appointment.other_party_id) !== scope.providerId ||
+    !Number.isSafeInteger(appointment.appointment_type_id) ||
+    String(appointment.appointment_type_id) !== typeId ||
+    !validInstant(appointment.date) ||
+    Date.parse(appointment.date) !== Date.parse(input.startsAt) ||
+    appointment.length !== input.durationMinutes ||
+    appointment.notes !== "CC-BOOK-" + input.operationId ||
+    appointment.deleted_at !== null ||
+    appointment.is_group !== false ||
+    !(appointment.pm_status === null || appointment.pm_status === "")
+  ) {
+    return { kind: "REVIEW", reason: "APPOINTMENT_CONFLICT" };
+  }
+  return { kind: "CONFIRMED", externalAppointmentId: appointment.id };
+}
+
+// Reconciliation is read-only, including after the scheduled time has passed.
+export async function reconcileHealthieIntakeBooking(
+  env: NodeJS.ProcessEnv,
+  input: HealthieIntakeBookingInput,
+  transport: typeof fetch = fetch,
+): Promise<IntakeBookingResult> {
+  const typeId = env.HEALTHIE_DEMO_APPOINTMENT_TYPE_ID;
+  if (!identifier(typeId) || !validIntakeBooking(env, input)) {
+    return { kind: "REVIEW", reason: "INVALID_INPUT" };
+  }
+  const scope = await intakeScope(env, transport);
+  if (!scope) return { kind: "REVIEW", reason: "SCOPE_UNCONFIRMED" };
+  const result = await readIntakeBooking(scope, typeId, input, transport);
+  return result.kind === "ABSENT"
+    ? { kind: "REVIEW", reason: "WRITE_UNCONFIRMED" }
+    : result;
+}
+
+// Requires a durable tenant-bound booking reservation and explicit staff
+// confirmation. Availability is checked again by the provider on mutation.
+export async function dispatchHealthieIntakeBookingOnce(
+  env: NodeJS.ProcessEnv,
+  input: HealthieIntakeBookingInput,
+  transport: typeof fetch = fetch,
+): Promise<IntakeBookingResult> {
+  const typeId = env.HEALTHIE_DEMO_APPOINTMENT_TYPE_ID;
+  if (!identifier(typeId) || !validIntakeBooking(env, input)) {
+    return { kind: "REVIEW", reason: "INVALID_INPUT" };
+  }
+  const start = new Date(input.startsAt).toISOString();
+  const end = new Date(
+    Date.parse(start) + input.durationMinutes * 60000,
+  ).toISOString();
+  if (!validIntakeWindow(start, end, Date.now())) {
+    return { kind: "REVIEW", reason: "INVALID_INPUT" };
+  }
+  const scope = await intakeScope(env, transport);
+  if (!scope || !(await intakeBookingTypeReady(scope, typeId, transport))) {
+    return { kind: "REVIEW", reason: "SCOPE_UNCONFIRMED" };
+  }
+  const before = await readIntakeBooking(scope, typeId, input, transport);
+  if (before.kind !== "ABSENT") return before;
+  const slots = await readIntakeAvailability(
+    scope,
+    typeId,
+    start,
+    end,
+    transport,
+  );
+  if (
+    slots.kind !== "SLOTS" ||
+    !slots.slots.some(
+      (slot) =>
+        slot.startsAt === start &&
+        slot.durationMinutes === input.durationMinutes,
+    )
+  ) {
+    return { kind: "REVIEW", reason: "SLOT_UNAVAILABLE" };
+  }
+  await executeDocument(
+    scope.config,
+    createSeedVisit,
+    {
+      input: {
+        user_id: input.policy.externalPatientId,
+        appointment_type_id: typeId,
+        other_party_id: scope.providerId,
+        datetime: start,
+        timezone: "America/New_York",
+        contact_type: "In Person",
+        enforce_availability: true,
+        insurance_billing_enabled: false,
+        price: "0",
+        suppress_webhook_notifications: true,
+        notes: "CC-BOOK-" + input.operationId,
+      },
+    },
+    transport,
+  );
+  const after = await readIntakeBooking(scope, typeId, input, transport);
+  return after.kind === "ABSENT"
+    ? { kind: "REVIEW", reason: "WRITE_UNCONFIRMED" }
+    : after;
+}
