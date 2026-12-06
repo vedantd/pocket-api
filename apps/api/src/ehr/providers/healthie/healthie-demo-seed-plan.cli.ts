@@ -1,4 +1,5 @@
 import {
+  executeHealthieDemoSeed,
   readHealthieSandboxConfig,
   verifyEmptyHealthieDemoGroup,
 } from "./healthie.client";
@@ -6,6 +7,11 @@ import { healthieDemoSeedPlan } from "./healthie-demo-seed-plan";
 
 async function main() {
   const env = process.env;
+  if (process.argv.includes("--execute")) {
+    const counts = await executeHealthieDemoSeed(env);
+    console.log(JSON.stringify({ kind: "SEEDED", ...counts }));
+    return;
+  }
   const config = readHealthieSandboxConfig(env);
   if (
     env.HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED !== "true" ||
@@ -36,7 +42,7 @@ async function main() {
 
 if (require.main === module) {
   void main().catch(() => {
-    console.error("Healthie seed plan refused or failed. No writes attempted.");
+    console.error("Healthie seed refused or failed. If execution was requested, reconcile the group before retrying.");
     process.exitCode = 1;
   });
 }
