@@ -295,9 +295,25 @@ export async function readHealthieAppointmentPage(
   ) {
     return { kind: "REVIEW", reason: "INVALID_RESPONSE" };
   }
+  const parsed = parseAppointmentNodes(page.nodes, input, false);
+  if (parsed.kind !== "PAGE") return parsed;
+  return {
+    kind: "PAGE",
+    appointments: parsed.appointments,
+    nextCursor:
+      info.has_next_page && cursor(info.end_cursor) ? info.end_cursor : null,
+  };
+}
+
+// Both readers enforce the same scope, revision and status contract.
+function parseAppointmentNodes(
+  nodes: unknown[],
+  input: HealthieAppointmentPageInput,
+  filterWindow: boolean,
+): HealthieAppointmentPage {
   const appointments: HealthieAppointmentRecord[] = [];
   const seen = new Set<string>();
-  for (const value of page.nodes) {
+  for (const value of nodes) {
     const node = object(value);
     if (
       node?.organization_id !== input.expectedOrganizationId ||
@@ -306,16 +322,20 @@ export async function readHealthieAppointmentPage(
     ) {
       return { kind: "REVIEW", reason: "SCOPE_MISMATCH" };
     }
+    if (!identifier(node.id) || seen.has(node.id) || !validInstant(node.date)) {
+      return { kind: "REVIEW", reason: "INVALID_RESPONSE" };
+    }
+    seen.add(node.id);
+    const outsideWindow =
+      Date.parse(node.date) < Date.parse(input.start) ||
+      Date.parse(node.date) > Date.parse(input.end);
+    if (outsideWindow && filterWindow) continue;
     if (
-      !identifier(node.id) ||
-      seen.has(node.id) ||
+      outsideWindow ||
       node.appointment_category !== "Individual" ||
       typeof node.appointment_type_id !== "number" ||
       !Number.isSafeInteger(node.appointment_type_id) ||
       node.appointment_type_id <= 0 ||
-      !validInstant(node.date) ||
-      Date.parse(node.date) < Date.parse(input.start) ||
-      Date.parse(node.date) > Date.parse(input.end) ||
       !validInstant(node.updated_at) ||
       node.deleted_at !== null ||
       (node.confirmed !== null && typeof node.confirmed !== "boolean") ||
@@ -326,7 +346,6 @@ export async function readHealthieAppointmentPage(
     ) {
       return { kind: "REVIEW", reason: "INVALID_RESPONSE" };
     }
-    seen.add(node.id);
     appointments.push({
       externalId: node.id,
       externalPatientId: input.syntheticPatientId,
@@ -338,12 +357,73 @@ export async function readHealthieAppointmentPage(
       clientConfirmed: node.client_confirmed,
     });
   }
-  return {
-    kind: "PAGE",
-    appointments,
-    nextCursor:
-      info.has_next_page && cursor(info.end_cursor) ? info.end_cursor : null,
-  };
+  return { kind: "PAGE", appointments, nextCursor: null };
+}
+
+const patientAppointmentsQuery = `query ClearCheckPatientAppointments($patient: ID!) {
+  currentUser { id organization_id }
+  user(id: $patient, or_current_user: false, clear_notifs: false) {
+    id organization_id is_patient
+    appointments {
+      id organization_id appointment_category appointment_type_id
+      user_id date updated_at deleted_at confirmed client_confirmed
+      pm_status(check_for_client_cancel: true)
+    }
+  }
+}`;
+
+// The pinned Healthie schema exposes a patient-scoped appointment array.
+// Its server-side date filtering/pagination is not available. Restrict this
+// to the approved single synthetic patient, reject oversized responses and
+// filter the approved window locally. Never infer deletion from absence.
+export async function readHealthiePatientAppointmentPage(
+  config: HealthieSandboxConfig,
+  input: HealthieAppointmentPageInput,
+  transport: typeof fetch = fetch,
+  signal?: AbortSignal,
+): Promise<HealthieAppointmentPage> {
+  if (
+    !identifier(input.expectedOrganizationId) ||
+    !identifier(input.syntheticPatientId) ||
+    !validInstant(input.start) ||
+    !validInstant(input.end) ||
+    Date.parse(input.end) <= Date.parse(input.start) ||
+    Date.parse(input.end) - Date.parse(input.start) > 31 * 86400000 ||
+    input.after !== null
+  ) {
+    return { kind: "REVIEW", reason: "INVALID_INPUT" };
+  }
+  const identity = await probeHealthieSandbox(config, transport, signal);
+  if (identity.kind !== "CONNECTED") return identity;
+  if (identity.organizationId !== input.expectedOrganizationId) {
+    return { kind: "REVIEW", reason: "SCOPE_MISMATCH" };
+  }
+  const result = await executeRead(
+    config,
+    patientAppointmentsQuery,
+    { patient: input.syntheticPatientId },
+    transport,
+    signal,
+  );
+  if (result.kind !== "DATA") return result;
+  const account = object(result.data.currentUser);
+  const patient = object(result.data.user);
+  if (
+    account?.id !== identity.userId ||
+    account.organization_id !== input.expectedOrganizationId ||
+    patient?.id !== input.syntheticPatientId ||
+    patient.organization_id !== input.expectedOrganizationId ||
+    patient.is_patient !== true
+  ) {
+    return { kind: "REVIEW", reason: "SCOPE_MISMATCH" };
+  }
+  if (
+    !Array.isArray(patient.appointments) ||
+    patient.appointments.length > 100
+  ) {
+    return { kind: "REVIEW", reason: "INVALID_RESPONSE" };
+  }
+  return parseAppointmentNodes(patient.appointments, input, true);
 }
 
 const patientQuery = `query ClearCheckPatientPolicies($patient: ID!) {

@@ -8,7 +8,7 @@ import type {
   HealthieSandboxConfig,
 } from "./healthie.client";
 import {
-  readHealthieAppointmentPage,
+  readHealthiePatientAppointmentPage,
   readHealthiePatientPolicies,
 } from "./healthie.client";
 
@@ -45,7 +45,7 @@ const readers: HealthieBatchReaders = {
   patient: (config, input, signal) =>
     readHealthiePatientPolicies(config, input, fetch, signal),
   appointments: (config, input, signal) =>
-    readHealthieAppointmentPage(config, input, fetch, signal),
+    readHealthiePatientAppointmentPage(config, input, fetch, signal),
 };
 
 export type HealthieReadBatch =
