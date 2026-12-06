@@ -31,7 +31,10 @@ test("intake capture replay retains exact body and request id", async (t) => {
     durationMinutes: 45,
   };
   await assert.rejects(captureIntake(clinic, input));
-  assert.equal((await captureIntake(clinic, input)).appointmentId, appointmentId);
+  assert.equal(
+    (await captureIntake(clinic, input)).appointmentId,
+    appointmentId,
+  );
   assert.deepEqual(requests, [JSON.stringify(input), JSON.stringify(input)]);
 });
 
@@ -69,7 +72,10 @@ test("booking sends current evidence identity and explicit approval", async (t) 
       verification: { id: verificationId, executionState: "QUEUED" },
     }),
   );
-  assert.equal((await bookIntake(clinic, appointmentId, status)).kind, "LINKED");
+  assert.equal(
+    (await bookIntake(clinic, appointmentId, status)).kind,
+    "LINKED",
+  );
   assert.equal(calls, 1);
 });
 
@@ -77,7 +83,9 @@ test("intake resume route preserves only an opaque appointment id", () => {
   const route = { clinicId: clinic, view: "intake", recordId: appointmentId };
   assert.deepEqual(readWorkspaceRoute(workspaceUrl(route).slice(1)), route);
   assert.deepEqual(
-    readWorkspaceRoute("?clinic=" + clinic + "&view=intake&record=patient-name"),
+    readWorkspaceRoute(
+      "?clinic=" + clinic + "&view=intake&record=patient-name",
+    ),
     { clinicId: clinic, view: "intake" },
   );
 });
