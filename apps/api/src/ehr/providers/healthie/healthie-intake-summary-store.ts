@@ -222,7 +222,9 @@ export class HealthieIntakeSummaryStore {
               patient: {
                 operationId: ctx.patient_operation_id,
                 firstName: ctx.first_name,
-                ...(ctx.last_name === "Demo" ? {} : { lastName: ctx.last_name }),
+                ...(ctx.last_name === "Demo"
+                  ? {}
+                  : { lastName: ctx.last_name }),
                 dateOfBirth: ctx.date_of_birth,
               },
               externalPatientId: ctx.external_patient_id,
@@ -238,7 +240,13 @@ export class HealthieIntakeSummaryStore {
           serviceDate: ctx.service_date,
           coverageState: ctx.coverage_state,
           recordedAt: ctx.recorded_at.toISOString(),
-          ...(this.stedi ? { provider: "STEDI" as const, effectiveDate: ctx.effective_date, terminationDate: ctx.termination_date } : {}),
+          ...(this.stedi
+            ? {
+                provider: "STEDI" as const,
+                effectiveDate: ctx.effective_date,
+                terminationDate: ctx.termination_date,
+              }
+            : {}),
         },
       };
     });
