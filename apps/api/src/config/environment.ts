@@ -1,7 +1,11 @@
 import { isIP } from "node:net";
 import { validateDatabaseUrl } from "./database-url";
 import { readPoolLimit } from "./pool-limit";
-import { assertSyntheticDatabase, readSyntheticCloud } from "./synthetic-cloud";
+import {
+  assertSyntheticDatabase,
+  readReviewerEmails,
+  readSyntheticCloud,
+} from "./synthetic-cloud";
 
 export interface GoogleOAuthConfig {
   clientId: string;
@@ -24,6 +28,7 @@ export interface Environment {
   resendApiKey: string;
   emailFrom: string;
   google: GoogleOAuthConfig | null;
+  reviewerEmails?: readonly string[];
 }
 
 export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
@@ -35,7 +40,8 @@ export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
   ) {
     throw new Error("NODE_ENV must be development, test or production");
   }
-  const syntheticCloud = readSyntheticCloud(env);
+  const reviewerEmails = readReviewerEmails(env);
+  const syntheticCloud = readSyntheticCloud(env, reviewerEmails !== undefined);
   const portText = env.PORT ?? "3001";
   if (!/^\d+$/.test(portText)) throw new Error("PORT must be an integer");
   const port = Number(portText);
@@ -148,5 +154,5 @@ export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
     resendApiKey,
     emailFrom,
     google,
-  };
+    ...(reviewerEmails ? { reviewerEmails } : {}),  };
 }
