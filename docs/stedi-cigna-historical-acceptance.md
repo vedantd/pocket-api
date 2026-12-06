@@ -4,10 +4,16 @@ This is a synthetic historical regression, not evidence of current coverage.
 The operator's test-mode Cigna result for James Jones had STC 30 active
 coverage and a plan interval of 2024-01-01 through 2024-12-31. The request
 was dated 2026-12-10, which is outside that interval. An offline normalization
-of the saved response against 2024-06-17 passed; a fresh authenticated request
-for the approved historical date and a complete local lifecycle are still
-required. The prior UHC result remains uncertain, and the validated UHC
+of the saved response against 2024-06-17 passed; the fresh authenticated provider checkpoint and the isolated live
+service lifecycle subsequently passed. A browser demonstration on the
+operator's local installation remains a separate acceptance step. The prior UHC result remains uncertain, and the validated UHC
 mock clinic must not be changed.
+
+## Verified evidence (2026-12-06)
+
+- [Authenticated provider checkpoint](https://github.com/vedantd/pocket-api/actions/runs/47674674644), commit `f6b001e`: Healthie clinical preflight followed by one dated Stedi test-mode request.
+- [Live lifecycle](https://github.com/vedantd/pocket-api/actions/runs/47678365018), commit `7cb2313`: authenticated Healthie import, durable queue, live Stedi worker, persisted ACTIVE historical coverage, outsider rejection and idempotent replay without another Stedi dispatch. The runner used disposable PostgreSQL, not the local persistent clinic.
+- Main quality and harness workflows passed on the same commit. The browser regression suite still uses simulated provider interactions; it is not evidence of a live browser click-through.
 
 ## Local operator checkpoint
 
@@ -69,7 +75,8 @@ Only the exact published Cigna identity, fixed historical date, test NPI,
 self-subscriber and null group can be sent. The Healthie retrospective
 exception requires the exact synthetic source tuple; the normalizer still
 requires matching dates and explicit coverage evidence. All other past
-appointments remain in review. The harness uses injected provider transport
-and a disposable database; it cannot prove an authenticated live result.
+appointments remain in review. The ordinary regression harness uses injected provider transport. The
+separate live lifecycle runner uses real sandbox APIs and a disposable
+database, and its result does not establish the operator's browser state.
 
 References: https://www.stedi.com/docs/healthcare/api-reference/mock-requests-eligibility-checks
