@@ -1571,3 +1571,202 @@ export async function ensureHealthieDemoType(
   }
   return { kind: "TYPE_READY", existed, typeId } as const;
 }
+
+/** Synthetic-only outbound intake adapter. No public route. */
+export interface HealthieIntakePatientInput {
+  operationId: string;
+  firstName: string;
+  dateOfBirth: string;
+}
+
+type IntakePatientResult =
+  | { kind: "CONFIRMED"; externalPatientId: string }
+  | { kind: "ABSENT" }
+  | { kind: "REVIEW"; reason: string };
+
+const intakeRosterQuery = `query ClearCheckIntakeRoster($group: String!, $after: String) {
+  currentUser { id organization_id }
+  users(group_id: $group, active_status: "active", include_suborg_patients: false,
+    show_all_by_default: true, first: 10, after: $after) {
+    nodes { ${seedPatientFields} }
+    page_info { has_next_page end_cursor }
+  }
+}`;
+
+function intakeMarker(input: HealthieIntakePatientInput): string | null {
+  if (
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(
+      input.operationId,
+    ) ||
+    !/^[A-Za-z]{1,40}$/.test(input.firstName) ||
+    !validDate(input.dateOfBirth) ||
+    input.dateOfBirth > new Date().toISOString().slice(0, 10)
+  ) {
+    return null;
+  }
+  return "CC-INTAKE-" + input.operationId;
+}
+
+async function intakeScope(env: NodeJS.ProcessEnv, transport: typeof fetch) {
+  if (
+    env.HEALTHIE_INTAKE_WRITE_ENABLED !== "true" ||
+    env.HEALTHIE_DEMO_NOTIFICATIONS_ISOLATED !== "true" ||
+    env.HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED !== "true" ||
+    !identifier(env.HEALTHIE_SYNTHETIC_ORGANIZATION_ID) ||
+    !identifier(env.HEALTHIE_DEMO_GROUP_ID) ||
+    !identifier(env.HEALTHIE_DEMO_SEED_PROVIDER_ID)
+  ) {
+    return null;
+  }
+  const config = readHealthieSandboxConfig(env);
+  const group = await discoverHealthieSeedGroup(
+    config,
+    env.HEALTHIE_SYNTHETIC_ORGANIZATION_ID,
+    transport,
+  );
+  if (
+    group.kind !== "GROUP_FOUND" ||
+    group.groupId !== env.HEALTHIE_DEMO_GROUP_ID ||
+    group.providerId !== env.HEALTHIE_DEMO_SEED_PROVIDER_ID ||
+    !group.onboardingDisabled ||
+    !group.recurringFormsDisabled
+  ) {
+    return null;
+  }
+  return {
+    config,
+    organizationId: env.HEALTHIE_SYNTHETIC_ORGANIZATION_ID,
+    groupId: group.groupId,
+    providerId: group.providerId,
+  };
+}
+
+type IntakeScope = NonNullable<Awaited<ReturnType<typeof intakeScope>>>;
+
+// An absent active record does not prove an ambiguous earlier write failed.
+async function readIntakePatient(
+  scope: IntakeScope,
+  input: HealthieIntakePatientInput,
+  marker: string,
+  transport: typeof fetch,
+): Promise<IntakePatientResult> {
+  let after: string | null = null;
+  const cursors = new Set<string>();
+  const seen = new Set<string>();
+  let match: string | null = null;
+  for (let page = 0; page < 3; page++) {
+    const result = await executeDocument(
+      scope.config,
+      intakeRosterQuery,
+      { group: scope.groupId, after },
+      transport,
+    );
+    if (result.kind !== "DATA") return result;
+    const current = object(result.data.currentUser);
+    const users = object(result.data.users);
+    const info = object(users?.page_info);
+    if (
+      current?.id !== scope.providerId ||
+      current.organization_id !== scope.organizationId ||
+      !Array.isArray(users?.nodes) ||
+      users.nodes.length > 10 ||
+      typeof info?.has_next_page !== "boolean"
+    ) {
+      return { kind: "REVIEW", reason: "ROSTER_UNCONFIRMED" };
+    }
+    for (const raw of users.nodes) {
+      const user = object(raw);
+      if (
+        !identifier(user?.id) ||
+        seen.has(user.id) ||
+        user.organization_id !== scope.organizationId ||
+        user.user_group_id !== scope.groupId ||
+        user.is_patient !== true ||
+        user.active !== true
+      ) {
+        return { kind: "REVIEW", reason: "SCOPE_MISMATCH" };
+      }
+      seen.add(user.id);
+      if (user.record_identifier !== marker) continue;
+      if (
+        match !== null ||
+        user.first_name !== input.firstName ||
+        user.last_name !== "Demo" ||
+        user.dob !== input.dateOfBirth ||
+        user.skipped_email !== true
+      ) {
+        return { kind: "REVIEW", reason: "IDENTITY_CONFLICT" };
+      }
+      match = user.id;
+    }
+    if (!info.has_next_page) {
+      return match
+        ? { kind: "CONFIRMED", externalPatientId: match }
+        : { kind: "ABSENT" };
+    }
+    if (
+      users.nodes.length === 0 ||
+      !cursor(info.end_cursor) ||
+      cursors.has(info.end_cursor)
+    ) {
+      return { kind: "REVIEW", reason: "ROSTER_UNCONFIRMED" };
+    }
+    cursors.add(info.end_cursor);
+    after = info.end_cursor;
+  }
+  return { kind: "REVIEW", reason: "ROSTER_LIMIT" };
+}
+
+// Recovery is read-only. Never retry a mutation with an unknown outcome.
+export async function reconcileHealthieIntakePatient(
+  env: NodeJS.ProcessEnv,
+  input: HealthieIntakePatientInput,
+  transport: typeof fetch = fetch,
+): Promise<IntakePatientResult> {
+  const marker = intakeMarker(input);
+  if (!marker) return { kind: "REVIEW", reason: "INVALID_INPUT" };
+  const scope = await intakeScope(env, transport);
+  if (!scope) return { kind: "REVIEW", reason: "SCOPE_UNCONFIRMED" };
+  const result = await readIntakePatient(scope, input, marker, transport);
+  return result.kind === "ABSENT"
+    ? { kind: "REVIEW", reason: "WRITE_UNCONFIRMED" }
+    : result;
+}
+
+// Caller must first durably reserve exactly one dispatch for operationId
+// under the authenticated tenant/connection. This adapter is not that store.
+export async function dispatchHealthieIntakePatientOnce(
+  env: NodeJS.ProcessEnv,
+  input: HealthieIntakePatientInput,
+  transport: typeof fetch = fetch,
+): Promise<IntakePatientResult> {
+  const marker = intakeMarker(input);
+  if (!marker) return { kind: "REVIEW", reason: "INVALID_INPUT" };
+  const scope = await intakeScope(env, transport);
+  if (!scope) return { kind: "REVIEW", reason: "SCOPE_UNCONFIRMED" };
+  const before = await readIntakePatient(scope, input, marker, transport);
+  if (before.kind !== "ABSENT") return before;
+  await executeDocument(
+    scope.config,
+    createSeedPatient,
+    {
+      input: {
+        record_identifier: marker,
+        first_name: input.firstName,
+        last_name: "Demo",
+        dob: input.dateOfBirth,
+        dietitian_id: scope.providerId,
+        user_group_id: scope.groupId,
+        timezone: "America/New_York",
+        skipped_email: true,
+        dont_send_welcome: true,
+      },
+    },
+    transport,
+  );
+  // Independently confirm persisted state even if the response was lost.
+  const after = await readIntakePatient(scope, input, marker, transport);
+  return after.kind === "ABSENT"
+    ? { kind: "REVIEW", reason: "WRITE_UNCONFIRMED" }
+    : after;
+}
