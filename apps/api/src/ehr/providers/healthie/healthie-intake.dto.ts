@@ -59,7 +59,13 @@ export class IntakeCaptureDto {
   @IsDateString({ strict: true })
   dateOfBirth!: string;
 
-  @IsIn(["TEST-ACTIVE", "TEST-INACTIVE", "TEST-UNKNOWN", "TEST-UNCERTAIN"])
+  @IsIn([
+    "TEST-ACTIVE",
+    "TEST-INACTIVE",
+    "TEST-UNKNOWN",
+    "TEST-UNCERTAIN",
+    "UHC123456",
+  ])
   memberId!: string;
 
   @Matches(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/)
