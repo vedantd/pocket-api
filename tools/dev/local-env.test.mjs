@@ -293,3 +293,50 @@ test("cohort settings reach only the opted-in local API", () => {
     );
   }
 });
+
+test("outbound intake config is isolated from inbound sync and credentials", () => {
+  const settings = {
+    HEALTHIE_LOCAL_HTTP_ENABLED: "true",
+    HEALTHIE_INTAKE_WRITE_ENABLED: "true",
+    HEALTHIE_INTAKE_SUMMARY_ENABLED: "true",
+    HEALTHIE_INTAKE_STEDI_ENABLED: "true",
+    HEALTHIE_INTAKE_STEDI_PLAN_ID: "test-plan",
+    HEALTHIE_DEMO_NOTIFICATIONS_ISOLATED: "true",
+    HEALTHIE_DEMO_SEED_PROVIDER_ID: "test-provider",
+    HEALTHIE_DEMO_GROUP_ID: "test-group",
+    HEALTHIE_DEMO_APPOINTMENT_TYPE_ID: "test-type",
+    HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED: "true",
+    HEALTHIE_SYNTHETIC_ORGANIZATION_ID: "test-org",
+    STEDI_SANDBOX_CONFIRMED: "true",
+    COVERAGE_PROVIDER: "stedi-sandbox",
+  };
+  const config = resolveLocalConfig(
+    {},
+    {
+      ...settings,
+      HEALTHIE_API_KEY: "healthie-test",
+      STEDI_API_KEY: "stedi-test",
+    },
+  );
+  const api = apiProcessEnv(config);
+  for (const key of Object.keys(settings))
+    assert.equal(api[key], settings[key]);
+  assert.equal(Object.hasOwn(api, "HEALTHIE_LOCAL_SYNC_ENABLED"), false);
+  assert.equal(Object.hasOwn(api, "STEDI_API_KEY"), false);
+  assert.equal(
+    Object.hasOwn(workerProcessEnv(config), "HEALTHIE_API_KEY"),
+    false,
+  );
+  for (const env of [
+    apiProcessEnv(
+      resolveLocalConfig({ HEALTHIE_INTAKE_WRITE_ENABLED: "false" }, settings),
+    ),
+    apiProcessEnv(
+      resolveLocalConfig({ HEALTHIE_LOCAL_HTTP_ENABLED: "false" }, settings),
+    ),
+    workerProcessEnv(config),
+    webProcessEnv(),
+  ]) {
+    assert.equal(Object.hasOwn(env, "HEALTHIE_INTAKE_WRITE_ENABLED"), false);
+  }
+});

@@ -7,6 +7,7 @@ import { AppointmentWorkspace } from "./appointment-workspace";
 import { AuditWorkspace } from "./audit-workspace";
 import { Brand } from "./brand";
 import { NavigationIcon } from "./navigation-icon";
+import { IntakeWorkspace } from "./intake-workspace";
 import { IntegrationsWorkspace } from "./integrations-workspace";
 import { PatientWorkspace } from "./patient-workspace";
 import { SelectField } from "./select-field";
@@ -33,6 +34,7 @@ interface Props {
 
 const titles: Record<WorkspaceView, string> = {
   today: "Today",
+  intake: "Patient intake",
   verifications: "All checks",
   eligibility: "Eligibility checks",
   benefits: "Benefit checks",
@@ -65,7 +67,8 @@ export function ClinicShell({
   const canIntegrate = clinic.role === "owner";
   const activeView =
     ((view === "audit" || view === "team") && !canAudit) ||
-    (view === "integrations" && !canIntegrate)
+    (view === "integrations" && !canIntegrate) ||
+    (view === "intake" && clinic.role === "viewer")
       ? "verifications"
       : view;
   const requestView = ["verifications", "eligibility", "benefits"].includes(
@@ -128,6 +131,18 @@ export function ClinicShell({
             <NavigationIcon name="today" />
             <span className="nav-label">Today</span>
           </button>
+          {clinic.role !== "viewer" && (
+            <button
+              type="button"
+              aria-label="Patient intake"
+              title="Patient intake"
+              aria-current={activeView === "intake" ? "page" : undefined}
+              onClick={() => navigate("intake")}
+            >
+              <NavigationIcon name="intake" />
+              <span className="nav-label">Patient intake</span>
+            </button>
+          )}
           <button
             type="button"
             aria-label="Requests"
@@ -280,6 +295,14 @@ export function ClinicShell({
               key={clinic.id}
               clinic={clinic}
               onNavigate={navigate}
+            />
+          )}
+          {activeView === "intake" && (
+            <IntakeWorkspace
+              key={clinic.id}
+              clinic={clinic}
+              selected={recordId}
+              onSelect={(id) => onNavigate("intake", id ?? undefined)}
             />
           )}
           {requestView && (
