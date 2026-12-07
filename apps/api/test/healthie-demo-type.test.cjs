@@ -115,6 +115,7 @@ test("dedicated demo type is scoped, reconciled, and never edited", async () => 
     require_specific_providers: true,
     provider_appt_type_connections: [{ user_id: "3" }],
   });
+  type.user_group_id = "";
   const checkpoint = await inspectHealthieOutboundPrerequisites(
     { apiKey: "synthetic" },
     "451652",
@@ -143,7 +144,31 @@ test("dedicated demo type is scoped, reconciled, and never edited", async () => 
         "user_group_id",
         "provider_appt_type_connections",
       ],
+      groupAssignment: "NONEMPTY_STRING",
     },
   );
+  type.clients_can_book = false;
+  type.provider_appt_type_connections = [{ user_id: "3" }];
+  for (const [value, groupAssignment] of [
+    [undefined, "MISSING"],
+    ["0", "ZERO_STRING"],
+    ["2", "NONEMPTY_STRING"],
+    [0, "UNEXPECTED_TYPE"],
+  ]) {
+    type.user_group_id = value;
+    assert.deepEqual(
+      await inspectHealthieOutboundPrerequisites(
+        { apiKey: "synthetic" },
+        "451652",
+        transport,
+      ),
+      {
+        kind: "REVIEW",
+        checkpoint: "TYPE_SETTINGS",
+        issues: ["user_group_id"],
+        groupAssignment,
+      },
+    );
+  }
   assert.equal(writes, 1);
 });
