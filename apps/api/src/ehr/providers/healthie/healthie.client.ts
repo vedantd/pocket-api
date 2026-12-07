@@ -1476,9 +1476,13 @@ export async function inspectHealthieOutboundPrerequisites(
     bookable_by_groups: false,
     bookable_without_group: false,
     require_specific_providers: true,
-    user_group_id: null,
   })) {
     if (type[field] !== expected) issues.push(field);
+  }
+  // A nullable string may be returned as an empty string by the provider.
+  // Never accept an identifier, missing field, or unknown sentinel as unset.
+  if (type.user_group_id !== null && type.user_group_id !== "") {
+    issues.push("user_group_id");
   }
   if (
     !Array.isArray(type.bookable_groups) ||
@@ -1521,7 +1525,23 @@ export async function inspectHealthieOutboundPrerequisites(
   }
   if (issues.length) {
     // Fixed field names only, never provider values or clinical records.
-    return { kind: "REVIEW", checkpoint: "TYPE_SETTINGS", issues } as const;
+    return {
+      kind: "REVIEW",
+      checkpoint: "TYPE_SETTINGS",
+      issues,
+      ...(issues.includes("user_group_id")
+        ? {
+            groupAssignment:
+              type.user_group_id === undefined
+                ? "MISSING"
+                : typeof type.user_group_id === "string"
+                  ? type.user_group_id === "0"
+                    ? "ZERO_STRING"
+                    : "NONEMPTY_STRING"
+                  : "UNEXPECTED_TYPE",
+          }
+        : {}),
+    } as const;
   }
   // One 24-hour window two days ahead. No patient or clinical records read.
   const start = new Date(now.getTime() + 2 * 86400000).toISOString();
