@@ -75,7 +75,10 @@ test("dedicated demo type is scoped, reconciled, and never edited", async () => 
       availabilityCalls++;
       assert.equal(variables.provider, "3");
       assert.equal(variables.type, "4");
-      assert.equal(Date.parse(variables.end) - Date.parse(variables.start), 86400000);
+      assert.equal(
+        Date.parse(variables.end) - Date.parse(variables.start),
+        86400000,
+      );
       const available = availabilityMode === "later" && availabilityCalls === 3;
       const malformed = availabilityMode === "malformed";
       return Response.json({
