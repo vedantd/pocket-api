@@ -20,7 +20,7 @@ const {
   processNextCoverage,
 } = require("../../../apps/api/dist/worker/process-next-coverage.js");
 
-test("outbound receptionist lifecycle with isolated provider transport fixtures", async (t) => {
+async function runLifecycle(t, uncertain) {
   const startsAt = new Date(
     Math.ceil((Date.now() + 86400000) / 60000) * 60000,
   ).toISOString();
@@ -206,7 +206,9 @@ test("outbound receptionist lifecycle with isolated provider transport fixtures"
                     memberId: "UHC123456",
                     dateOfBirth: "1971-01-01",
                     name: { person: { firstName: "Jane", lastName: "Doe" } },
-                    dates: { eligibility: { start: day, end: day } },
+                    ...(uncertain
+                      ? {}
+                      : { dates: { eligibility: { start: day, end: day } } }),
                   },
                   plans: [
                     {
@@ -225,10 +227,34 @@ test("outbound receptionist lifecycle with isolated provider transport fixtures"
             );
             assert.equal(
               await processNextCoverage(worker, provider),
-              "COMPLETED",
+              uncertain ? "NEEDS_REVIEW" : "COMPLETED",
             );
             assert.equal(await processNextCoverage(worker, provider), "IDLE");
             assert.equal(calls, 1);
+            if (uncertain) {
+              await page.getByText("Coverage could not be confirmed").waitFor();
+              assert.equal(
+                await page
+                  .getByRole("button", { name: "Confirm booking" })
+                  .isDisabled(),
+                true,
+              );
+              assert.equal(
+                await page
+                  .getByRole("button", { name: "Save verification to chart" })
+                  .isDisabled(),
+                true,
+              );
+              await page.reload();
+              await page.getByText("Coverage could not be confirmed").waitFor();
+              const final = await (await client.request(statusPath)).json();
+              assert.equal(final.verification.executionState, "NEEDS_REVIEW");
+              assert.equal(final.booking, "NOT_STARTED");
+              assert.equal(final.summary, "NOT_STARTED");
+              assert.deepEqual(fixture.writes, ["patient", "policy"]);
+              assert.equal(errors, 0);
+              return;
+            }
             await page
               .locator(".intake-result strong")
               .getByText("ACTIVE", { exact: true })
@@ -283,4 +309,12 @@ test("outbound receptionist lifecycle with isolated provider transport fixtures"
     },
     { appOrigin: webOrigin, port: 3001, intakeFixture: true },
   );
-});
+}
+
+test("outbound receptionist lifecycle with active provider coverage", (t) =>
+  runLifecycle(t, false),
+);
+
+test("outbound receptionist lifecycle with uncertain provider coverage", (t) =>
+  runLifecycle(t, true),
+);
