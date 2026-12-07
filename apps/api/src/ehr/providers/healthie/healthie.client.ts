@@ -1354,6 +1354,7 @@ const demoTypeDetailQuery = `query ClearCheckDemoTypeDetail($type: ID!) {
       id name is_group clients_can_book insurance_billing_enabled
       available_contact_types has_specific_appointment_settings
       bookable_by_groups bookable_groups { id } bookable_without_group
+      require_specific_providers provider_appt_type_connections { user_id }
       form_requests_before_appointment { id }
       form_requests_after_appointment { id }
       form_requests_after_appointment_booking { id }
@@ -1386,11 +1387,10 @@ const outboundCheckpointAvailabilityQuery = `query ClearCheckIntakeAvailability(
   }
 }`;
 
-export async function inspectHealthieOutboundPrerequisites(
+async function inspectHealthieOutboundType(
   config: HealthieSandboxConfig,
   organizationId: string,
   transport: typeof fetch = fetch,
-  now = new Date(),
 ) {
   if (organizationId !== "451652") {
     return { kind: "REVIEW", checkpoint: "ORGANIZATION" } as const;
@@ -1501,6 +1501,22 @@ export async function inspectHealthieOutboundPrerequisites(
       }
     }
   }
+  return { kind: "TYPE_OBSERVED", group, type, issues } as const;
+}
+
+export async function inspectHealthieOutboundPrerequisites(
+  config: HealthieSandboxConfig,
+  organizationId: string,
+  transport: typeof fetch = fetch,
+  now = new Date(),
+) {
+  const observed = await inspectHealthieOutboundType(
+    config,
+    organizationId,
+    transport,
+  );
+  if (observed.kind !== "TYPE_OBSERVED") return observed;
+  const { group, type, issues } = observed;
   if (issues.length) {
     // Fixed field names only, never provider values or clinical records.
     return { kind: "REVIEW", checkpoint: "TYPE_SETTINGS", issues } as const;
@@ -1513,7 +1529,7 @@ export async function inspectHealthieOutboundPrerequisites(
     outboundCheckpointAvailabilityQuery,
     {
       provider: group.providerId,
-      type: selected.id,
+      type: type.id,
       start,
       end,
     },
@@ -1562,6 +1578,92 @@ export async function inspectHealthieOutboundPrerequisites(
     }
   }
   return { kind: "REVIEW", checkpoint: "NO_CONFIRMED_SLOT" } as const;
+}
+
+// This operator-only repair never changes an existing nonempty group
+// association, provider-wide preferences, patient records, or availability.
+const repairDemoTypeGroupMutation = `mutation ClearCheckRepairDemoTypeGroup($input: updateAppointmentTypeInput!) {
+  updateAppointmentType(input: $input) {
+    appointmentType { id }
+    messages { field }
+  }
+}`;
+
+export async function repairHealthieDemoTypeGroup(
+  env: NodeJS.ProcessEnv,
+  transport: typeof fetch = fetch,
+) {
+  if (
+    env.HEALTHIE_DEMO_REPAIR_TYPE_GROUP !== "true" ||
+    env.HEALTHIE_SYNTHETIC_FIXTURE_CONFIRMED !== "true" ||
+    env.HEALTHIE_SYNTHETIC_ORGANIZATION_ID !== "451652"
+  ) {
+    throw new Error("Explicit synthetic group repair required");
+  }
+  const config = readHealthieSandboxConfig(env);
+  const organizationId = env.HEALTHIE_SYNTHETIC_ORGANIZATION_ID;
+  const observed = await inspectHealthieOutboundType(
+    config,
+    organizationId,
+    transport,
+  );
+  if (observed.kind !== "TYPE_OBSERVED") return observed;
+  const { group, type, issues } = observed;
+  if (issues.length === 0) return { kind: "GROUP_ALREADY_CONFIRMED" } as const;
+  if (
+    issues.length !== 1 ||
+    issues[0] !== "bookable_groups" ||
+    !group.empty ||
+    type.name !== demoTypeName ||
+    !identifier(type.id) ||
+    !Array.isArray(type.bookable_groups) ||
+    type.bookable_groups.length !== 0 ||
+    type.require_specific_providers !== true ||
+    !Array.isArray(type.provider_appt_type_connections) ||
+    type.provider_appt_type_connections.length !== 1 ||
+    object(type.provider_appt_type_connections[0])?.user_id !== group.providerId
+  ) {
+    return { kind: "REVIEW", checkpoint: "REPAIR_SCOPE" } as const;
+  }
+  // Healthie removes provider connections if omitted. Preserve the single
+  // independently observed provider, and make only the missing association.
+  await executeDocument(
+    config,
+    repairDemoTypeGroupMutation,
+    {
+      input: {
+        id: type.id,
+        specific_groups: true,
+        bookable_by_groups: true,
+        bookable_group_ids: [group.groupId],
+        bookable_without_group: false,
+        require_specific_providers: true,
+        provider_ids_for_appt_type_connections: [group.providerId],
+      },
+    },
+    transport,
+  );
+  // No retry, including lost responses. Independently confirm all settings.
+  const confirmed = await inspectHealthieOutboundType(
+    config,
+    organizationId,
+    transport,
+  );
+  if (
+    confirmed.kind !== "TYPE_OBSERVED" ||
+    confirmed.type.id !== type.id ||
+    confirmed.group.groupId !== group.groupId ||
+    confirmed.group.providerId !== group.providerId ||
+    confirmed.issues.length !== 0 ||
+    confirmed.type.require_specific_providers !== true ||
+    !Array.isArray(confirmed.type.provider_appt_type_connections) ||
+    confirmed.type.provider_appt_type_connections.length !== 1 ||
+    object(confirmed.type.provider_appt_type_connections[0])?.user_id !==
+      group.providerId
+  ) {
+    return { kind: "REVIEW", checkpoint: "REPAIR_UNCONFIRMED" } as const;
+  }
+  return { kind: "GROUP_REPAIRED" } as const;
 }
 
 // Create only a new dedicated, non-self-bookable appointment type; never
