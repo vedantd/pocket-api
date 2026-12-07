@@ -330,13 +330,24 @@ export function IntakeWorkspace({
                     <strong>
                       {status.verification?.executionState === "COMPLETED"
                         ? status.verification.coverageState
-                        : (status.verification?.executionState ??
-                          "Not submitted")}
+                        : (status.verification
+                          ? stageLabel(status.verification.executionState)
+                          : "Not submitted")}
                     </strong>
                     <p className="small">
                       Not a payer determination or guarantee of payment.
                     </p>
                   </div>
+                  {status.verification?.executionState === "NEEDS_REVIEW" && (
+                    <div className="intake-review-note" role="status">
+                      <strong>Coverage could not be confirmed</strong>
+                      <p className="small">
+                        The response did not establish coverage for this visit.
+                        Booking and chart writeback remain paused until coverage
+                        is verified.
+                      </p>
+                    </div>
+                  )}
                   {status.verification && !status.contextCurrent && (
                     <p role="alert">
                       Clinical context changed. This check is historical.
@@ -495,7 +506,11 @@ export function IntakeWorkspace({
                       Recover saved intake
                     </button>
                   ) : (
-                    <button type="submit" disabled={!slot || !!busy}>
+                    <button
+                      className="directory-primary"
+                      type="submit"
+                      disabled={!slot || !!busy}
+                    >
                       Save intake and verify insurance
                     </button>
                   )}
@@ -532,7 +547,10 @@ export function IntakeWorkspace({
                   </button>
                 </form>
                 {slots?.length === 0 && (
-                  <p className="small">No available visits on this date.</p>
+                  <p className="intake-empty">
+                    No available visits on this date. Choose another date and
+                    search again.
+                  </p>
                 )}
                 <div className="intake-slots">
                   {slots?.map((item) => (
@@ -544,7 +562,10 @@ export function IntakeWorkspace({
                       onClick={() => setSlot(item)}
                     >
                       {slotLabel(item.startsAt)}
-                      <span className="small">{item.durationMinutes} min</span>
+                      <span className="small">
+                        {slot?.startsAt === item.startsAt ? "Selected · " : ""}
+                        {item.durationMinutes} min
+                      </span>
                     </button>
                   ))}
                 </div>
