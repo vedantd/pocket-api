@@ -2199,7 +2199,7 @@ async function intakeBookingTypeReady(
     type.bookable_without_group === false &&
     Array.isArray(type.bookable_groups) &&
     type.bookable_groups.length === 0 &&
-    type.user_group_id === null &&
+    (type.user_group_id === null || type.user_group_id === "") &&
     type.require_specific_providers === true &&
     Array.isArray(type.provider_appt_type_connections) &&
     type.provider_appt_type_connections.length === 1 &&

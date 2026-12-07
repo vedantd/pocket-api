@@ -234,6 +234,15 @@ test("availability lists only independently bookable slots", async () => {
   assert.equal(h.writes, 0);
 });
 
+test("explicit empty group assignment allows staff-only booking", async () => {
+  const h = harness({ typePatch: { user_group_id: "" } });
+  assert.deepEqual(
+    await dispatchHealthieIntakeBookingOnce(env, input, h.transport),
+    { kind: "CONFIRMED", externalAppointmentId: "800" },
+  );
+  assert.equal(h.writes, 1);
+});
+
 test("confirmed booking is read back and replay never writes", async () => {
   const h = harness();
   const expected = { kind: "CONFIRMED", externalAppointmentId: "800" };
@@ -263,6 +272,8 @@ test("unavailable or unsafe appointment type refuses mutation", async () => {
     [{ typePatch: { is_group: true } }, "SCOPE_UNCONFIRMED"],
     [{ typePatch: { clients_can_book: true } }, "SCOPE_UNCONFIRMED"],
     [{ typePatch: { user_group_id: "other" } }, "SCOPE_UNCONFIRMED"],
+    [{ typePatch: { user_group_id: undefined } }, "SCOPE_UNCONFIRMED"],
+    [{ typePatch: { user_group_id: "0" } }, "SCOPE_UNCONFIRMED"],
     [{ typePatch: { require_specific_providers: false } }, "SCOPE_UNCONFIRMED"],
     [
       { typePatch: { provider_appt_type_connections: [{ user_id: "other" }] } },
