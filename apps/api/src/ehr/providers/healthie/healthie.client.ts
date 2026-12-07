@@ -1361,6 +1361,8 @@ const demoTypeDetailQuery = `query ClearCheckDemoTypeDetail($type: ID!) {
       id name is_group clients_can_book insurance_billing_enabled
       available_contact_types has_specific_appointment_settings
       bookable_by_groups bookable_groups { id } bookable_without_group
+      user_group_id require_specific_providers
+      provider_appt_type_connections { user_id }
       form_requests_before_appointment { id }
       form_requests_after_appointment { id }
       form_requests_after_appointment_booking { id }
@@ -2193,11 +2195,15 @@ async function intakeBookingTypeReady(
     type.available_contact_types.some(
       (value) => value === "In Person" || value === "In-Person",
     ) &&
-    type.bookable_by_groups === true &&
+    type.bookable_by_groups === false &&
     type.bookable_without_group === false &&
     Array.isArray(type.bookable_groups) &&
-    type.bookable_groups.length === 1 &&
-    object(type.bookable_groups[0])?.id === scope.groupId &&
+    type.bookable_groups.length === 0 &&
+    type.user_group_id === null &&
+    type.require_specific_providers === true &&
+    Array.isArray(type.provider_appt_type_connections) &&
+    type.provider_appt_type_connections.length === 1 &&
+    object(type.provider_appt_type_connections[0])?.user_id === scope.providerId &&
     [
       type.form_requests_before_appointment,
       type.form_requests_after_appointment,

@@ -150,9 +150,12 @@ function harness({
                 insurance_billing_enabled: false,
                 has_specific_appointment_settings: true,
                 available_contact_types: ["In Person"],
-                bookable_by_groups: true,
+                bookable_by_groups: false,
                 bookable_without_group: false,
-                bookable_groups: [{ id: "200" }],
+                bookable_groups: [],
+                user_group_id: null,
+                require_specific_providers: true,
+                provider_appt_type_connections: [{ user_id: "300" }],
                 form_requests_before_appointment: [],
                 form_requests_after_appointment: [],
                 form_requests_after_appointment_booking: [],
@@ -258,6 +261,13 @@ test("unavailable or unsafe appointment type refuses mutation", async () => {
   for (const [options, reason] of [
     [{ slots: [] }, "SLOT_UNAVAILABLE"],
     [{ typePatch: { is_group: true } }, "SCOPE_UNCONFIRMED"],
+    [{ typePatch: { clients_can_book: true } }, "SCOPE_UNCONFIRMED"],
+    [{ typePatch: { user_group_id: "other" } }, "SCOPE_UNCONFIRMED"],
+    [{ typePatch: { require_specific_providers: false } }, "SCOPE_UNCONFIRMED"],
+    [
+      { typePatch: { provider_appt_type_connections: [{ user_id: "other" }] } },
+      "SCOPE_UNCONFIRMED",
+    ],
   ]) {
     const h = harness(options);
     assert.deepEqual(
