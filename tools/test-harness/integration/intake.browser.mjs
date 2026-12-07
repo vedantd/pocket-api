@@ -312,9 +312,7 @@ async function runLifecycle(t, uncertain) {
 }
 
 test("outbound receptionist lifecycle with active provider coverage", (t) =>
-  runLifecycle(t, false),
-);
+  runLifecycle(t, false));
 
 test("outbound receptionist lifecycle with uncertain provider coverage", (t) =>
-  runLifecycle(t, true),
-);
+  runLifecycle(t, true));
