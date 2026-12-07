@@ -330,9 +330,9 @@ export function IntakeWorkspace({
                     <strong>
                       {status.verification?.executionState === "COMPLETED"
                         ? status.verification.coverageState
-                        : (status.verification
+                        : status.verification
                           ? stageLabel(status.verification.executionState)
-                          : "Not submitted")}
+                          : "Not submitted"}
                     </strong>
                     <p className="small">
                       Not a payer determination or guarantee of payment.
