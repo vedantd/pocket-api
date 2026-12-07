@@ -2,6 +2,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const {
   ensureHealthieDemoType,
+  inspectHealthieOutboundPrerequisites,
 } = require("../dist/ehr/providers/healthie/healthie.client");
 
 test("dedicated demo type is scoped, reconciled, and never edited", async () => {
@@ -105,5 +106,15 @@ test("dedicated demo type is scoped, reconciled, and never edited", async () => 
   });
   type.appointment_setting.send_booking_notice = true;
   assert.equal((await ensureHealthieDemoType(env, transport)).kind, "REVIEW");
+  const checkpoint = await inspectHealthieOutboundPrerequisites(
+    { apiKey: "synthetic" },
+    "451652",
+    transport,
+  );
+  assert.deepEqual(checkpoint, {
+    kind: "REVIEW",
+    checkpoint: "TYPE_SETTINGS",
+    issues: ["appointment_setting.send_booking_notice"],
+  });
   assert.equal(writes, 1);
 });

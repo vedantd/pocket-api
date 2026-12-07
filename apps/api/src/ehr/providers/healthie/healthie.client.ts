@@ -1454,36 +1454,63 @@ export async function inspectHealthieOutboundPrerequisites(
     },
     transport,
   );
-  const user =
-    detail.kind === "DATA" ? object(detail.data.currentUser) : undefined;
+  if (detail.kind !== "DATA") {
+    return {
+      kind: "REVIEW",
+      checkpoint: "TYPE_DETAIL_QUERY",
+      reason: detail.reason,
+    } as const;
+  }
+  const user = object(detail.data.currentUser);
   const types = user?.appointment_types;
   const type =
     Array.isArray(types) && types.length === 1 ? object(types[0]) : undefined;
-  const settings = object(type?.appointment_setting);
   if (
     user?.id !== group.providerId ||
     user.organization_id !== organizationId ||
-    type?.id !== selected.id ||
-    type.is_group !== false ||
-    type.clients_can_book !== false ||
-    type.insurance_billing_enabled !== false ||
-    type.has_specific_appointment_settings !== true ||
-    type.bookable_by_groups !== true ||
-    type.bookable_without_group !== false ||
+    type?.id !== selected.id
+  ) {
+    return { kind: "REVIEW", checkpoint: "TYPE_DETAIL_SCOPE" } as const;
+  }
+  const issues: string[] = [];
+  for (const [field, expected] of Object.entries({
+    is_group: false,
+    clients_can_book: false,
+    insurance_billing_enabled: false,
+    has_specific_appointment_settings: true,
+    bookable_by_groups: true,
+    bookable_without_group: false,
+  })) {
+    if (type[field] !== expected) issues.push(field);
+  }
+  if (
     !Array.isArray(type.bookable_groups) ||
     type.bookable_groups.length !== 1 ||
-    object(type.bookable_groups[0])?.id !== group.groupId ||
-    ![
-      type.form_requests_before_appointment,
-      type.form_requests_after_appointment,
-      type.form_requests_after_appointment_booking,
-    ].every((forms) => Array.isArray(forms) && forms.length === 0) ||
-    !settings ||
-    !Object.entries(demoTypeSettings).every(
-      ([key, value]) => settings[key] === value,
-    )
+    object(type.bookable_groups[0])?.id !== group.groupId
   ) {
-    return { kind: "REVIEW", checkpoint: "TYPE_SETTINGS" } as const;
+    issues.push("bookable_groups");
+  }
+  for (const field of [
+    "form_requests_before_appointment",
+    "form_requests_after_appointment",
+    "form_requests_after_appointment_booking",
+  ]) {
+    const forms = type[field];
+    if (!Array.isArray(forms) || forms.length !== 0) issues.push(field);
+  }
+  const settings = object(type.appointment_setting);
+  if (!settings) {
+    issues.push("appointment_setting");
+  } else {
+    for (const [field, expected] of Object.entries(demoTypeSettings)) {
+      if (settings[field] !== expected) {
+        issues.push("appointment_setting." + field);
+      }
+    }
+  }
+  if (issues.length) {
+    // Fixed field names only, never provider values or clinical records.
+    return { kind: "REVIEW", checkpoint: "TYPE_SETTINGS", issues } as const;
   }
   // One 24-hour window two days ahead. No patient or clinical records read.
   const start = new Date(now.getTime() + 2 * 86400000).toISOString();
