@@ -2203,7 +2203,8 @@ async function intakeBookingTypeReady(
     type.require_specific_providers === true &&
     Array.isArray(type.provider_appt_type_connections) &&
     type.provider_appt_type_connections.length === 1 &&
-    object(type.provider_appt_type_connections[0])?.user_id === scope.providerId &&
+    object(type.provider_appt_type_connections[0])?.user_id ===
+      scope.providerId &&
     [
       type.form_requests_before_appointment,
       type.form_requests_after_appointment,
