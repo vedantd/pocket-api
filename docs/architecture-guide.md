@@ -4,7 +4,7 @@
 
 ClearCheck demonstrates how an outpatient rehabilitation clinic can verify insurance before a visit, while preserving an auditable history and preventing cross-clinic access. This is a synthetic-only engineering demo, not a clinical decision system or a compliance certification.
 
-The diagrams describe the implemented boundaries reviewed at commit `0c4447ada4ee374f2f26f1e4cd0cc11ebd413de4`. They are logical views, not evidence of a deployed infrastructure environment. Source links point to the implementation; the API contract remains authoritative for request details.
+The diagrams are logical views of implemented boundaries, not evidence of a deployed infrastructure environment. See the [README engineering review map](../README.md#engineering-review-map), [observability guide](observability.md), and [recorded Healthie/Stedi acceptance](stedi-cigna-historical-acceptance.md) for current review entry points and exact historical evidence. Source links point to the implementation; the API contract remains authoritative for request details.
 
 ## 1. System at a glance
 
@@ -16,6 +16,7 @@ flowchart LR
         W["Next.js workspace"]
         A["NestJS API /v1"]
         Q["Verification worker"]
+        E["Healthie adapter"]
         W -->|"Same-origin HTTP"| A
     end
     subgraph DATA["Persistence boundary"]
@@ -24,8 +25,12 @@ flowchart LR
     subgraph EXT["Provider boundaries"]
         M["Mock coverage / benefits"]
         S["Stedi sandbox · coverage only"]
+        H["Healthie sandbox · bounded reads"]
     end
     U --> W
+    A --> E
+    E -.->|"Gated local reads"| H
+    E -->|"Transactional import"| D
     A -->|"Restricted API role"| D
     Q -->|"Restricted worker role"| D
     Q --> M
@@ -33,9 +38,9 @@ flowchart LR
     classDef app fill:#e0f2fe,stroke:#0369a1,color:#0c4a6e
     classDef data fill:#fef3c7,stroke:#b45309,color:#78350f
     classDef ext fill:#ede9fe,stroke:#7c3aed,color:#4c1d95
-    class W,A,Q app
+    class W,A,Q,E app
     class D data
-    class M,S ext
+    class M,S,H ext
 ```
 
 The API owns synchronous authorization and domain writes. The worker owns provider interaction and asynchronous execution. PostgreSQL is the durable coordination point, not the browser or the worker's memory. The provider is never called from a browser request.
