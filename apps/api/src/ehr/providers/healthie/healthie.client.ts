@@ -1543,51 +1543,90 @@ export async function inspectHealthieOutboundPrerequisites(
         : {}),
     } as const;
   }
-  // One 24-hour window two days ahead. No patient or clinical records read.
-  const start = new Date(now.getTime() + 2 * 86400000).toISOString();
-  const end = new Date(now.getTime() + 3 * 86400000).toISOString();
-  const slots = await executeDocument(
-    config,
-    outboundCheckpointAvailabilityQuery,
-    {
-      provider: group.providerId,
-      type: selected.id,
-      start,
-      end,
-    },
-    transport,
-  );
-  if (slots.kind !== "DATA") {
-    return {
-      kind: "REVIEW",
-      checkpoint: "AVAILABILITY_QUERY",
-      reason: slots.reason,
-    } as const;
-  }
-  const current = object(slots.data.currentUser);
-  const rows = slots.data.availableSlotsForRange;
-  if (
-    current?.id !== group.providerId ||
-    current.organization_id !== organizationId ||
-    !Array.isArray(rows) ||
-    rows.length > 200
-  ) {
-    return { kind: "REVIEW", checkpoint: "AVAILABILITY_SCOPE" } as const;
-  }
-  for (const raw of rows) {
-    const row = object(raw);
+  // Search at most seven bounded 24-hour windows, starting tomorrow.
+  // Do not read patient records, modify schedules or request Stedi until
+  // an actual slot is found. Counts contain no external identifiers.
+  let returned = 0;
+  let unavailable = 0;
+  let malformed = 0;
+  for (let offset = 1; offset <= 7; offset++) {
+    const start = new Date(now.getTime() + offset * 86400000).toISOString();
+    const end = new Date(now.getTime() + (offset + 1) * 86400000).toISOString();
+    const slots = await executeDocument(
+      config,
+      outboundCheckpointAvailabilityQuery,
+      {
+        provider: group.providerId,
+        type: selected.id,
+        start,
+        end,
+      },
+      transport,
+    );
+    if (slots.kind !== "DATA") {
+      return {
+        kind: "REVIEW",
+        checkpoint: "AVAILABILITY_QUERY",
+        reason: slots.reason,
+      } as const;
+    }
+    const current = object(slots.data.currentUser);
+    const rows = slots.data.availableSlotsForRange;
     if (
-      row?.user_id === group.providerId &&
-      validInstant(row.date) &&
-      Date.parse(row.date) >= Date.parse(start) &&
-      Date.parse(row.date) < Date.parse(end) &&
-      row.is_fully_booked === false &&
-      typeof row.length === "number" &&
-      Number.isInteger(row.length) &&
-      row.length > 0 &&
-      row.length <= 180 &&
-      row.appointment_id === null
+      current?.id !== group.providerId ||
+      current.organization_id !== organizationId ||
+      !Array.isArray(rows) ||
+      rows.length > 200
     ) {
+      return { kind: "REVIEW", checkpoint: "AVAILABILITY_SCOPE" } as const;
+    }
+    returned += rows.length;
+    const candidates: Date[] = [];
+    const seen = new Set<number>();
+    for (const raw of rows) {
+      const row = object(raw);
+      if (
+        row?.user_id !== group.providerId ||
+        !validInstant(row.date) ||
+        typeof row.length !== "number" ||
+        !Number.isInteger(row.length) ||
+        row.length < 1 ||
+        row.length > 180 ||
+        typeof row.is_fully_booked !== "boolean" ||
+        !(row.appointment_id === null || identifier(row.appointment_id))
+      ) {
+        malformed++;
+        continue;
+      }
+      const time = Date.parse(row.date);
+      if (
+        row.is_fully_booked ||
+        row.appointment_id !== null ||
+        time < Date.parse(start) ||
+        time + row.length * 60000 > Date.parse(end)
+      ) {
+        unavailable++;
+        continue;
+      }
+      if (seen.has(time)) {
+        malformed++;
+        continue;
+      }
+      seen.add(time);
+      candidates.push(new Date(time));
+    }
+    // Match the production intake parser's fail-closed behavior.
+    if (malformed) {
+      return {
+        kind: "REVIEW",
+        checkpoint: "AVAILABILITY_SHAPE",
+        returned,
+        malformed,
+      } as const;
+    }
+    candidates.sort((left, right) => left.getTime() - right.getTime());
+    const first = candidates[0];
+    if (first) {
       return {
         kind: "SLOT_FOUND",
         serviceDate: new Intl.DateTimeFormat("en-CA", {
@@ -1595,11 +1634,17 @@ export async function inspectHealthieOutboundPrerequisites(
           month: "2-digit",
           day: "2-digit",
           timeZone: "America/New_York",
-        }).format(new Date(row.date)),
+        }).format(first),
       } as const;
     }
   }
-  return { kind: "REVIEW", checkpoint: "NO_CONFIRMED_SLOT" } as const;
+  return {
+    kind: "REVIEW",
+    checkpoint: "NO_CONFIRMED_SLOT",
+    windowsChecked: 7,
+    returned,
+    unavailable,
+  } as const;
 }
 
 // Create only a new dedicated, non-self-bookable appointment type; never
