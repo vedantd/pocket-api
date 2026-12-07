@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const {
   ensureHealthieDemoType,
   inspectHealthieOutboundPrerequisites,
+  repairHealthieDemoTypeGroup,
 } = require("../dist/ehr/providers/healthie/healthie.client");
 
 test("dedicated demo type is scoped, reconciled, and never edited", async () => {
@@ -69,6 +70,20 @@ test("dedicated demo type is scoped, reconciled, and never edited", async () => 
         },
       });
     }
+    if (query.includes("ClearCheckRepairDemoTypeGroup")) {
+      assert.deepEqual(variables.input, {
+        id: "4",
+        specific_groups: true,
+        bookable_by_groups: true,
+        bookable_group_ids: ["2"],
+        bookable_without_group: false,
+        require_specific_providers: true,
+        provider_ids_for_appt_type_connections: ["3"],
+      });
+      writes++;
+      type.bookable_groups = [{ id: "2" }];
+      throw new Error("Lost repair acknowledgement");
+    }
     assert.match(query, /^mutation ClearCheckCreateDemoType/);
     const input = variables.input;
     assert.equal(input.clients_can_book, false);
@@ -83,6 +98,8 @@ test("dedicated demo type is scoped, reconciled, and never edited", async () => 
       available_contact_types: ["In Person"],
       has_specific_appointment_settings: true,
       bookable_groups: [{ id: "2" }],
+      require_specific_providers: true,
+      provider_appt_type_connections: [{ user_id: "3" }],
       form_requests_before_appointment: [],
       form_requests_after_appointment: [],
       form_requests_after_appointment_booking: [],
@@ -117,4 +134,27 @@ test("dedicated demo type is scoped, reconciled, and never edited", async () => 
     issues: ["appointment_setting.send_booking_notice"],
   });
   assert.equal(writes, 1);
+  const repairEnv = { ...env, HEALTHIE_DEMO_REPAIR_TYPE_GROUP: "true" };
+  await assert.rejects(repairHealthieDemoTypeGroup(env, transport));
+  assert.equal((await repairHealthieDemoTypeGroup(repairEnv, transport)).kind, "REVIEW");
+  type.appointment_setting.send_booking_notice = false;
+  type.bookable_groups = [{ id: "other-group" }];
+  assert.deepEqual(await repairHealthieDemoTypeGroup(repairEnv, transport), {
+    kind: "REVIEW",
+    checkpoint: "REPAIR_SCOPE",
+  });
+  type.bookable_groups = [];
+  type.provider_appt_type_connections = [{ user_id: "other-provider" }];
+  assert.deepEqual(await repairHealthieDemoTypeGroup(repairEnv, transport), {
+    kind: "REVIEW",
+    checkpoint: "REPAIR_SCOPE",
+  });
+  type.provider_appt_type_connections = [{ user_id: "3" }];
+  assert.deepEqual(await repairHealthieDemoTypeGroup(repairEnv, transport), {
+    kind: "GROUP_REPAIRED",
+  });
+  assert.deepEqual(await repairHealthieDemoTypeGroup(repairEnv, transport), {
+    kind: "GROUP_ALREADY_CONFIRMED",
+  });
+  assert.equal(writes, 2);
 });
