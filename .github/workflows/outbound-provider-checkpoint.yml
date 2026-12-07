@@ -24,7 +24,7 @@ jobs:
           node-version-file: .nvmrc
       - run: npm ci
       - run: npm run build -w @clearcheck/api
-      - name: Discover scoped synthetic group, type settings and availability
+      - name: Validate staff-only type and search bounded availability
         id: healthie
         env:
           NODE_ENV: development

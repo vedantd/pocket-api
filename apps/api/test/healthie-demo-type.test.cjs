@@ -25,6 +25,8 @@ test("dedicated demo type is scoped, reconciled, and never edited", async () => 
   };
   let type;
   let writes = 0;
+  let availabilityCalls = 0;
+  let availabilityMode = "empty";
   const transport = async (url, request) => {
     assert.equal(url, "https://staging-api.gethealthie.com/graphql");
     const { query, variables } = JSON.parse(request.body);
@@ -69,6 +71,34 @@ test("dedicated demo type is scoped, reconciled, and never edited", async () => 
         },
       });
     }
+    if (query.includes("ClearCheckIntakeAvailability")) {
+      availabilityCalls++;
+      assert.equal(variables.provider, "3");
+      assert.equal(variables.type, "4");
+      assert.equal(
+        Date.parse(variables.end) - Date.parse(variables.start),
+        86400000,
+      );
+      const available = availabilityMode === "later" && availabilityCalls === 3;
+      const malformed = availabilityMode === "malformed";
+      return Response.json({
+        data: {
+          currentUser,
+          availableSlotsForRange:
+            available || malformed
+              ? [
+                  {
+                    user_id: malformed ? "other" : "3",
+                    date: variables.start,
+                    length: 45,
+                    appointment_id: null,
+                    is_fully_booked: false,
+                  },
+                ]
+              : [],
+        },
+      });
+    }
     assert.match(query, /^mutation ClearCheckCreateDemoType/);
     const input = variables.input;
     assert.equal(input.clients_can_book, false);
@@ -106,6 +136,16 @@ test("dedicated demo type is scoped, reconciled, and never edited", async () => 
   });
   type.appointment_setting.send_booking_notice = true;
   assert.equal((await ensureHealthieDemoType(env, transport)).kind, "REVIEW");
+  // The operator-managed staff-only type has no client group booking
+  // restrictions and must never automatically change a patient's group.
+  Object.assign(type, {
+    bookable_by_groups: false,
+    bookable_groups: [],
+    user_group_id: null,
+    require_specific_providers: true,
+    provider_appt_type_connections: [{ user_id: "3" }],
+  });
+  type.user_group_id = "";
   const checkpoint = await inspectHealthieOutboundPrerequisites(
     { apiKey: "synthetic" },
     "451652",
@@ -116,5 +156,82 @@ test("dedicated demo type is scoped, reconciled, and never edited", async () => 
     checkpoint: "TYPE_SETTINGS",
     issues: ["appointment_setting.send_booking_notice"],
   });
+  type.appointment_setting.send_booking_notice = false;
+  type.clients_can_book = true;
+  type.user_group_id = "2";
+  type.provider_appt_type_connections = [{ user_id: "other-provider" }];
+  assert.deepEqual(
+    await inspectHealthieOutboundPrerequisites(
+      { apiKey: "synthetic" },
+      "451652",
+      transport,
+    ),
+    {
+      kind: "REVIEW",
+      checkpoint: "TYPE_SETTINGS",
+      issues: [
+        "clients_can_book",
+        "user_group_id",
+        "provider_appt_type_connections",
+      ],
+      groupAssignment: "NONEMPTY_STRING",
+    },
+  );
+  type.clients_can_book = false;
+  type.provider_appt_type_connections = [{ user_id: "3" }];
+  for (const [value, groupAssignment] of [
+    [undefined, "MISSING"],
+    ["0", "ZERO_STRING"],
+    ["2", "NONEMPTY_STRING"],
+    [0, "UNEXPECTED_TYPE"],
+  ]) {
+    type.user_group_id = value;
+    assert.deepEqual(
+      await inspectHealthieOutboundPrerequisites(
+        { apiKey: "synthetic" },
+        "451652",
+        transport,
+      ),
+      {
+        kind: "REVIEW",
+        checkpoint: "TYPE_SETTINGS",
+        issues: ["user_group_id"],
+        groupAssignment,
+      },
+    );
+  }
+  type.user_group_id = null;
+  const now = new Date("2026-12-07T15:00:00.000Z");
+  const inspect = () =>
+    inspectHealthieOutboundPrerequisites(
+      { apiKey: "synthetic" },
+      "451652",
+      transport,
+      now,
+    );
+  assert.deepEqual(await inspect(), {
+    kind: "REVIEW",
+    checkpoint: "NO_CONFIRMED_SLOT",
+    windowsChecked: 7,
+    returned: 0,
+    unavailable: 0,
+  });
+  assert.equal(availabilityCalls, 7);
+  availabilityCalls = 0;
+  availabilityMode = "later";
+  assert.deepEqual(await inspect(), {
+    kind: "SLOT_FOUND",
+    serviceDate: "2026-12-10",
+  });
+  assert.equal(availabilityCalls, 3);
+  availabilityCalls = 0;
+  availabilityMode = "malformed";
+  assert.deepEqual(await inspect(), {
+    kind: "REVIEW",
+    checkpoint: "AVAILABILITY_SHAPE",
+    returned: 1,
+    malformed: 1,
+  });
+  assert.equal(availabilityCalls, 1);
   assert.equal(writes, 1);
 });
