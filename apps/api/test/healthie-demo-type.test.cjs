@@ -106,6 +106,15 @@ test("dedicated demo type is scoped, reconciled, and never edited", async () => 
   });
   type.appointment_setting.send_booking_notice = true;
   assert.equal((await ensureHealthieDemoType(env, transport)).kind, "REVIEW");
+  // The operator-managed staff-only type has no client group booking
+  // restrictions and must never automatically change a patient's group.
+  Object.assign(type, {
+    bookable_by_groups: false,
+    bookable_groups: [],
+    user_group_id: null,
+    require_specific_providers: true,
+    provider_appt_type_connections: [{ user_id: "3" }],
+  });
   const checkpoint = await inspectHealthieOutboundPrerequisites(
     { apiKey: "synthetic" },
     "451652",
@@ -116,5 +125,25 @@ test("dedicated demo type is scoped, reconciled, and never edited", async () => 
     checkpoint: "TYPE_SETTINGS",
     issues: ["appointment_setting.send_booking_notice"],
   });
+  type.appointment_setting.send_booking_notice = false;
+  type.clients_can_book = true;
+  type.user_group_id = "2";
+  type.provider_appt_type_connections = [{ user_id: "other-provider" }];
+  assert.deepEqual(
+    await inspectHealthieOutboundPrerequisites(
+      { apiKey: "synthetic" },
+      "451652",
+      transport,
+    ),
+    {
+      kind: "REVIEW",
+      checkpoint: "TYPE_SETTINGS",
+      issues: [
+        "clients_can_book",
+        "user_group_id",
+        "provider_appt_type_connections",
+      ],
+    },
+  );
   assert.equal(writes, 1);
 });
