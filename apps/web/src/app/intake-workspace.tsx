@@ -339,14 +339,14 @@ export function IntakeWorkspace({
                     </p>
                   </div>
                   {status.verification?.executionState === "NEEDS_REVIEW" && (
-                    <div className="intake-review-note" role="status">
+                    <output className="intake-review-note">
                       <strong>Coverage could not be confirmed</strong>
-                      <p className="small">
+                      <span className="small">
                         The response did not establish coverage for this visit.
                         Booking and chart writeback remain paused until coverage
                         is verified.
-                      </p>
-                    </div>
+                      </span>
+                    </output>
                   )}
                   {status.verification && !status.contextCurrent && (
                     <p role="alert">
