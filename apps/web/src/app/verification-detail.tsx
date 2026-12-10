@@ -45,6 +45,11 @@ function Result({ clinic, id }: { clinic: Clinic; id: string }) {
     return <p role="alert">Result unavailable. Refresh to try again.</p>;
   }
   if (!detail) return <output>Loading verification…</output>;
+  const todayUtc = new Date().toISOString().slice(0, 10);
+  const historicalServiceDate =
+    Boolean(detail.evidence) &&
+    /^\d{4}-\d{2}-\d{2}$/.test(detail.serviceDate) &&
+    detail.serviceDate < todayUtc;
   return (
     <>
       <div className="result-summary">
@@ -61,6 +66,12 @@ function Result({ clinic, id }: { clinic: Clinic; id: string }) {
           <p role="alert">
             Patient, policy or appointment context has changed. This check is
             historical and must not be used for the current records.
+          </p>
+        )}
+        {historicalServiceDate && (
+          <p className="small" role="note">
+            Historical coverage evidence for {detail.serviceDate}. This is not a
+            statement of current insurance eligibility.
           </p>
         )}
         <dl className="result-facts result-evidence-grid">
